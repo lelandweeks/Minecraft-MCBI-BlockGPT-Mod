@@ -4,19 +4,20 @@ import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 import net.minecraft.world.level.levelgen.structure.structures.EndCityPieces;
 
 /**
- * Reads the structures whose saved references include the player's chunk, from the integrated
- * server's own world. Never from the seed.
+ * Reads the structures with a piece in the player's chunk column, from the integrated server's own
+ * world. Never from the seed.
  */
 final class StructureScan {
   private static final Identifier END_CITY = Identifier.withDefaultNamespace("end_city");
@@ -30,35 +31,48 @@ final class StructureScan {
   /** Call on the server thread only. */
   static List<FoundStructure> around(ServerPlayer player) {
     final ServerLevel level = player.level();
-    final Registry<Structure> registry = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
+    final ChunkPos chunk = player.chunkPosition();
+    final BoundingBox column =
+        new BoundingBox(
+            chunk.getMinBlockX(),
+            level.getMinY(),
+            chunk.getMinBlockZ(),
+            chunk.getMaxBlockX(),
+            level.getMaxY(),
+            chunk.getMaxBlockZ());
+    // A reference only says the start's whole box covers the chunk; its pieces may not.
     final Map<Structure, LongSet> references =
-        level.structureManager().getAllStructuresAt(player.chunkPosition().getWorldPosition());
+        level.structureManager().getAllStructuresAt(chunk.getWorldPosition());
     final List<FoundStructure> found = new ArrayList<>();
     for (Map.Entry<Structure, LongSet> reference : references.entrySet()) {
-      final Identifier id = registry.getKey(reference.getKey());
-      if (END_CITY.equals(id)) {
-        found.addAll(endCities(level, reference.getKey(), reference.getValue()));
-      } else {
-        found.add(new FoundStructure(id.toString(), false));
-      }
+      found.addAll(reaching(level, reference.getKey(), reference.getValue(), column));
     }
     return found;
   }
 
-  /** Each End City the references point to, which the seed map splits by whether it has a ship. */
-  private static List<FoundStructure> endCities(
-      ServerLevel level, Structure structure, LongSet starts) {
+  private static List<FoundStructure> reaching(
+      ServerLevel level, Structure structure, LongSet starts, BoundingBox column) {
+    final Identifier id =
+        level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getKey(structure);
+    final boolean isEndCity = END_CITY.equals(id);
     final StructurePieceSerializationContext context =
         StructurePieceSerializationContext.fromLevel(level);
-    final List<FoundStructure> cities = new ArrayList<>();
+    final List<FoundStructure> found = new ArrayList<>();
     level
         .structureManager()
         .fillStartsForStructure(
             structure,
             starts,
-            start -> cities.add(new FoundStructure(END_CITY.toString(), hasShip(start, context))));
-    // A reference whose start cannot be read is still a city touching the chunk.
-    return cities.isEmpty() ? List.of(new FoundStructure(END_CITY.toString(), false)) : cities;
+            start -> {
+              if (hasPieceIn(start, column)) {
+                found.add(new FoundStructure(id.toString(), isEndCity && hasShip(start, context)));
+              }
+            });
+    return found;
+  }
+
+  private static boolean hasPieceIn(StructureStart start, BoundingBox column) {
+    return start.getPieces().stream().anyMatch(piece -> piece.getBoundingBox().intersects(column));
   }
 
   private static boolean hasShip(StructureStart start, StructurePieceSerializationContext context) {
