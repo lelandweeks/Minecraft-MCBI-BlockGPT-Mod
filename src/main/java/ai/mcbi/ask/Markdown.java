@@ -3,13 +3,9 @@ package ai.mcbi.ask;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Takes BlockGPT's markup out of a paragraph. The model writes only **bold**, `code` and [n]
- * citations (answerBlocks in apps/web/lib/oracle-answer.ts); any other bracket, such as [JE] or
- * [BE], is text.
- */
+// BlockGPT writes only **bold**, `code` and [n] citations; [JE] and [BE] are answer text.
 public final class Markdown {
-  // A code span first, so a citation or a star inside it is left alone.
+  // Code spans first, so a star or citation inside one stays as written.
   private static final Pattern MARKUP =
       Pattern.compile("`([^`\\n]+)`|\\*\\*([^*]+)\\*\\*|[ \\t]*(?:\\[\\d+])+");
   private static final Pattern CITATIONS = Pattern.compile("[ \\t]*(?:\\[\\d+])+");

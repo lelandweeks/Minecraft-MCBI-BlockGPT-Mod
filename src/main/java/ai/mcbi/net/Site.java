@@ -7,11 +7,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.Set;
 
-/** Where requests go, and how the mod names itself to the site. */
 public record Site(URI address, String userAgent) {
   public static final URI ADDRESS = URI.create("https://mcbi.ai");
 
-  /** The one development setting: points the mod at a local copy of mcbi.ai. */
   public static final String ADDRESS_PROPERTY = "mcbi.address";
 
   private static final String ORACLE_PATH = "/api/oracle";
@@ -24,7 +22,6 @@ public record Site(URI address, String userAgent) {
       "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.!~*'()";
   private static final char[] HEX_DIGITS = "0123456789ABCDEF".toCharArray();
 
-  /** mcbi.ai, or the address in {@link #ADDRESS_PROPERTY} when it holds a web address. */
   public static Site fromSystemProperty(String userAgent) {
     final String override = System.getProperty(ADDRESS_PROPERTY);
     if (override == null) {
@@ -48,7 +45,7 @@ public record Site(URI address, String userAgent) {
     return address.resolve(ORACLE_PATH);
   }
 
-  /** BlockGPT with the question typed into its box, built as blockGptAskHref builds it. */
+  // Built as blockGptAskHref builds it on mcbi.ai.
   public URI askUri(String question) {
     return URI.create(address.resolve("/") + ASK_PARAMETER + encodeUriComponent(question));
   }

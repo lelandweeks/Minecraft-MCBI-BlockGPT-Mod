@@ -5,15 +5,11 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.util.Optional;
 
-/**
- * Reads the answer stream line by line and stops as soon as the first paragraph is known, so the
- * caller can close the connection before the rest is written.
- */
+// Stops at the first paragraph so the caller can close the connection before the rest is sent.
 public final class AnswerReader {
   private final StringBuilder text = new StringBuilder();
   private Optional<String> answerId = Optional.empty();
 
-  /** Reads until the first paragraph has arrived or the stream has ended. */
   public static AskOutcome read(BufferedReader stream) throws IOException {
     final var reader = new AnswerReader();
     for (String line = stream.readLine(); line != null; line = stream.readLine()) {
@@ -26,7 +22,7 @@ public final class AnswerReader {
     return new AskOutcome.Failed(Failure.ANSWER_FAILED);
   }
 
-  /** The outcome once this line decides it; empty while the first paragraph is still arriving. */
+  // Empty until the first paragraph is complete or the question has failed.
   public Optional<AskOutcome> accept(String line) {
     if (line.isBlank()) {
       return Optional.empty();

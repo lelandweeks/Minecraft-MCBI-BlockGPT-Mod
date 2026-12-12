@@ -6,7 +6,6 @@ import java.net.http.HttpTimeoutException;
 import java.util.Locale;
 import java.util.Optional;
 
-/** Every way a question can fail, each with its own message in the lang file. */
 public enum Failure {
   QUESTION_MISSING,
   TOO_LONG,
@@ -23,10 +22,7 @@ public enum Failure {
   TIMED_OUT,
   UNEXPECTED;
 
-  /**
-   * A refusal from /api/oracle, by its status and error code as apps/web/app/api/oracle/route.ts
-   * sends them, and the gateway timeouts in front of it.
-   */
+  // Codes from apps/web/app/api/oracle/route.ts; 504 and 524 come from the gateways in front.
   public static Failure forRefusal(int status, Optional<String> error) {
     final String code = error.orElse("");
     return switch (status) {
@@ -42,9 +38,8 @@ public enum Failure {
     };
   }
 
-  /** A request that never got an answer from the site. */
   public static Failure forException(IOException exception) {
-    // A connection that cannot even open is the network, not a slow answer.
+    // A connection that cannot open means no network, not a slow answer.
     if (exception instanceof HttpConnectTimeoutException) {
       return OFFLINE;
     }

@@ -9,5 +9,5 @@ pluginManagement {
 	}
 }
 
-// Should match your modid
+// Names the jar: mcbi-<version>.jar.
 rootProject.name = 'mcbi'

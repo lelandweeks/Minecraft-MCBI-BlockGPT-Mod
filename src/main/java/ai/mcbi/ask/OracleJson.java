@@ -8,7 +8,6 @@ import com.google.gson.JsonParser;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
-/** Reads what /api/oracle sends: its stream's event lines and the body of a refusal. */
 public final class OracleJson {
   // mcbi.ai's answer ids are at most 32 characters.
   private static final int ANSWER_ID_MAX_CHARS = 32;
@@ -17,7 +16,7 @@ public final class OracleJson {
 
   private OracleJson() {}
 
-  /** One line of the stream as an event; empty when the line is not an event. */
+  // Empty when the line is not an event; an event of an unknown type is Other.
   public static Optional<AnswerEvent> parseEvent(String line) {
     final Optional<JsonObject> object = parseObject(line);
     final Optional<String> type = object.flatMap(o -> stringField(o, "type"));
@@ -34,7 +33,6 @@ public final class OracleJson {
     };
   }
 
-  /** The {@code error} code of a refusal's body, {@code {"error": "rate-limited"}}. */
   public static Optional<String> parseErrorCode(String body) {
     return parseObject(body).flatMap(o -> stringField(o, "error"));
   }

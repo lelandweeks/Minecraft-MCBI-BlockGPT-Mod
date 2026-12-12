@@ -7,19 +7,15 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Cuts the first paragraph from an answer's text, as the BlockGPT page reads paragraphs
- * (paragraphs() in apps/web/lib/oracle-answer.ts): lines up to a blank line or a list item, joined
- * with spaces, or a single list item when the answer opens with one.
- */
+// Cuts paragraphs as paragraphs() in apps/web/lib/oracle-answer.ts does.
 public final class FirstParagraph {
   private static final Pattern LIST_ITEM = Pattern.compile("^\\s*(?:[-*]|\\d+\\.)\\s+(.*)$");
-  // Enough of a line still arriving to know it opens a list item.
+  // Matches a line that is still arriving as soon as it shows a list item.
   private static final Pattern LIST_ITEM_START = Pattern.compile("^\\s*(?:[-*]|\\d+\\.)\\s");
 
   private FirstParagraph() {}
 
-  /** The first paragraph of an answer still arriving, once a later line shows it has ended. */
+  // Empty until a later line shows the first paragraph has ended.
   public static Optional<String> ofPartial(String text) {
     final List<String> lines = Arrays.asList(text.split("\n", -1));
     final String arriving = lines.getLast();
@@ -31,12 +27,10 @@ public final class FirstParagraph {
     return hasEnded ? Optional.of(block.get().text()) : Optional.empty();
   }
 
-  /** The first paragraph of a whole answer; empty when the answer holds no text. */
   public static Optional<String> ofWhole(String text) {
     return firstBlock(Arrays.asList(text.split("\n"))).map(Block::text);
   }
 
-  /** {@code isClosed} says a blank line or a list item followed the paragraph. */
   private record Block(String text, boolean isClosed) {}
 
   private static Optional<Block> firstBlock(List<String> lines) {

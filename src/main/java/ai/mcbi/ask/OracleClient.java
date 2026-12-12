@@ -19,24 +19,17 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Sends one question to BlockGPT at POST /api/oracle and reads back the first paragraph. */
 public final class OracleClient {
-  /** QUESTION_MAX_CHARS in packages/oracle-core/src/protocol.ts; the route refuses longer. */
+  // QUESTION_MAX_CHARS in packages/oracle-core/src/protocol.ts.
   public static final int QUESTION_MAX_CHARS = 1000;
 
-  /**
-   * Chosen: a connection through Cloudflare opens in well under a second; 10 s allows a slow one.
-   */
+  // Chosen: Cloudflare connections open in well under a second; 10 s allows a slow network.
   private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
 
-  /**
-   * Chosen: the service answers in 7.96 s at p90 (RETRY_AFTER_S in protocol.ts), and the mod's
-   * first real question took 14.0 s to its first paragraph through the site on 2026-12-11; 30 s is
-   * about twice the slower of the two.
-   */
+  // Service p90 is 7.96 s (protocol.ts); a real question took 14.0 s; 30 s is about twice that.
   private static final Duration ANSWER_TIMEOUT = Duration.ofSeconds(30);
 
-  /** Chosen: a refusal's body is one short JSON object; anything past 4 KiB is not one. */
+  // Chosen: a refusal is one short JSON object; anything past 4 KiB is not one.
   private static final int REFUSAL_BODY_MAX_BYTES = 4096;
 
   private static final int HTTP_OK = 200;
@@ -51,14 +44,13 @@ public final class OracleClient {
     this.http = HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build();
   }
 
-  /** Blocks until the first paragraph has arrived or the question has failed. */
+  // Blocks until the first paragraph arrives or the question fails.
   public AskOutcome ask(String question) {
     final long startedAt = System.nanoTime();
     try {
       final HttpResponse<InputStream> response =
           http.send(request(question), HttpResponse.BodyHandlers.ofInputStream());
-      // Closing the body before it is read to the end closes the connection, so mcbi.ai stops
-      // writing the rest of the answer.
+      // Closing the body early closes the connection, so mcbi.ai stops writing the answer.
       try (InputStream body = response.body()) {
         if (response.statusCode() != HTTP_OK) {
           return refused(response.statusCode(), response.headers(), body);
@@ -99,10 +91,7 @@ public final class OracleClient {
     return new AskOutcome.Failed(Failure.forRefusal(status, code), retryAfter);
   }
 
-  /**
-   * The request's own timeout stops at the response headers, so the body is closed at the deadline
-   * from another thread, which ends a read that is waiting on it.
-   */
+  // The request timeout ends at the headers, so another thread closes the body at the deadline.
   private static AskOutcome readAnswer(InputStream body, Duration remaining) throws IOException {
     final var hasTimedOut = new AtomicBoolean();
     final CompletableFuture<Void> deadline =

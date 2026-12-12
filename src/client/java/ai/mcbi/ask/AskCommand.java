@@ -17,7 +17,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 
-/** {@code /mcbi <question>}: a client command, so the server never sees it. */
 public final class AskCommand {
   private static final String QUESTION_ARGUMENT = "question";
   private static final Duration ONE_MINUTE = Duration.ofMinutes(1);
@@ -82,7 +81,6 @@ public final class AskCommand {
     }
   }
 
-  // Without an id, from an older mcbi.ai, the link asks the question again.
   private URI fullAnswerUri(String question, AskOutcome.Answered answered) {
     return answered.answerId().map(site::answerUri).orElseGet(() -> site.askUri(question));
   }
@@ -105,7 +103,7 @@ public final class AskCommand {
     if (retryAfter.compareTo(ONE_MINUTE) <= 0) {
       return Component.translatable("mcbi.ask.failure.rate_limited_soon");
     }
-    // Rounded up, so the time named is never earlier than the site will take a question again.
+    // Rounded up so the player never tries again before the site allows it.
     final long minutes = Math.ceilDiv(retryAfter.toSeconds(), SECONDS_PER_MINUTE);
     return Component.translatable("mcbi.ask.failure.rate_limited_minutes", minutes);
   }

@@ -1,5 +1,3 @@
-# Builds every pull request into develop and main: formatting, tests and the jar.
-
 name: build
 on:
   pull_request:
