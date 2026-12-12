@@ -75,15 +75,19 @@ public final class AskCommand {
     switch (outcome) {
       case AskOutcome.Answered answered -> {
         chat.addClientSystemMessage(Component.literal(answered.paragraph()));
-        chat.addClientSystemMessage(fullAnswerLink(question));
+        chat.addClientSystemMessage(fullAnswerLink(fullAnswerUri(question, answered)));
       }
       case AskOutcome.Failed failed ->
           chat.addClientSystemMessage(failureMessage(failed).withStyle(ChatFormatting.RED));
     }
   }
 
-  private Component fullAnswerLink(String question) {
-    final URI uri = site.askUri(question);
+  // Without an id, from an older mcbi.ai, the link asks the question again.
+  private URI fullAnswerUri(String question, AskOutcome.Answered answered) {
+    return answered.answerId().map(site::answerUri).orElseGet(() -> site.askUri(question));
+  }
+
+  private static Component fullAnswerLink(URI uri) {
     return Component.translatable("mcbi.ask.full_answer")
         .withStyle(style ->
             style

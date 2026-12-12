@@ -11,6 +11,7 @@ import java.util.Optional;
  */
 public final class AnswerReader {
   private final StringBuilder text = new StringBuilder();
+  private Optional<String> answerId = Optional.empty();
 
   /** Reads until the first paragraph has arrived or the stream has ended. */
   public static AskOutcome read(BufferedReader stream) throws IOException {
@@ -36,6 +37,7 @@ public final class AnswerReader {
       return Optional.of(new AskOutcome.Failed(Failure.UNEXPECTED));
     }
     return switch (event.get()) {
+      case AnswerEvent.AnswerId id -> keep(id.id());
       case AnswerEvent.Text piece -> append(piece.text());
       case AnswerEvent.End _ -> Optional.of(ended());
       case AnswerEvent.Error error -> Optional.of(failed(error.code()));
@@ -43,14 +45,19 @@ public final class AnswerReader {
     };
   }
 
+  private Optional<AskOutcome> keep(String id) {
+    answerId = Optional.of(id);
+    return Optional.empty();
+  }
+
   private Optional<AskOutcome> append(String piece) {
     text.append(piece);
-    return FirstParagraph.ofPartial(text.toString()).map(AnswerReader::answered);
+    return FirstParagraph.ofPartial(text.toString()).map(this::answered);
   }
 
   private AskOutcome ended() {
     return FirstParagraph.ofWhole(text.toString())
-        .map(AnswerReader::answered)
+        .map(this::answered)
         .orElseGet(() -> new AskOutcome.Failed(Failure.ANSWER_FAILED));
   }
 
@@ -59,7 +66,7 @@ public final class AnswerReader {
     return new AskOutcome.Failed(Failure.ANSWER_FAILED);
   }
 
-  private static AskOutcome answered(String paragraph) {
-    return new AskOutcome.Answered(Markdown.toPlainText(paragraph));
+  private AskOutcome answered(String paragraph) {
+    return new AskOutcome.Answered(Markdown.toPlainText(paragraph), answerId);
   }
 }

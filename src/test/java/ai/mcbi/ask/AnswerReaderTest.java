@@ -5,11 +5,49 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class AnswerReaderTest {
   private static final String SOURCES =
       "{\"type\":\"sources\",\"sources\":[{\"n\":1,\"title\":\"Obsidian\",\"kind\":\"wiki\"}]}";
+
+  @Test
+  void keepsTheAnswerIdSentBeforeTheText() throws IOException {
+    assertEquals(
+        new AskOutcome.Answered("Yes.", Optional.of("Ab3-x_9")),
+        AnswerReader.read(
+            stream(answerId("Ab3-x_9"), SOURCES, text("Yes."), "{\"type\":\"done\"}")));
+  }
+
+  @Test
+  void anAnswerWithoutAnIdHasNoId() throws IOException {
+    assertEquals(
+        answered("Yes."), AnswerReader.read(stream(SOURCES, text("Yes."), "{\"type\":\"done\"}")));
+  }
+
+  @Test
+  void aMalformedAnswerIdCountsAsNoId() throws IOException {
+    final String tooLong = "a".repeat(33);
+    for (String id : new String[] {"", "has space", "../a", "é", tooLong}) {
+      assertEquals(
+          answered("Yes."),
+          AnswerReader.read(stream(answerId(id), text("Yes."), "{\"type\":\"done\"}")),
+          id);
+    }
+    assertEquals(
+        answered("Yes."),
+        AnswerReader.read(
+            stream("{\"type\":\"answer_id\",\"id\":7}", text("Yes."), "{\"type\":\"done\"}")));
+  }
+
+  @Test
+  void anAnswerIdAfterTheFirstParagraphIsIgnored() throws IOException {
+    final var stream = stream(text("Yes.\\n\\nMore"), answerId("Ab3-x_9"), "{\"type\":\"done\"}");
+
+    assertEquals(answered("Yes."), AnswerReader.read(stream));
+    assertEquals(answerId("Ab3-x_9"), stream.readLine());
+  }
 
   @Test
   void stopsReadingOnceTheFirstParagraphHasArrived() throws IOException {
@@ -22,26 +60,24 @@ class AnswerReaderTest {
             text(" 9.4 seconds [1]."),
             "{\"type\":\"answered\",\"usage\":{}}");
 
-    assertEquals(
-        new AskOutcome.Answered("Mine obsidian with a diamond pickaxe."),
-        AnswerReader.read(stream));
+    assertEquals(answered("Mine obsidian with a diamond pickaxe."), AnswerReader.read(stream));
     assertEquals(text(" 9.4 seconds [1]."), stream.readLine());
   }
 
   @Test
   void aShortAnswerEndsWithTheAnswer() throws IOException {
     assertEquals(
-        new AskOutcome.Answered("No."),
+        answered("No."),
         AnswerReader.read(stream(SOURCES, text("No [1]."), "{\"type\":\"answered\"}")));
     assertEquals(
-        new AskOutcome.Answered("No."),
+        answered("No."),
         AnswerReader.read(stream(text("No [1]."), "{\"type\":\"done\",\"stop_reason\":null}")));
   }
 
   @Test
   void ignoresEventsItHasNoUseFor() throws IOException {
     assertEquals(
-        new AskOutcome.Answered("Yes."),
+        answered("Yes."),
         AnswerReader.read(
             stream(
                 "{\"type\":\"anvil-order\"}",
@@ -79,6 +115,14 @@ class AnswerReaderTest {
     assertEquals(
         new AskOutcome.Failed(Failure.UNEXPECTED),
         AnswerReader.read(stream("{\"type\":\"text\",\"text\":7}")));
+  }
+
+  private static AskOutcome answered(String paragraph) {
+    return new AskOutcome.Answered(paragraph, Optional.empty());
+  }
+
+  private static String answerId(String id) {
+    return "{\"type\":\"answer_id\",\"id\":\"" + id + "\"}";
   }
 
   private static String text(String json) {

@@ -5,6 +5,9 @@ package ai.mcbi.ask;
  * packages/oracle-core/src/protocol.ts.
  */
 public sealed interface AnswerEvent {
+  // Names the answer mcbi.ai saved; sent as the stream's first line.
+  record AnswerId(String id) implements AnswerEvent {}
+
   /** One piece of the answer's text. */
   record Text(String text) implements AnswerEvent {}
 
