@@ -16,5 +16,9 @@
   "mcbi.ask.failure.answer_failed": "BlockGPT could not answer that. Try again in a moment.",
   "mcbi.ask.failure.offline": "Could not reach mcbi.ai. Check your internet connection and try again.",
   "mcbi.ask.failure.timed_out": "mcbi.ai took too long to answer. Try again in a moment.",
-  "mcbi.ask.failure.unexpected": "mcbi.ai sent a reply the mod could not read. Try again later, or update the mod."
+  "mcbi.ask.failure.unexpected": "mcbi.ai sent a reply the mod could not read. Try again later, or update the mod.",
+  "key.category.mcbi.mcbi": "MCBI BlockGPT",
+  "key.mcbi.toggle_structure_stack": "Show or hide the structure stack",
+  "mcbi.structure_stack.shown": "Structure stack shown",
+  "mcbi.structure_stack.hidden": "Structure stack hidden"
 }
