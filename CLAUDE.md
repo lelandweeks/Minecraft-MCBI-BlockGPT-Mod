@@ -1,0 +1,74 @@
+# CLAUDE.md
+
+## Repo overview
+MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai into the game. Mod id `mcbi`. MIT licensed, public source.
+
+- Minecraft 26.4, Fabric Loader, Fabric API. Java 25.
+- Build with the Gradle wrapper only: `./gradlew build`. Never a system Gradle.
+- Run the game: `./gradlew runClient`. Format: `./gradlew spotlessApply`. Test: `./gradlew test`.
+- Before writing code that depends on Fabric or Minecraft APIs, read the current Fabric documentation and the 26.4 template for the exact names. Do not write from memory; these APIs change every Minecraft version.
+
+## Features
+- `/mcbi <question>` sends the question to mcbi.ai's BlockGPT and shows the first paragraph of the answer in chat, followed by a link to the full answer on mcbi.ai.
+- A stack in the lower-left corner of the screen lists every structure whose pieces touch the player's current chunk: one line per structure, the game's icon and the structure's name, no distances. Single-player only for now. It reads the structure data from the game running on the player's computer, never from the seed. It moves up or hides while chat is open. A key turns it on or off, and its corner can be changed in the config.
+
+## Branching
+- Never commit directly to `main` or `develop`. All changes reach them through pull requests.
+- Small features: branch off `develop`, pull request back into `develop`.
+- Large features: an epic branch off `develop` (`epic/<name>`). Its features branch off the epic and pull request back into it; the finished epic goes back into `develop` as one pull request.
+- Hotfixes: branch off `main`, pull request back into `main`, then merge `main` into `develop`.
+- Leland reviews and merges every pull request. Never merge, never push to `main`, never open a pull request against `main`.
+- Never push a commit whose build or tests fail. Amend rather than adding fix commits before a push.
+- No adjacent work. Name anything else worth doing in one line in the report; do not start it.
+
+## Code quality and taste
+- All code must be human readable by someone who has not seen it before.
+- Follow the code style in `CLAUDE.local.md`. Where it is silent, match the nearest existing code. Where neither decides, choose the plainer form and add the rule to `CLAUDE.local.md`.
+- Keep each change as small as possible. Smaller diffs carry less unneeded complexity.
+- Use existing methods before writing new ones. Search the repo first.
+- Trust internal data. Do not validate or re-check values passed between methods inside the mod.
+- Validate all external data at the point it enters the mod: responses from mcbi.ai, the config file, and anything a server sends. Parse it into a typed record with explicit checks, using the Gson that ships with Minecraft. Never cast a value whose shape is unknown.
+- Compare identifiers exactly: `equals` or `Set.contains`, never `String.contains`, `startsWith` or a regex.
+- Return an empty collection, never `null`. A single value that may be missing is an `Optional`.
+- Log only through the mod's logger. Configuration comes only from the config file and the one development system property under Network and privacy.
+
+## Minecraft and Fabric
+- Client-only code lives in the client source set (`src/client`). The common source set must never import a client class.
+- Use Fabric API events and callbacks. A mixin is allowed only when no event exists, and it carries a one-line comment naming why no event works.
+- No access wideners, reflection or bundled libraries beyond Fabric API without Leland's approval.
+- Touch client game state only on the client thread. Touch the integrated server's world only on the server thread, by scheduling the work on it.
+- Nothing runs every frame except drawing values that are already computed. The structure stack recomputes when the player enters a new chunk, and at most once a second otherwise.
+- Keep version-specific code in as few classes as possible, so a port to a new Minecraft version touches little.
+- Pure logic, such as reading the streamed answer and cutting the first paragraph, lives in plain Java classes with no Minecraft imports.
+
+## Network and privacy
+- Send requests only to mcbi.ai. The address lives in one constant. A JVM system property may override it for local development, and the override is logged at startup.
+- Never make a web request on the client or server thread. Every request has a timeout.
+- One question at a time per player. A second `/mcbi` while one is in flight says so in chat and sends nothing.
+- Close the connection once the first paragraph has arrived, so mcbi.ai stops writing the rest.
+- Requests identify the mod and its version in the `User-Agent`.
+- Send only the question typed. No telemetry, no identifiers, no world data.
+- Never write question or answer text to the log.
+
+## Player-visible text
+- Every message the player can see is a key in `assets/mcbi/lang/en_us.json`, never a string in code.
+- Sentence case. Plain words. No "please", no exclamation marks, no "successfully".
+- Every failure shows the player a short message that says what happened and what to do: rate limited, daily limit reached, busy, offline, timed out. Never a stack trace or a raw error string. Log the details at warn.
+
+## Formatting
+- Spotless with google-java-format, checked by the build. Run `./gradlew spotlessApply` before every commit.
+
+## Dependencies
+- Fabric API only. Adding any other dependency needs Leland's approval.
+
+## Testing
+- Unit tests are regression guards for critical logic, not a way to anchor behavior.
+- Write tests only for critical pure logic, to keep CI time down: the streamed-answer reader, the first-paragraph cut, response parsing and error mapping.
+- JUnit. The build fails when a test fails.
+
+## Versioning and release
+- Mod version is semantic version plus Minecraft version: `0.1.0+26.4`.
+- The Modrinth page states that the mod sends the typed question to mcbi.ai, and carries the AI-generated content disclosure.
+
+## Scratch files
+- `CLAUDE.local.md` and scratch or experiment files are gitignored and never committed. Delete anything untracked before staging.
