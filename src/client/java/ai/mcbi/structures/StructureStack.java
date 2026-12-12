@@ -1,8 +1,10 @@
 package ai.mcbi.structures;
 
 import ai.mcbi.Mcbi;
-import ai.mcbi.config.Corner;
+import ai.mcbi.config.Config;
+import ai.mcbi.config.ConfigFile;
 import com.mojang.blaze3d.platform.InputConstants;
+import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -58,20 +60,21 @@ public final class StructureStack implements HudElement {
 
   private static final int WHITE = 0xFFFFFFFF;
 
-  private final Corner corner;
+  private final Path configPath;
   private final StructureNames names;
   private final KeyMapping toggleKey;
 
   // Everything below is read and written on the client thread only.
-  private boolean isShown = true;
+  private Config config;
   private boolean isScanning;
   private Optional<ChunkPos> scannedChunk = Optional.empty();
   private int ticksSinceScan;
   private List<DrawnLine> lines = List.of();
   private int chatOffset;
 
-  public StructureStack(Corner corner, StructureNames names) {
-    this.corner = corner;
+  public StructureStack(Config config, Path configPath, StructureNames names) {
+    this.config = config;
+    this.configPath = configPath;
     this.names = names;
     this.toggleKey =
         new KeyMapping(
@@ -93,7 +96,7 @@ public final class StructureStack implements HudElement {
     }
     final int stackHeight = lines.size() * LINE_HEIGHT;
     final int top =
-        corner.isLower()
+        config.corner().isLower()
             ? graphics.guiHeight() - EDGE_MARGIN - chatOffset - stackHeight
             : EDGE_MARGIN;
     final Font font = Minecraft.getInstance().font;
@@ -107,7 +110,7 @@ public final class StructureStack implements HudElement {
 
   private void draw(GuiGraphicsExtractor graphics, Font font, DrawnLine line, int top) {
     final int left =
-        corner.isLeft() ? EDGE_MARGIN : graphics.guiWidth() - EDGE_MARGIN - line.width();
+        config.corner().isLeft() ? EDGE_MARGIN : graphics.guiWidth() - EDGE_MARGIN - line.width();
     line.icon().ifPresent(icon -> graphics.item(icon, left, top));
     graphics.text(font, line.name(), left + ICON_SIZE + ICON_GAP, top + TEXT_TOP, WHITE, true);
   }
@@ -117,7 +120,7 @@ public final class StructureStack implements HudElement {
       toggle(minecraft);
     }
     final IntegratedServer server = minecraft.getSingleplayerServer();
-    if (!isShown || server == null || minecraft.player == null) {
+    if (!config.isStructureStackShown() || server == null || minecraft.player == null) {
       clear();
       return;
     }
@@ -132,8 +135,12 @@ public final class StructureStack implements HudElement {
   }
 
   private void toggle(Minecraft minecraft) {
-    isShown = !isShown;
-    final String message = isShown ? "mcbi.structure_stack.shown" : "mcbi.structure_stack.hidden";
+    config = new Config(config.corner(), !config.isStructureStackShown());
+    ConfigFile.save(configPath, config);
+    final String message =
+        config.isStructureStackShown()
+            ? "mcbi.structure_stack.shown"
+            : "mcbi.structure_stack.hidden";
     minecraft.gui.hud.setOverlayMessage(Component.translatable(message), false);
   }
 
@@ -158,7 +165,7 @@ public final class StructureStack implements HudElement {
 
   private void show(Minecraft minecraft, List<FoundStructure> found) {
     isScanning = false;
-    if (!isShown || !minecraft.hasSingleplayerServer()) {
+    if (!config.isStructureStackShown() || !minecraft.hasSingleplayerServer()) {
       return;
     }
     lines =
