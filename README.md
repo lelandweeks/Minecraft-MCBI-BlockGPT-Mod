@@ -12,6 +12,17 @@ Type `/mcbi` followed by your question, for example `/mcbi how do I get obsidian
 paragraph of the answer appears in chat, followed by a link to the full answer on mcbi.ai. One
 question at a time; asking again while an answer is on its way says so in chat.
 
+## Structure stack
+
+In the lower-left corner of the screen, the mod lists every structure with a piece in the chunk you
+are standing in: the item icon mcbi.ai's seed map uses for it, then its name. The list moves up
+while chat is open. Press J to turn it on or off; you can change the key in Controls, and the mod
+remembers your choice.
+
+The structure stack works in single player only. It reads the structures from the world running on
+your computer, never from the seed. On a multiplayer server there is no such world, so it shows
+nothing there. It sends nothing to mcbi.ai or anywhere else.
+
 ## What it sends to mcbi.ai
 
 Only when you type `/mcbi`, the mod sends the question you typed to `https://mcbi.ai/api/oracle`,
@@ -29,6 +40,21 @@ asked them. Answers are written by AI and can be wrong.
 3. Put the `mcbi-0.1.0+26.4.jar` from the releases in your `mods` folder.
 
 The mod runs on the client only; a server does not need it.
+
+## Settings
+
+`config/mcbi.json` holds the structure stack's corner and whether it is shown. The mod writes it with
+the defaults the first time the game starts, and saves it again when you press J:
+
+```json
+{
+  "corner": "lower_left",
+  "structure_stack_shown": true
+}
+```
+
+The corner is one of `lower_left`, `lower_right`, `upper_left` and `upper_right`. Restart the game
+after changing it.
 
 ## Building
 
