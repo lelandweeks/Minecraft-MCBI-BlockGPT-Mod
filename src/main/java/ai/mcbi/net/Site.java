@@ -16,6 +16,7 @@ public record Site(URI address, String userAgent) {
 
   private static final String ORACLE_PATH = "/api/oracle";
   private static final String ASK_PARAMETER = "?ask=";
+  private static final String ANSWER_PATH = "/blockgpt/a/";
   private static final Set<String> WEB_SCHEMES = Set.of("http", "https");
 
   // The characters encodeURIComponent leaves as they are.
@@ -50,6 +51,11 @@ public record Site(URI address, String userAgent) {
   /** BlockGPT with the question typed into its box, built as blockGptAskHref builds it. */
   public URI askUri(String question) {
     return URI.create(address.resolve("/") + ASK_PARAMETER + encodeUriComponent(question));
+  }
+
+  // The id is URL-safe, so it goes into the path as it is.
+  public URI answerUri(String answerId) {
+    return address.resolve(ANSWER_PATH + answerId);
   }
 
   private static Optional<URI> webAddress(String text) {
