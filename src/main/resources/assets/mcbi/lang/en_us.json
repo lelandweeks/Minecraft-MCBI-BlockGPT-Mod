@@ -10,7 +10,7 @@
   "mcbi.ask.failure.rate_limited_soon": "You have reached the hourly question limit. Try again in a minute.",
   "mcbi.ask.failure.rate_limited_minutes": "You have reached the hourly question limit. Try again in %s minutes.",
   "mcbi.ask.failure.daily_limit_reached": "BlockGPT has reached its daily limit. Try again tomorrow.",
-  "mcbi.ask.failure.mod_limit_reached": "BlockGPT has reached its limit for the mod today. Try again later.",
+  "mcbi.ask.failure.mod_limit_reached": "BlockGPT in the mod has reached its limit for now. You can still ask on mcbi.ai.",
   "mcbi.ask.failure.busy": "BlockGPT is busy with other questions. Try again in a few seconds.",
   "mcbi.ask.failure.starting": "BlockGPT is starting up. Try again in half a minute.",
   "mcbi.ask.failure.unavailable": "BlockGPT is not available right now. Try again later.",
