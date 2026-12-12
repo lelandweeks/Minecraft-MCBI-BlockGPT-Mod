@@ -59,7 +59,7 @@ public final class AnswerReader {
 
   private static AskOutcome failed(String code) {
     Mcbi.LOGGER.warn("BlockGPT failed the question with error {}", code);
-    return new AskOutcome.Failed(Failure.ANSWER_FAILED);
+    return new AskOutcome.Failed(Failure.forStreamError(code));
   }
 
   private AskOutcome answered(String paragraph) {

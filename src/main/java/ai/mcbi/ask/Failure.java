@@ -14,6 +14,7 @@ public enum Failure {
   QUESTION_IN_FLIGHT,
   RATE_LIMITED,
   DAILY_LIMIT_REACHED,
+  MOD_LIMIT_REACHED,
   BUSY,
   STARTING,
   UNAVAILABLE,
@@ -35,6 +36,14 @@ public enum Failure {
       case 503 -> forUnavailable(code);
       case 504, 524 -> TIMED_OUT;
       default -> UNEXPECTED;
+    };
+  }
+
+  // Codes of the error event that can end the answer stream, from mcbi.ai's oracle service.
+  public static Failure forStreamError(String code) {
+    return switch (code) {
+      case "mod-limit-reached" -> MOD_LIMIT_REACHED;
+      default -> ANSWER_FAILED;
     };
   }
 

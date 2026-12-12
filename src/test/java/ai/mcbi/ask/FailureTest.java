@@ -38,6 +38,15 @@ class FailureTest {
   }
 
   @Test
+  void mapsEachErrorThatEndsTheAnswerStream() {
+    assertEquals(Failure.MOD_LIMIT_REACHED, Failure.forStreamError("mod-limit-reached"));
+    assertEquals(Failure.ANSWER_FAILED, Failure.forStreamError("upstream-400"));
+    assertEquals(Failure.ANSWER_FAILED, Failure.forStreamError("upstream-529"));
+    assertEquals(Failure.ANSWER_FAILED, Failure.forStreamError("internal"));
+    assertEquals(Failure.ANSWER_FAILED, Failure.forStreamError(""));
+  }
+
+  @Test
   void mapsANetworkThatCannotBeReachedToOffline() {
     assertEquals(Failure.OFFLINE, Failure.forException(new ConnectException()));
     assertEquals(Failure.OFFLINE, Failure.forException(new UnknownHostException("mcbi.ai")));
