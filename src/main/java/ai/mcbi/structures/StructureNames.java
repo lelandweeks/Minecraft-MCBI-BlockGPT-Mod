@@ -14,7 +14,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-/** Names and icons for structures, from mcbi.ai's seed map as copied into structures.json. */
 public final class StructureNames {
   private static final String RESOURCE = "/assets/mcbi/structures.json";
   private static final String NAMESPACE = "minecraft:";
@@ -25,7 +24,6 @@ public final class StructureNames {
     this.lines = Map.copyOf(lines);
   }
 
-  /** Reads the mapping the mod ships with. */
   public static StructureNames load() {
     try (InputStream stream = StructureNames.class.getResourceAsStream(RESOURCE);
         Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
@@ -35,7 +33,6 @@ public final class StructureNames {
     }
   }
 
-  /** The seed map's group for a structure, or a name made from an id the seed map does not know. */
   public StructureLine lineFor(FoundStructure structure) {
     final StructureLine known = lines.get(structure);
     return known != null ? known : new StructureLine(nameFromId(structure.id()), Optional.empty());
@@ -43,7 +40,7 @@ public final class StructureNames {
 
   record Mapping(List<Group> groups) {}
 
-  /** {@code ship} is set only on End City and End Ship, which share the id end_city. */
+  // ship is set only on End City and End Ship, which share the id end_city.
   record Group(String name, String item, List<String> ids, boolean ship) {}
 
   private static StructureNames fromMapping(Mapping mapping) {
@@ -57,7 +54,6 @@ public final class StructureNames {
     return new StructureNames(lines);
   }
 
-  /** {@code minecraft:sky_tower} reads "Sky Tower"; the namespace is left out. */
   private static String nameFromId(String id) {
     final String path = id.substring(id.indexOf(':') + 1);
     return Arrays.stream(path.split("[_/]"))

@@ -11,7 +11,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
 
-/** Reads and writes config/mcbi.json, writing the default there the first time. */
 public final class ConfigFile {
   public static final String NAME = "mcbi.json";
   private static final String CORNER = "corner";
@@ -19,9 +18,6 @@ public final class ConfigFile {
 
   private ConfigFile() {}
 
-  /**
-   * The config in {@code path}; the default, with a warning in the log, for anything unreadable.
-   */
   public static Config load(Path path) {
     if (Files.notExists(path)) {
       save(path, Config.DEFAULT);

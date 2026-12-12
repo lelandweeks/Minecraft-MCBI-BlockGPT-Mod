@@ -15,10 +15,6 @@ import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 import net.minecraft.world.level.levelgen.structure.structures.EndCityPieces;
 
-/**
- * Reads the structures with a piece in the player's chunk column, from the integrated server's own
- * world. Never from the seed.
- */
 final class StructureScan {
   private static final Identifier END_CITY = Identifier.withDefaultNamespace("end_city");
 
@@ -28,7 +24,7 @@ final class StructureScan {
 
   private StructureScan() {}
 
-  /** Call on the server thread only. */
+  // Server thread only.
   static List<FoundStructure> around(ServerPlayer player) {
     final ServerLevel level = player.level();
     final ChunkPos chunk = player.chunkPosition();

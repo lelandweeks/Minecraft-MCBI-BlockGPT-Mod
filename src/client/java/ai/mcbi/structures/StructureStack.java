@@ -27,35 +27,31 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 
-/**
- * The stack of structures touching the player's chunk, drawn in a corner of the screen. Single
- * player only: on a multiplayer server there is no world on this computer to read, so it is empty.
- */
 public final class StructureStack implements HudElement {
   private static final Identifier ID =
       Identifier.fromNamespaceAndPath(Mcbi.MOD_ID, "structure_stack");
   private static final Identifier KEY_CATEGORY =
       Identifier.fromNamespaceAndPath(Mcbi.MOD_ID, "mcbi");
 
-  /** CLAUDE.md: at most one scan a second in one chunk; the client ticks 20 times a second. */
+  // At most one scan a second within a chunk; the client ticks 20 times a second.
   private static final int SCAN_INTERVAL_TICKS = 20;
 
-  /** Chosen: two pixels from the screen's edge, as the chat box sits. */
+  // Chosen: two pixels from the edge, where the chat box sits.
   private static final int EDGE_MARGIN = 2;
 
-  /** The game draws an item icon 16 pixels square. */
+  // The game draws item icons 16 pixels square.
   private static final int ICON_SIZE = 16;
 
-  /** Chosen: two pixels between lines, so icons never touch. */
+  // Chosen: two pixels between lines so icons never touch.
   private static final int LINE_HEIGHT = ICON_SIZE + 2;
 
-  /** Chosen: four pixels between an icon and its name. */
+  // Chosen: room between an icon and its name.
   private static final int ICON_GAP = 4;
 
-  /** Sets the font's eight-pixel letters in the middle of the 16-pixel icon. */
+  // Centers the font's 8-pixel letters on the 16-pixel icon.
   private static final int TEXT_TOP = 4;
 
-  /** BOTTOM_MARGIN in the game's ChatComponent: the chat's distance from the screen's bottom. */
+  // BOTTOM_MARGIN in the game's ChatComponent, which is private.
   private static final int CHAT_BOTTOM_MARGIN = 40;
 
   private static final int WHITE = 0xFFFFFFFF;
@@ -105,7 +101,7 @@ public final class StructureStack implements HudElement {
     }
   }
 
-  /** A line ready to draw: its icon resolved and its width measured, so a frame only draws. */
+  // Icon and width resolved ahead of time, so a frame only draws.
   private record DrawnLine(String name, Optional<ItemStack> icon, int width) {}
 
   private void draw(GuiGraphicsExtractor graphics, Font font, DrawnLine line, int top) {
@@ -150,7 +146,6 @@ public final class StructureStack implements HudElement {
     isScanning = false;
   }
 
-  /** The integrated server's world is read on its own thread, and the result comes back here. */
   private void scan(Minecraft minecraft, IntegratedServer server, ChunkPos chunk) {
     isScanning = true;
     scannedChunk = Optional.of(chunk);
@@ -185,7 +180,7 @@ public final class StructureStack implements HudElement {
     return new DrawnLine(line.name(), icon, ICON_SIZE + ICON_GAP + font.width(line.name()));
   }
 
-  /** How far the open chat reaches above the screen's bottom, as ChatComponent sizes it. */
+  // Mirrors how ChatComponent sizes the open chat.
   private static int chatHeight(Minecraft minecraft) {
     final double height =
         ChatComponent.getHeight(minecraft.options.chatHeightFocused().get())

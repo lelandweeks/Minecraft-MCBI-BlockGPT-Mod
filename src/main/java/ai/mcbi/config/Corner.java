@@ -3,7 +3,6 @@ package ai.mcbi.config;
 import java.util.Arrays;
 import java.util.Optional;
 
-/** A corner of the screen, spelled in the config file as {@code lower_left} and so on. */
 public enum Corner {
   LOWER_LEFT("lower_left"),
   LOWER_RIGHT("lower_right"),
