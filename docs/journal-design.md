@@ -1,0 +1,100 @@
+# World journal design
+
+How mature mods record each kind of journal data, and what the journal should do as a result.
+
+## Sources
+
+| Project | Version read | License | Read |
+| --- | --- | --- | --- |
+| Chest Tracker | 2.6.7 for 1.21.4 (archived), unofficial port 2.8.4 for 26.4 | LGPL-3.0 | Source |
+| Ledger | 1.3.26 for 26.4 | LGPL-3.0 | Source and a single-player test |
+| CoreProtect | API v13, plugin 25.0 | Artistic-2.0 | Source and docs.coreprotect.net/api |
+| Xaero's Minimap, World Map | 26.4 | All rights reserved | Public descriptions, FAQ, changelogs |
+| Charted | 26.4 | All rights reserved | Public wiki and FAQ |
+
+Ledger does not run in single-player. With Ledger 1.3.26 and Fabric Language Kotlin in a throwaway 26.4 client, a single-player world set off TNT. Fabric Loader skipped Ledger, and no database was written. Its `fabric.mod.json` declares `"environment": "server"` and only a dedicated-server entrypoint. Exact single-player data has to come from our own code reading the integrated server.
+
+## How existing mods do it
+
+| Data | Best existing approach | Exact or inferred |
+| --- | --- | --- |
+| Containers | Chest Tracker gives the next container screen to the last block right-clicked, and reads the slots on close. It forgets the click on an entity click, a sent command, or a screen close. It checks neither the elapsed time nor whether the screen fits the block. Ledger, server side, stores the block entity's position on the menu in `ServerPlayer.openMenu`. | Chest Tracker inferred. Ledger exact, dedicated server only. |
+| Double, ender, shulker | Chest Tracker keys a double chest by the half with the lower packed position, read from the block state. It keeps one ender chest per server, and stores shulker items whole with their contents. | Exact |
+| Broken containers | Chest Tracker deletes a remembered container within 32 blocks whose block entity is gone or no longer accepts the stored block. Anti-xray plugins cause false deletions (its issue #68). | Exact, with that one false case |
+| Structures | No studied mod. The server never sends structure data to clients. | None |
+| Biomes | Xaero's World Map keeps a biome per block column, from the chunk data the server sends. | Exact as sent |
+| Explored chunks | Xaero and Charted record every chunk the server sends, in per-dimension region files of 32×32 chunks. | Exact as sent |
+| Deaths | Xaero and Charted place a waypoint, by an undocumented method. Ledger and CoreProtect log a kill with its cause, server side. | Map mods inferred |
+| Portal trips | Charted can mark each Nether portal used, on both sides and linked, by an undocumented method. No other studied mod records trips. | Inferred |
+| World identity | Chest Tracker keys by save folder, LAN message of the day, Realms id or server address, then dimension. Sub-worlds behind one address split only when the player picks. Xaero uses manual choice, the world spawn, or a level id a server-side mod sends. Charted compares spawn, seed and terrain, and reads ids sent for other map mods. | Address exact, sub-worlds inferred |
+
+## What can be recorded exactly
+
+| Data | Single-player, from the integrated server | Multiplayer, no server plugin |
+| --- | --- | --- |
+| Containers | Exact: the server player's open menu leads to its block entity, with no mixin. | Contents exact. Position inferred from the click and screen type. Plugin menus cannot be placed. |
+| Structures | Exact, from the structure manager. | Not possible. |
+| Biomes, explored chunks | Exact. | Exact as sent. |
+| Deaths | Exact place and cause, from `ServerLivingEntityEvents.AFTER_DEATH`. | Exact place, from the last death location sent with the respawn. No cause. |
+| Portal trips | As multiplayer. `AFTER_PLAYER_CHANGE_LEVEL` does not say what caused the change. | Positions exact. The portal is inferred from the portal effect and the dimension change. |
+| World identity | Save folder name, until the world is renamed. | Address exact. Sub-worlds need an id from the server. |
+
+## Recommendations
+
+| Data | Recommendation | Reason |
+| --- | --- | --- |
+| Containers | Build our own. Keep the integrated-server lookup and the click and screen-type match. Copy from Chest Tracker: forget the click on `UseEntityCallback` and `ClientSendMessageEvents.COMMAND`. Delete a remembered container that is loaded near the player when its block entity is missing or fails `BlockEntityType.isValid`. Record nothing when no click fits. | Our match is stricter than Chest Tracker's, whose missing checks let commands and plugin menus land on chests (issues #67, #212). `isValid` needs no mixin. Entries without a place can never be updated or removed. |
+| Structures | Keep ours. | No other mod does it. |
+| Biomes | Keep the biome set per chunk. | Exact on both. |
+| Explored chunks | Keep chunks entered. See question 1. | Matches "chunks visited". |
+| Deaths | Keep the server-sent death location. Add the cause in single-player. | More exact than the map mods. |
+| Portal trips | Keep ours. | No studied mod does better. |
+| World identity | Keep save folder and address keys. Add Realms. See questions 2 and 3. | Chest Tracker's default. Automatic sub-world detection is inferred, and listening on map mods' channels got Charted players kicked. |
+| Integrations | None in the mod. | The Chest Tracker port is unofficial and its upstream archived. Ledger does not run in single-player. |
+
+## Licensing
+
+| Use | Allowed | Requires |
+| --- | --- | --- |
+| Reimplementing an approach (every recommendation above) | Yes, for all sources. Licenses cover code, not methods. | Our own code from the described behavior, not translated line by line. |
+| Optional runtime integration with Ledger or Chest Tracker | Yes. The mod stays MIT. | Do not ship their jars. Keep the calls behind `FabricLoader.isModLoaded`. Leland approves the dependency. |
+| Copying LGPL code | Not recommended. | The copied parts stay LGPL-3.0 with notices, and users must be able to replace them. |
+| A server plugin calling CoreProtect's API | Yes. Section 9 excludes works that only use the package. | Do not shade CoreProtect. Soft dependency. No implied endorsement. |
+| Copying CoreProtect code | Not recommended. | Section 4: document the changes, and rename or license the copy under Artistic-2.0. |
+| Xaero, Charted | Ideas from public documentation only. | No code. No reading or writing their files. |
+
+## PR #4 code
+
+| Part | Decision | Reason |
+| --- | --- | --- |
+| `JournalStore` | Keep | Its own thread, atomic move, 30 s save. Only what it writes changes. |
+| `JournalFile`, schema 1 | Replace | With the log and state below. |
+| `Journal` | Keep | Becomes the current state, rebuilt from the log. |
+| `WorldKey` | Keep | Add Realms. |
+| `ContainerOrigins.fromServer` | Keep | Exact. Ledger needs two mixins for the same result. |
+| `ContainerScreens`, 2 s click window | Keep | Add the two click resets. |
+| `ContainerOrigin.Unplaced` | Remove | Entries that never update pile up. |
+| `ItemReader`, `StoredItem` | Replace | With the vanilla item codec and a data version stamp, as Chest Tracker does. Nothing is dropped, and the game's data fixer upgrades old files. See question 4. |
+| `StructureSightings`, deaths, portal trips, chunk biomes | Keep | Exact, or nothing better exists. |
+| Container removal | Add | Missing. |
+
+## Storage
+
+Keep both an event log and a current state, in one folder per world: `mcbi/journal/<world key>/`.
+
+| File | Holds | Written |
+| --- | --- | --- |
+| `events.jsonl` | One JSON object per line: time, type, game data version, data. Types: chunk entered, structure seen, death, portal trip, container seen, container gone, ender chest seen. | Appended in batches on the journal thread. Never rewritten. |
+| `state.json` | Latest contents per container, the ender chest, the chunk set, and how many log lines it reflects. | Atomic move, as today. Rebuilt from the log when missing or behind. |
+
+Ledger shows that a batched append-only log scales and answers "what happened when". Chest Tracker shows that lookups need current state. A single file rewritten whole every 30 s grows without limit.
+
+## Open questions for Leland
+
+| Question | Options | Recommendation |
+| --- | --- | --- |
+| 1. Which chunks count as explored? | (a) Chunks entered. (b) Every chunk the server sends, like map mods. | (a). (b) can come later as its own event type. |
+| 2. Several worlds behind one server address? | (a) One journal per address. (b) A command to name the current world. (c) Automatic, by spawn or server-sent ids. | (a), then (b) if players ask. |
+| 3. Where does a single-player journal live? | (a) Game folder, keyed by save folder name; a rename starts a new journal. (b) Inside the save folder, like Ledger; it follows renames, copies and backups. | (b). It does travel with a shared or uploaded world. |
+| 4. Item format? | (a) Vanilla item codec with data version: full, upgradable. (b) Current hand-picked fields: smaller, lossy, no upgrade path. | (a). |
+| 5. MCBI server plugin? | (a) Build one on CoreProtect's API: `containerLookup` per user, `entityLookup` with the player as victim, `sessionLookup`. (b) Client only. | (b) until the client journal ships. |
