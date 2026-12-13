@@ -2,7 +2,13 @@ package ai.mcbi;
 
 import ai.mcbi.ask.AskCommand;
 import ai.mcbi.ask.OracleClient;
+import ai.mcbi.config.Config;
+import ai.mcbi.config.ConfigFile;
+import ai.mcbi.journal.JournalCommand;
+import ai.mcbi.journal.JournalRecorder;
+import ai.mcbi.journal.JournalStore;
 import ai.mcbi.net.Site;
+import java.util.Optional;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -14,6 +20,17 @@ public final class McbiClient implements ClientModInitializer {
   public void onInitializeClient() {
     final Site site = Site.fromSystemProperty(userAgent());
     new AskCommand(new OracleClient(site), site).register();
+    final Config config =
+        ConfigFile.load(FabricLoader.getInstance().getConfigDir().resolve(ConfigFile.NAME));
+    final Optional<JournalStore> journal =
+        config.isJournalEnabled() ? Optional.of(journalStore()) : Optional.empty();
+    journal.ifPresent(store -> new JournalRecorder(store).register());
+    new JournalCommand(journal).register();
+  }
+
+  private static JournalStore journalStore() {
+    return new JournalStore(
+        FabricLoader.getInstance().getGameDir().resolve("mcbi").resolve("journal"));
   }
 
   private static String userAgent() {
