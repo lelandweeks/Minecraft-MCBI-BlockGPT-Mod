@@ -19,13 +19,13 @@ public final class McbiClient implements ClientModInitializer {
   @Override
   public void onInitializeClient() {
     final Site site = Site.fromSystemProperty(userAgent());
-    new AskCommand(new OracleClient(site), site).register();
     final Config config =
         ConfigFile.load(FabricLoader.getInstance().getConfigDir().resolve(ConfigFile.NAME));
     final Optional<JournalStore> journal =
         config.isJournalEnabled() ? Optional.of(journalStore()) : Optional.empty();
     journal.ifPresent(store -> new JournalRecorder(store).register());
-    new JournalCommand(journal).register();
+    new McbiCommand(new AskCommand(new OracleClient(site), site), new JournalCommand(journal))
+        .register();
   }
 
   private static JournalStore journalStore() {

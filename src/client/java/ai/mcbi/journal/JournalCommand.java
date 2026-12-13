@@ -1,10 +1,7 @@
 package ai.mcbi.journal;
 
 import com.mojang.brigadier.Command;
-import com.mojang.brigadier.context.CommandContext;
 import java.util.Optional;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -19,17 +16,9 @@ public final class JournalCommand {
     this.store = store;
   }
 
-  // Joins the /mcbi node AskCommand registers; Brigadier merges nodes of the same name.
-  public void register() {
-    ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) ->
-        dispatcher.register(
-            ClientCommands.literal("mcbi")
-                .then(ClientCommands.literal("journal").executes(this::show))));
-  }
-
-  private int show(CommandContext<FabricClientCommandSource> context) {
+  public int show(FabricClientCommandSource source) {
     if (store.isEmpty()) {
-      context.getSource().sendFeedback(Component.translatable("mcbi.journal.off"));
+      source.sendFeedback(Component.translatable("mcbi.journal.off"));
       return Command.SINGLE_SUCCESS;
     }
     final Minecraft minecraft = Minecraft.getInstance();
