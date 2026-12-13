@@ -2,10 +2,16 @@ package ai.mcbi.journal;
 
 import ai.mcbi.Mcbi;
 import java.io.IOException;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -14,26 +20,37 @@ import java.util.function.Consumer;
 
 // Owns the open journal on a thread of its own, so no file work runs on a game thread.
 public final class JournalStore {
-  // Chosen: the most often a journal file is written while playing.
-  private static final Duration SAVE_INTERVAL = Duration.ofSeconds(30);
+  public static final String EVENTS_FILE = "events.jsonl";
+  public static final String STATE_FILE = "state.json";
+
+  // Chosen: a crash loses at most this much of the event log.
+  private static final Duration APPEND_INTERVAL = Duration.ofSeconds(5);
+
+  // Chosen: state.json is rewritten whole, so less often than the log; the log covers the gap.
+  private static final Duration STATE_INTERVAL = Duration.ofSeconds(30);
 
   // Chosen: enough to write a large journal to a slow disk while the game closes.
   private static final Duration SHUTDOWN_WAIT = Duration.ofSeconds(10);
 
   private static final String TEMPORARY_SUFFIX = ".tmp";
+  private static final byte LINE_BREAK = '\n';
 
-  private final Path folder;
+  private final ItemVersions items;
   private final ScheduledThreadPoolExecutor thread;
 
   // Everything below is read and written on the journal thread only.
   private Optional<OpenJournal> open = Optional.empty();
   private JournalStatus closedStatus = new JournalStatus.NotOpen();
-  private boolean isSaveScheduled;
+  private final List<JournalEvent> unwritten = new ArrayList<>();
+  // Lines in events.jsonl, and how many of them state.json on disk reflects.
+  private int eventCount;
+  private int stateEventCount;
+  private boolean isWriteScheduled;
   private boolean hasSaveFailed;
-  private long lastSaveNanos = System.nanoTime();
+  private long lastStateNanos = System.nanoTime();
 
-  public JournalStore(Path folder) {
-    this.folder = folder;
+  public JournalStore(ItemVersions items) {
+    this.items = items;
     // Work handed over after shutdown is dropped: the game is closing and the last save has run.
     this.thread =
         new ScheduledThreadPoolExecutor(
@@ -43,10 +60,10 @@ public final class JournalStore {
     this.thread.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
   }
 
-  public void open(WorldKey key) {
+  public void open(Path folder) {
     thread.execute(() -> {
       closeOpenJournal();
-      load(folder.resolve(key.fileName()));
+      load(folder);
     });
   }
 
@@ -55,15 +72,13 @@ public final class JournalStore {
   }
 
   // Ignored while no journal is open.
-  public void record(Consumer<Journal> change) {
+  public void record(JournalEvent event) {
     thread.execute(() -> {
-      if (open.isEmpty()) {
+      if (open.isEmpty() || !open.get().journal().apply(event)) {
         return;
       }
-      change.accept(open.get().journal());
-      if (open.get().journal().hasUnsavedChanges()) {
-        scheduleSave();
-      }
+      unwritten.add(event);
+      scheduleWrite();
     });
   }
 
@@ -86,40 +101,68 @@ public final class JournalStore {
     }
   }
 
-  private void load(Path path) {
-    lastSaveNanos = System.nanoTime();
+  private void load(Path folder) {
     hasSaveFailed = false;
-    if (Files.notExists(path)) {
-      open = Optional.of(new OpenJournal(path, new Journal()));
-      return;
-    }
-    final String text;
+    lastStateNanos = System.nanoTime();
+    final List<String> lines;
+    final Optional<String> state;
     try {
-      text = Files.readString(path);
+      lines = readEvents(folder.resolve(EVENTS_FILE));
+      final Path statePath = folder.resolve(STATE_FILE);
+      state = Files.exists(statePath) ? Optional.of(Files.readString(statePath)) : Optional.empty();
     } catch (IOException exception) {
-      Mcbi.LOGGER.warn("Could not read the journal {}: {}", path, exception.toString());
-      closedStatus = new JournalStatus.Unreadable(path);
+      Mcbi.LOGGER.warn("Could not read the journal {}: {}", folder, exception.toString());
+      closedStatus = new JournalStatus.Unreadable(folder);
       return;
     }
-    switch (JournalFile.read(text)) {
-      case JournalRead.Loaded loaded -> open = Optional.of(new OpenJournal(path, loaded.journal()));
+    switch (JournalFile.read(state, lines, items)) {
+      case JournalRead.Loaded loaded -> {
+        open = Optional.of(new OpenJournal(folder, loaded.journal()));
+        eventCount = lines.size();
+        stateEventCount = loaded.eventCount();
+        if (stateEventCount != eventCount) {
+          scheduleWrite();
+        }
+      }
       case JournalRead.TooNew tooNew -> {
         Mcbi.LOGGER.warn(
             "Not recording: the journal {} has schema version {}, newer than this mod's {}",
-            path,
+            folder,
             tooNew.schemaVersion(),
             JournalFile.SCHEMA_VERSION);
-        closedStatus = new JournalStatus.TooNew(path);
+        closedStatus = new JournalStatus.TooNew(folder);
       }
       case JournalRead.Unreadable unreadable -> {
-        Mcbi.LOGGER.warn("Not recording: the journal {} is invalid: {}", path, unreadable.reason());
-        closedStatus = new JournalStatus.Unreadable(path);
+        Mcbi.LOGGER.warn(
+            "Not recording: the journal {} is invalid: {}", folder, unreadable.reason());
+        closedStatus = new JournalStatus.Unreadable(folder);
       }
     }
   }
 
+  // A last line without a line break was cut off by a crash mid-write, so it is cut from the file.
+  private static List<String> readEvents(Path path) throws IOException {
+    if (Files.notExists(path)) {
+      return List.of();
+    }
+    final byte[] bytes = Files.readAllBytes(path);
+    int end = bytes.length;
+    while (end > 0 && bytes[end - 1] != LINE_BREAK) {
+      end--;
+    }
+    if (end < bytes.length) {
+      Mcbi.LOGGER.warn("Dropping an unfinished last line from {}", path);
+      try (FileChannel file = FileChannel.open(path, StandardOpenOption.WRITE)) {
+        file.truncate(end);
+      }
+    }
+    final String text = new String(Arrays.copyOf(bytes, end), StandardCharsets.UTF_8);
+    return text.isEmpty() ? List.of() : text.lines().toList();
+  }
+
   private void closeOpenJournal() {
-    save();
+    write();
+    writeState();
     open = Optional.empty();
     closedStatus = new JournalStatus.NotOpen();
   }
@@ -129,39 +172,44 @@ public final class JournalStore {
       return closedStatus;
     }
     return new JournalStatus.Recording(
-        open.get().path(), open.get().journal().counts(), hasSaveFailed);
+        open.get().folder(), open.get().journal().counts(), hasSaveFailed);
   }
 
-  private void scheduleSave() {
-    if (isSaveScheduled) {
+  private void scheduleWrite() {
+    if (isWriteScheduled) {
       return;
     }
-    isSaveScheduled = true;
-    final long sinceLastSave = System.nanoTime() - lastSaveNanos;
-    final long wait = Math.max(0, SAVE_INTERVAL.toNanos() - sinceLastSave);
+    isWriteScheduled = true;
     thread.schedule(
         () -> {
-          isSaveScheduled = false;
-          save();
+          isWriteScheduled = false;
+          write();
+          if (System.nanoTime() - lastStateNanos >= STATE_INTERVAL.toNanos()) {
+            writeState();
+          }
+          if (!unwritten.isEmpty() || stateEventCount != eventCount) {
+            scheduleWrite();
+          }
         },
-        wait,
+        APPEND_INTERVAL.toNanos(),
         TimeUnit.NANOSECONDS);
   }
 
-  private void save() {
-    if (open.isEmpty() || !open.get().journal().hasUnsavedChanges()) {
+  // Appends the events not yet in events.jsonl. On failure they are kept for the next write.
+  private void write() {
+    if (open.isEmpty() || unwritten.isEmpty()) {
       return;
     }
-    final Path path = open.get().path();
-    final Path temporary = path.resolveSibling(path.getFileName() + TEMPORARY_SUFFIX);
-    lastSaveNanos = System.nanoTime();
-    // Written beside the journal and moved over it, so a crash never leaves half a file.
+    final var lines = new StringBuilder();
+    for (JournalEvent event : unwritten) {
+      lines.append(JournalFile.eventLine(event, items.current())).append((char) LINE_BREAK);
+    }
+    final Path path = open.get().folder().resolve(EVENTS_FILE);
     try {
       Files.createDirectories(path.getParent());
-      Files.writeString(temporary, JournalFile.write(open.get().journal()));
-      Files.move(
-          temporary, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-      open.get().journal().markSaved();
+      Files.writeString(path, lines, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+      eventCount += unwritten.size();
+      unwritten.clear();
       hasSaveFailed = false;
     } catch (IOException exception) {
       Mcbi.LOGGER.warn("Could not save the journal {}: {}", path, exception.toString());
@@ -169,5 +217,27 @@ public final class JournalStore {
     }
   }
 
-  private record OpenJournal(Path path, Journal journal) {}
+  // Written beside state.json and moved over it, so a crash never leaves half a file. Waits while
+  // events are unwritten, since the state must reflect exactly the first eventCount lines.
+  private void writeState() {
+    if (open.isEmpty() || !unwritten.isEmpty() || stateEventCount == eventCount) {
+      return;
+    }
+    lastStateNanos = System.nanoTime();
+    final Path path = open.get().folder().resolve(STATE_FILE);
+    final Path temporary = path.resolveSibling(STATE_FILE + TEMPORARY_SUFFIX);
+    try {
+      Files.createDirectories(path.getParent());
+      Files.writeString(
+          temporary, JournalFile.state(open.get().journal(), eventCount, items.current()));
+      Files.move(
+          temporary, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+      stateEventCount = eventCount;
+    } catch (IOException exception) {
+      Mcbi.LOGGER.warn("Could not save the journal {}: {}", path, exception.toString());
+      hasSaveFailed = true;
+    }
+  }
+
+  private record OpenJournal(Path folder, Journal journal) {}
 }

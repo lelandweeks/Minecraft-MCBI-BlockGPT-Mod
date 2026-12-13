@@ -7,6 +7,4 @@ sealed interface ContainerOrigin {
   record EnderChest() implements ContainerOrigin {}
 
   record Placed(List<Place> places, String blockId) implements ContainerOrigin {}
-
-  record Unplaced() implements ContainerOrigin {}
 }

@@ -50,16 +50,13 @@ final class ContainerOrigins {
     };
   }
 
-  // Empty for a screen the journal does not record; Unplaced when the click does not fit it.
+  // Empty for a screen the journal does not record, or when the clicked block does not fit it.
   static Optional<ContainerOrigin> fromClick(
       String screenId, Optional<ContainerOrigin.Placed> clicked) {
-    if (!ContainerScreens.isRecorded(screenId)) {
-      return Optional.empty();
-    }
     final Optional<ContainerOrigin.Placed> fitting =
         clicked.filter(block -> ContainerScreens.fits(screenId, block.blockId()));
     if (fitting.isEmpty()) {
-      return Optional.of(new ContainerOrigin.Unplaced());
+      return Optional.empty();
     }
     if (ContainerScreens.ENDER_CHEST.equals(fitting.get().blockId())) {
       return Optional.of(new ContainerOrigin.EnderChest());

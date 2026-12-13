@@ -3,25 +3,26 @@ package ai.mcbi.journal;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
-// Names each world's journal file. Different worlds never share a name.
-public record WorldKey(String fileName) {
-  private static final String SINGLEPLAYER_PREFIX = "world_";
+// Names the journal folder of a server or Realm in the game folder. Different keys never share a
+// name. A single-player journal lives in its world's save folder instead.
+public record WorldKey(String folderName) {
   private static final String SERVER_PREFIX = "server_";
-  private static final String EXTENSION = ".json";
+  private static final String REALM_PREFIX = "realm_";
 
   // Characters safe in a file name on every desktop system; all others are percent-encoded.
   private static final String SAFE_CHARACTERS =
       "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-";
   private static final char[] HEX_DIGITS = "0123456789ABCDEF".toCharArray();
 
-  public static WorldKey forSingleplayer(String saveFolderName) {
-    return new WorldKey(SINGLEPLAYER_PREFIX + encode(saveFolderName) + EXTENSION);
-  }
-
   // Host names ignore case, so play.example.com and Play.Example.com share a journal.
   public static WorldKey forServer(String address) {
-    return new WorldKey(
-        SERVER_PREFIX + encode(address.strip().toLowerCase(Locale.ROOT)) + EXTENSION);
+    return new WorldKey(SERVER_PREFIX + encode(address.strip().toLowerCase(Locale.ROOT)));
+  }
+
+  // The game tells the client a Realm's name but not its id, so renaming a Realm starts a new
+  // journal.
+  public static WorldKey forRealm(String name) {
+    return new WorldKey(REALM_PREFIX + encode(name));
   }
 
   private static String encode(String name) {

@@ -1,12 +1,12 @@
 package ai.mcbi.journal;
 
+import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 
-// places holds one block, both halves of a double chest, or none when the block is unknown; the
-// block id is known exactly when places is not empty.
+// places holds one block, or both halves of a double chest.
 public record ContainerContents(
-    List<Place> places, Optional<String> blockId, List<StoredItem> items) {
+    Instant time, List<Place> places, String blockId, List<StoredItem> items)
+    implements JournalEvent {
   public ContainerContents {
     places = List.copyOf(places);
     items = List.copyOf(items);

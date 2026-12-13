@@ -1,6 +1,6 @@
 # World journal design
 
-How mature mods record each kind of journal data, and what the journal should do as a result.
+How mature mods record each kind of journal data, and what the journal does as a result.
 
 ## Sources
 
@@ -49,7 +49,7 @@ Ledger does not run in single-player. With Ledger 1.3.26 and Fabric Language Kot
 | Explored chunks | Keep chunks entered. See question 1. | Matches "chunks visited". |
 | Deaths | Keep the server-sent death location. Add the cause in single-player. | More exact than the map mods. |
 | Portal trips | Keep ours. | No studied mod does better. |
-| World identity | Keep save folder and address keys. Add Realms. See questions 2 and 3. | Chest Tracker's default. Automatic sub-world detection is inferred, and listening on map mods' channels got Charted players kicked. |
+| World identity | One journal per server address, in the game folder. A Realm is keyed by its name, since the client is not told its id. A single-player journal lives in the world's save folder. | Chest Tracker's default. Automatic sub-world detection is inferred, and listening on map mods' channels got Charted players kicked. The 26.4 client is not sent a hashed seed, so the seed cannot tell worlds apart. |
 | Integrations | None in the mod. | The Chest Tracker port is unofficial and its upstream archived. Ledger does not run in single-player. |
 
 ## Licensing
@@ -63,38 +63,38 @@ Ledger does not run in single-player. With Ledger 1.3.26 and Fabric Language Kot
 | Copying CoreProtect code | Not recommended. | Section 4: document the changes, and rename or license the copy under Artistic-2.0. |
 | Xaero, Charted | Ideas from public documentation only. | No code. No reading or writing their files. |
 
-## PR #4 code
+## Journal code
 
-| Part | Decision | Reason |
+| Part | Status | Notes |
 | --- | --- | --- |
-| `JournalStore` | Keep | Its own thread, atomic move, 30 s save. Only what it writes changes. |
-| `JournalFile`, schema 1 | Replace | With the log and state below. |
-| `Journal` | Keep | Becomes the current state, rebuilt from the log. |
-| `WorldKey` | Keep | Add Realms. |
-| `ContainerOrigins.fromServer` | Keep | Exact. Ledger needs two mixins for the same result. |
-| `ContainerScreens`, 2 s click window | Keep | Add the two click resets. |
-| `ContainerOrigin.Unplaced` | Remove | Entries that never update pile up. |
-| `ItemReader`, `StoredItem` | Replace | With the vanilla item codec and a data version stamp, as Chest Tracker does. Nothing is dropped, and the game's data fixer upgrades old files. See question 4. |
-| `StructureSightings`, deaths, portal trips, chunk biomes | Keep | Exact, or nothing better exists. |
-| Container removal | Add | Missing. |
+| `JournalStore` | Kept | Its own thread and atomic moves. Now appends events within 5 s and rewrites the state at most every 30 s. |
+| `JournalFile` | Replaced | Reads and writes `events.jsonl` lines and `state.json`, and rebuilds the state from the log. |
+| `Journal` | Kept | The current state. Every change is an event it applies, so replaying the log rebuilds it. |
+| `WorldKey` | Kept | Names server and Realm folders. Single-player uses the save folder. |
+| `ContainerOrigins.fromServer` | Kept | Exact. Ledger needs two mixins for the same result. |
+| `ContainerScreens`, 2 s click window | Kept | Click resets on entities and commands to do. |
+| `ContainerOrigin.Unplaced` | Removed | A container screen with no fitting click is not recorded. |
+| `ItemReader`, `StoredItem` | Replaced | `ItemFormat` writes items with the game's item codec, and upgrades older ones through the game's data fixer. |
+| `StructureSightings`, deaths, portal trips, chunk biomes | Kept | Exact, or nothing better exists. |
+| Container removal | To do | |
 
 ## Storage
 
-Keep both an event log and a current state, in one folder per world: `mcbi/journal/<world key>/`.
+An event log and a current state, in one folder per world: `mcbi/journal/` inside the save folder in single-player, `mcbi/journal/<world key>/` in the game folder otherwise. The format is in [journal-format.md](journal-format.md).
 
 | File | Holds | Written |
 | --- | --- | --- |
-| `events.jsonl` | One JSON object per line: time, type, game data version, data. Types: chunk entered, structure seen, death, portal trip, container seen, container gone, ender chest seen. | Appended in batches on the journal thread. Never rewritten. |
-| `state.json` | Latest contents per container, the ender chest, the chunk set, and how many log lines it reflects. | Atomic move, as today. Rebuilt from the log when missing or behind. |
+| `events.jsonl` | One JSON object per line: schema version, game data version, type, time, data. An event that changes nothing is not logged. | Appended on the journal thread within 5 s. Never rewritten; an unfinished last line from a crash is cut. |
+| `state.json` | The whole journal and how many log lines it reflects. | Atomic move on the journal thread, at most every 30 s and on leaving the world. Rebuilt from the log when missing, unreadable or behind. |
 
-Ledger shows that a batched append-only log scales and answers "what happened when". Chest Tracker shows that lookups need current state. A single file rewritten whole every 30 s grows without limit.
+Ledger shows that a batched append-only log scales and answers "what happened when". Chest Tracker shows that lookups need current state.
 
-## Open questions for Leland
+## Decisions
 
-| Question | Options | Recommendation |
+| Question | Decision | Built |
 | --- | --- | --- |
-| 1. Which chunks count as explored? | (a) Chunks entered. (b) Every chunk the server sends, like map mods. | (a). (b) can come later as its own event type. |
-| 2. Several worlds behind one server address? | (a) One journal per address. (b) A command to name the current world. (c) Automatic, by spawn or server-sent ids. | (a), then (b) if players ask. |
-| 3. Where does a single-player journal live? | (a) Game folder, keyed by save folder name; a rename starts a new journal. (b) Inside the save folder, like Ledger; it follows renames, copies and backups. | (b). It does travel with a shared or uploaded world. |
-| 4. Item format? | (a) Vanilla item codec with data version: full, upgradable. (b) Current hand-picked fields: smaller, lossy, no upgrade path. | (a). |
-| 5. MCBI server plugin? | (a) Build one on CoreProtect's API: `containerLookup` per user, `entityLookup` with the player as victim, `sessionLookup`. (b) Client only. | (b) until the client journal ships. |
+| 1. Which chunks count as explored? | Every chunk the client loads, with its biomes. | To do |
+| 2. Several worlds behind one server address? | One journal per address. No detection yet. | Yes |
+| 3. Where does a single-player journal live? | Inside the world's save folder. | Yes |
+| 4. Item format? | The game's item codec with a data version stamp. | Yes |
+| 5. MCBI server plugin? | No. | Yes |

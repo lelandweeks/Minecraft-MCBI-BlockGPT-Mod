@@ -7,60 +7,27 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-// Not thread-safe: JournalStore keeps each journal on its own thread.
+// The current state of one world's journal. Not thread-safe: JournalStore keeps each journal on
+// its own thread.
 public final class Journal {
   private final Map<ChunkKey, ChunkVisit> chunks = new LinkedHashMap<>();
   private final Map<StructureKey, StructureSighting> structures = new LinkedHashMap<>();
   private final List<Death> deaths = new ArrayList<>();
   private final List<PortalTrip> portalTrips = new ArrayList<>();
   private final List<ContainerContents> containers = new ArrayList<>();
-  private Optional<List<StoredItem>> enderChest = Optional.empty();
-  private boolean hasUnsavedChanges;
+  private Optional<EnderChestContents> enderChest = Optional.empty();
 
-  // A chunk keeps the biomes of its first visit.
-  public void addChunk(ChunkVisit visit) {
-    final var key = new ChunkKey(visit.dimension(), visit.x(), visit.z());
-    if (chunks.putIfAbsent(key, visit) == null) {
-      hasUnsavedChanges = true;
-    }
-  }
-
-  // A structure keeps the time it was first seen.
-  public void addStructure(StructureSighting sighting) {
-    final var key =
-        new StructureKey(
-            sighting.id(), sighting.dimension(), sighting.startChunkX(), sighting.startChunkZ());
-    if (structures.putIfAbsent(key, sighting) == null) {
-      hasUnsavedChanges = true;
-    }
-  }
-
-  public void addDeath(Death death) {
-    deaths.add(death);
-    hasUnsavedChanges = true;
-  }
-
-  public void addPortalTrip(PortalTrip trip) {
-    portalTrips.add(trip);
-    hasUnsavedChanges = true;
-  }
-
-  // A record with places replaces every earlier record sharing one of them, so a chest that was
-  // joined or split replaces its old record. A record without places is kept unless it repeats one.
-  public void putContainer(ContainerContents contents) {
-    if (contents.places().isEmpty() && containers.contains(contents)) {
-      return;
-    }
-    if (!contents.places().isEmpty()) {
-      containers.removeIf(existing -> !Collections.disjoint(existing.places(), contents.places()));
-    }
-    containers.add(contents);
-    hasUnsavedChanges = true;
-  }
-
-  public void putEnderChest(List<StoredItem> items) {
-    enderChest = Optional.of(List.copyOf(items));
-    hasUnsavedChanges = true;
+  // False when the event changes nothing, so it is left out of the log.
+  public boolean apply(JournalEvent event) {
+    return switch (event) {
+      case ChunkVisit visit ->
+          chunks.putIfAbsent(new ChunkKey(visit.dimension(), visit.x(), visit.z()), visit) == null;
+      case StructureSighting sighting -> addStructure(sighting);
+      case Death death -> deaths.add(death);
+      case PortalTrip trip -> portalTrips.add(trip);
+      case ContainerContents contents -> putContainer(contents);
+      case EnderChestContents contents -> putEnderChest(contents);
+    };
   }
 
   public List<ChunkVisit> chunks() {
@@ -83,30 +50,54 @@ public final class Journal {
     return List.copyOf(containers);
   }
 
-  public Optional<List<StoredItem>> enderChest() {
+  public Optional<EnderChestContents> enderChest() {
     return enderChest;
   }
 
-  // The ender chest counts as one container.
+  // The ender chest is not a container here: it is one per world, not a block.
   public JournalCounts counts() {
     final int biomes =
         (int) chunks.values().stream().flatMap(visit -> visit.biomes().stream()).distinct().count();
-    final int enderChests = enderChest.isPresent() ? 1 : 0;
     return new JournalCounts(
         chunks.size(),
         biomes,
         structures.size(),
         deaths.size(),
         portalTrips.size(),
-        containers.size() + enderChests);
+        containers.size());
   }
 
-  public boolean hasUnsavedChanges() {
-    return hasUnsavedChanges;
+  // A structure keeps the time it was first seen.
+  private boolean addStructure(StructureSighting sighting) {
+    final var key =
+        new StructureKey(
+            sighting.id(), sighting.dimension(), sighting.startChunkX(), sighting.startChunkZ());
+    return structures.putIfAbsent(key, sighting) == null;
   }
 
-  public void markSaved() {
-    hasUnsavedChanges = false;
+  // A record replaces every earlier record sharing one of its places, so a chest that was joined or
+  // split replaces its old record. Contents equal to the current record change nothing.
+  private boolean putContainer(ContainerContents contents) {
+    final boolean isRepeat =
+        containers.stream()
+            .anyMatch(existing ->
+                existing.places().equals(contents.places())
+                    && existing.blockId().equals(contents.blockId())
+                    && existing.items().equals(contents.items()));
+    if (isRepeat) {
+      return false;
+    }
+    containers.removeIf(existing -> !Collections.disjoint(existing.places(), contents.places()));
+    containers.add(contents);
+    return true;
+  }
+
+  private boolean putEnderChest(EnderChestContents contents) {
+    if (enderChest.isPresent() && enderChest.get().items().equals(contents.items())) {
+      return false;
+    }
+    enderChest = Optional.of(contents);
+    return true;
   }
 
   private record ChunkKey(String dimension, int x, int z) {}

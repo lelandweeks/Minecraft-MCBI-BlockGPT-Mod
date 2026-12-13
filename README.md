@@ -44,8 +44,9 @@ asked them. Answers are written by AI and can be wrong.
 
 ## World journal
 
-The mod keeps a journal of each world you play in, saved on your computer in
-`mcbi/journal/` inside your game folder. It records:
+The mod keeps a journal of each world you play in, saved on your computer: for a single-player
+world in `mcbi/journal/` inside its save folder, and for a server or Realm in `mcbi/journal/`
+inside your game folder. It records:
 
 - the chunks you enter and the biomes in them
 - structures that reach a chunk you enter, in single-player only
@@ -54,7 +55,7 @@ The mod keeps a journal of each world you play in, saved on your computer in
 - what is inside each container you open, including shulker boxes inside it, and your ender chest
 
 Nothing in the journal leaves your computer. Type `/mcbi journal` to see what it holds for the
-world you are in and where the file is. The file format is in
+world you are in and where its folder is. The file format is in
 [docs/journal-format.md](docs/journal-format.md).
 
 To turn the journal off, set `"journal_enabled": false` in `config/mcbi.json` and restart the game.

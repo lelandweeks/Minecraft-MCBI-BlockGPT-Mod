@@ -34,11 +34,11 @@ public final class JournalCommand {
       case JournalStatus.Recording recording -> showCounts(chat, recording);
       case JournalStatus.Unreadable unreadable ->
           chat.addClientSystemMessage(
-              Component.translatable("mcbi.journal.unreadable", unreadable.path().toString())
+              Component.translatable("mcbi.journal.unreadable", unreadable.folder().toString())
                   .withStyle(ChatFormatting.RED));
       case JournalStatus.TooNew tooNew ->
           chat.addClientSystemMessage(
-              Component.translatable("mcbi.journal.too_new", tooNew.path().toString())
+              Component.translatable("mcbi.journal.too_new", tooNew.folder().toString())
                   .withStyle(ChatFormatting.RED));
     }
   }
@@ -55,7 +55,7 @@ public final class JournalCommand {
             counts.portalTrips(),
             counts.containers()));
     chat.addClientSystemMessage(
-        Component.translatable("mcbi.journal.file", recording.path().toString())
+        Component.translatable("mcbi.journal.folder", recording.folder().toString())
             .withStyle(ChatFormatting.GRAY));
     if (recording.hasSaveFailed()) {
       chat.addClientSystemMessage(

@@ -59,10 +59,6 @@ public final class ContainerScreens {
 
   private ContainerScreens() {}
 
-  public static boolean isRecorded(String screenId) {
-    return BLOCKS_BY_SCREEN.containsKey(screenId);
-  }
-
   public static boolean fits(String screenId, String blockId) {
     return BLOCKS_BY_SCREEN.getOrDefault(screenId, Set.of()).contains(blockId);
   }

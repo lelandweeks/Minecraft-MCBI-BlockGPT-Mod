@@ -66,11 +66,11 @@ final class StructureSightings {
       String id, String dimension, StructureStart start, Instant seenAt) {
     final BoundingBox box = start.getBoundingBox();
     return new StructureSighting(
+        seenAt,
         id,
         dimension,
         start.getChunkPos().x(),
         start.getChunkPos().z(),
-        new BlockBox(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()),
-        seenAt);
+        new BlockBox(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()));
   }
 }

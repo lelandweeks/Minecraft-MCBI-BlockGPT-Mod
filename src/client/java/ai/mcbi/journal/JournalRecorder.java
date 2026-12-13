@@ -1,5 +1,6 @@
 package ai.mcbi.journal;
 
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -24,6 +25,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -48,7 +50,13 @@ public final class JournalRecorder {
   // Chosen: a server opens a container's screen within a few ticks of the click; 2 s allows lag.
   private static final Duration CLICK_TO_SCREEN_MAX = Duration.ofSeconds(2);
 
+  // Inside a world's save folder, the folder that holds its journal.
+  private static final Path SAVE_JOURNAL_FOLDER = Path.of("mcbi", "journal");
+
   private final JournalStore store;
+  private final ItemFormat items;
+  // The game folder's journal folder, which holds one folder per server or Realm.
+  private final Path gameJournalFolder;
 
   // Everything below is read and written on the client thread only.
   private boolean isRecording;
@@ -59,8 +67,10 @@ public final class JournalRecorder {
   private Optional<BlockClick> lastClick = Optional.empty();
   private Optional<Screen> watchedScreen = Optional.empty();
 
-  public JournalRecorder(JournalStore store) {
+  public JournalRecorder(JournalStore store, ItemFormat items, Path gameJournalFolder) {
     this.store = store;
+    this.items = items;
+    this.gameJournalFolder = gameJournalFolder;
   }
 
   public void register() {
@@ -75,9 +85,9 @@ public final class JournalRecorder {
 
   private void join(Minecraft minecraft) {
     forgetWorld();
-    final Optional<WorldKey> key = worldKey(minecraft);
-    isRecording = key.isPresent();
-    key.ifPresentOrElse(store::open, store::close);
+    final Optional<Path> folder = journalFolder(minecraft);
+    isRecording = folder.isPresent();
+    folder.ifPresentOrElse(store::open, store::close);
   }
 
   private void leave() {
@@ -94,15 +104,21 @@ public final class JournalRecorder {
     watchedScreen = Optional.empty();
   }
 
-  private static Optional<WorldKey> worldKey(Minecraft minecraft) {
+  private Optional<Path> journalFolder(Minecraft minecraft) {
     final IntegratedServer server = minecraft.getSingleplayerServer();
     if (server != null) {
-      final String folder =
-          server.getWorldPath(LevelResource.ROOT).normalize().getFileName().toString();
-      return Optional.of(WorldKey.forSingleplayer(folder));
+      return Optional.of(
+          server.getWorldPath(LevelResource.ROOT).normalize().resolve(SAVE_JOURNAL_FOLDER));
     }
     final ServerData serverData = minecraft.getCurrentServer();
-    return serverData == null ? Optional.empty() : Optional.of(WorldKey.forServer(serverData.ip));
+    if (serverData == null) {
+      return Optional.empty();
+    }
+    final WorldKey key =
+        serverData.isRealm()
+            ? WorldKey.forRealm(serverData.name)
+            : WorldKey.forServer(serverData.ip);
+    return Optional.of(gameJournalFolder.resolve(key.folderName()));
   }
 
   private void tick(Minecraft minecraft) {
@@ -121,10 +137,11 @@ public final class JournalRecorder {
       return;
     }
     if (tripStart.isPresent()) {
-      final var trip =
+      store.record(
           new PortalTrip(
-              tripStart.get(), place(player.level().dimension(), player.blockPosition()));
-      store.record(journal -> journal.addPortalTrip(trip));
+              Instant.now(),
+              tripStart.get(),
+              place(player.level().dimension(), player.blockPosition())));
       tripStart = Optional.empty();
     }
     visitChunk(minecraft, player);
@@ -135,9 +152,8 @@ public final class JournalRecorder {
       // The server sends the death's place with the respawn, as it does for the recovery compass.
       final Optional<GlobalPos> deathPlace = newPlayer.getLastDeathLocation();
       if (deathPlace.isPresent()) {
-        final var death =
-            new Death(place(deathPlace.get().dimension(), deathPlace.get().pos()), Instant.now());
-        store.record(journal -> journal.addDeath(death));
+        store.record(
+            new Death(Instant.now(), place(deathPlace.get().dimension(), deathPlace.get().pos())));
       }
       return;
     }
@@ -173,8 +189,8 @@ public final class JournalRecorder {
       return;
     }
     lastChunk = Optional.of(visited);
-    final var visit = new ChunkVisit(id(dimension), chunk.x(), chunk.z(), biomes(levelChunk));
-    store.record(journal -> journal.addChunk(visit));
+    store.record(
+        new ChunkVisit(Instant.now(), id(dimension), chunk.x(), chunk.z(), biomes(levelChunk)));
     final IntegratedServer server = minecraft.getSingleplayerServer();
     if (server != null) {
       recordStructures(server, dimension, chunk);
@@ -200,9 +216,7 @@ public final class JournalRecorder {
       if (level == null) {
         return;
       }
-      final List<StructureSighting> found =
-          StructureSightings.reaching(level, chunk, Instant.now());
-      store.record(journal -> found.forEach(journal::addStructure));
+      StructureSightings.reaching(level, chunk, Instant.now()).forEach(store::record);
     });
   }
 
@@ -232,11 +246,13 @@ public final class JournalRecorder {
     final AbstractContainerMenu menu = containerScreen.getMenu();
     final CompletableFuture<Optional<ContainerOrigin>> origin = origin(minecraft, menu);
     lastClick = Optional.empty();
+    // Taken now: the level may be gone by the time the screen closes on a disconnect.
+    final RegistryAccess registries = minecraft.level.registryAccess();
     // Read on close, so the record holds what the container kept once the player was done.
     ScreenEvents.remove(screen)
         .register(closed -> {
-          final List<StoredItem> items = items(menu);
-          origin.thenAccept(found -> found.ifPresent(source -> recordContents(source, items)));
+          final List<StoredItem> contents = items(registries, menu);
+          origin.thenAccept(found -> found.ifPresent(source -> recordContents(source, contents)));
         });
   }
 
@@ -249,7 +265,8 @@ public final class JournalRecorder {
   }
 
   // The integrated server knows which block an open menu belongs to. A remote server does not
-  // say, so there the screen is matched to the clicked block only when its type fits that block.
+  // say, so there the screen is matched to the clicked block only when its type fits that block,
+  // and is not recorded otherwise.
   private CompletableFuture<Optional<ContainerOrigin>> origin(
       Minecraft minecraft, AbstractContainerMenu menu) {
     final IntegratedServer server = minecraft.getSingleplayerServer();
@@ -271,29 +288,23 @@ public final class JournalRecorder {
     return System.nanoTime() - click.clickedAtNanos() <= CLICK_TO_SCREEN_MAX.toNanos();
   }
 
-  private static List<StoredItem> items(AbstractContainerMenu menu) {
-    final List<StoredItem> items = new ArrayList<>();
+  private List<StoredItem> items(RegistryAccess registries, AbstractContainerMenu menu) {
+    final List<StoredItem> contents = new ArrayList<>();
     for (Slot slot : menu.slots) {
       if (!(slot.container instanceof Inventory) && slot.hasItem()) {
-        items.add(ItemReader.read(slot.getItem()));
+        items.encode(slot.getItem(), registries).ifPresent(contents::add);
       }
     }
-    return items;
+    return contents;
   }
 
-  private void recordContents(ContainerOrigin origin, List<StoredItem> items) {
+  private void recordContents(ContainerOrigin origin, List<StoredItem> contents) {
     switch (origin) {
       case ContainerOrigin.EnderChest enderChest ->
-          store.record(journal -> journal.putEnderChest(items));
-      case ContainerOrigin.Placed placed -> {
-        final var contents =
-            new ContainerContents(placed.places(), Optional.of(placed.blockId()), items);
-        store.record(journal -> journal.putContainer(contents));
-      }
-      case ContainerOrigin.Unplaced unplaced -> {
-        final var contents = new ContainerContents(List.of(), Optional.empty(), items);
-        store.record(journal -> journal.putContainer(contents));
-      }
+          store.record(new EnderChestContents(Instant.now(), contents));
+      case ContainerOrigin.Placed placed ->
+          store.record(
+              new ContainerContents(Instant.now(), placed.places(), placed.blockId(), contents));
     }
   }
 

@@ -1,3 +1,5 @@
 package ai.mcbi.journal;
 
-public record PortalTrip(Place from, Place to) {}
+import java.time.Instant;
+
+public record PortalTrip(Instant time, Place from, Place to) implements JournalEvent {}

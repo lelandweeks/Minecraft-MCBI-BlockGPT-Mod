@@ -40,8 +40,7 @@ class ContainerScreensTest {
 
   @Test
   void screensNoContainerBlockOpensAreNotRecorded() {
-    assertFalse(ContainerScreens.isRecorded("minecraft:generic_9x1"));
-    assertFalse(ContainerScreens.isRecorded("minecraft:crafting"));
+    assertFalse(ContainerScreens.fits("minecraft:generic_9x1", "minecraft:chest"));
     assertFalse(ContainerScreens.fits("minecraft:crafting", "minecraft:crafting_table"));
   }
 }

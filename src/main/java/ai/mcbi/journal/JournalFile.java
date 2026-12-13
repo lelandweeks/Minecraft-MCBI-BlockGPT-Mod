@@ -1,5 +1,6 @@
 package ai.mcbi.journal;
 
+import ai.mcbi.Mcbi;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -11,28 +12,125 @@ import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 
-// The format is described in docs/journal-format.md; change both together.
+// Lines of events.jsonl and the state.json file, described in docs/journal-format.md; change both
+// together.
 public final class JournalFile {
-  public static final int SCHEMA_VERSION = 1;
+  public static final int SCHEMA_VERSION = 2;
+
+  private static final String CHUNK_VISITED = "chunk_visited";
+  private static final String STRUCTURE_SEEN = "structure_seen";
+  private static final String DEATH = "death";
+  private static final String PORTAL_TRIP = "portal_trip";
+  private static final String CONTAINER_SEEN = "container_seen";
+  private static final String ENDER_CHEST_SEEN = "ender_chest_seen";
 
   private JournalFile() {}
 
-  public static String write(Journal journal) {
+  // One line of events.jsonl, without its line break.
+  public static String eventLine(JournalEvent event, int dataVersion) {
+    final var line = new JsonObject();
+    line.addProperty("schema_version", SCHEMA_VERSION);
+    line.addProperty("data_version", dataVersion);
+    line.addProperty("type", type(event));
+    for (Map.Entry<String, JsonElement> field : body(event).entrySet()) {
+      line.add(field.getKey(), field.getValue());
+    }
+    return line.toString();
+  }
+
+  // eventCount is how many lines of events.jsonl the state reflects.
+  public static String state(Journal journal, int eventCount, int dataVersion) {
     final var root = new JsonObject();
     root.addProperty("schema_version", SCHEMA_VERSION);
+    root.addProperty("data_version", dataVersion);
+    root.addProperty("event_count", eventCount);
     root.add("chunks", arrayOf(journal.chunks(), JournalFile::chunk));
     root.add("structures", arrayOf(journal.structures(), JournalFile::structure));
     root.add("deaths", arrayOf(journal.deaths(), JournalFile::death));
     root.add("portal_trips", arrayOf(journal.portalTrips(), JournalFile::portalTrip));
     root.add("containers", arrayOf(journal.containers(), JournalFile::container));
-    journal.enderChest().ifPresent(items -> root.add("ender_chest", enderChest(items)));
+    journal.enderChest().ifPresent(contents -> root.add("ender_chest", enderChest(contents)));
     return new GsonBuilder().setPrettyPrinting().create().toJson(root);
   }
 
-  public static JournalRead read(String text) {
+  // Starts from state.json when it can be read and applies the events it does not reflect yet, or
+  // rebuilds the journal from every event when it cannot.
+  public static JournalRead read(
+      Optional<String> stateText, List<String> eventLines, ItemVersions items) {
+    var start = new JournalRead.Loaded(new Journal(), 0);
+    if (stateText.isPresent()) {
+      switch (readState(stateText.get(), items)) {
+        case JournalRead.Loaded loaded -> start = loaded;
+        case JournalRead.TooNew tooNew -> {
+          return tooNew;
+        }
+        case JournalRead.Unreadable unreadable ->
+            Mcbi.LOGGER.warn(
+                "Rebuilding the journal from its events: state.json is invalid: {}",
+                unreadable.reason());
+      }
+    }
+    final Journal journal = start.journal();
+    for (int i = Math.min(start.eventCount(), eventLines.size()); i < eventLines.size(); i++) {
+      try {
+        final JsonObject line = asObject(JsonParser.parseString(eventLines.get(i)), "the line");
+        final int version = integer(line, "schema_version");
+        if (version > SCHEMA_VERSION) {
+          return new JournalRead.TooNew(version);
+        }
+        if (version < SCHEMA_VERSION) {
+          return new JournalRead.Unreadable("unknown schema_version " + version);
+        }
+        journal.apply(event(line, items));
+      } catch (JsonParseException exception) {
+        return new JournalRead.Unreadable(
+            "events.jsonl line " + (i + 1) + ": " + exception.getMessage());
+      }
+    }
+    return new JournalRead.Loaded(journal, start.eventCount());
+  }
+
+  private static String type(JournalEvent event) {
+    return switch (event) {
+      case ChunkVisit visit -> CHUNK_VISITED;
+      case StructureSighting sighting -> STRUCTURE_SEEN;
+      case Death death -> DEATH;
+      case PortalTrip trip -> PORTAL_TRIP;
+      case ContainerContents contents -> CONTAINER_SEEN;
+      case EnderChestContents contents -> ENDER_CHEST_SEEN;
+    };
+  }
+
+  private static JsonObject body(JournalEvent event) {
+    return switch (event) {
+      case ChunkVisit visit -> chunk(visit);
+      case StructureSighting sighting -> structure(sighting);
+      case Death death -> death(death);
+      case PortalTrip trip -> portalTrip(trip);
+      case ContainerContents contents -> container(contents);
+      case EnderChestContents contents -> enderChest(contents);
+    };
+  }
+
+  private static JournalEvent event(JsonObject line, ItemVersions items) {
+    final int dataVersion = integer(line, "data_version");
+    final String type = string(line, "type");
+    return switch (type) {
+      case CHUNK_VISITED -> readChunk(line);
+      case STRUCTURE_SEEN -> readStructure(line);
+      case DEATH -> readDeath(line);
+      case PORTAL_TRIP -> readPortalTrip(line);
+      case CONTAINER_SEEN -> readContainer(line, dataVersion, items);
+      case ENDER_CHEST_SEEN -> readEnderChest(line, dataVersion, items);
+      default -> throw new JsonParseException("unknown event type " + type);
+    };
+  }
+
+  private static JournalRead readState(String text, ItemVersions items) {
     try {
       final JsonObject root = asObject(JsonParser.parseString(text), "the file");
       final int version = integer(root, "schema_version");
@@ -42,7 +140,18 @@ public final class JournalFile {
       if (version < SCHEMA_VERSION) {
         return new JournalRead.Unreadable("unknown schema_version " + version);
       }
-      return new JournalRead.Loaded(journal(root));
+      final int dataVersion = integer(root, "data_version");
+      final var journal = new Journal();
+      list(root, "chunks", JournalFile::readChunk).forEach(journal::apply);
+      list(root, "structures", JournalFile::readStructure).forEach(journal::apply);
+      list(root, "deaths", JournalFile::readDeath).forEach(journal::apply);
+      list(root, "portal_trips", JournalFile::readPortalTrip).forEach(journal::apply);
+      list(root, "containers", object -> readContainer(object, dataVersion, items))
+          .forEach(journal::apply);
+      if (root.has("ender_chest")) {
+        journal.apply(readEnderChest(object(root, "ender_chest"), dataVersion, items));
+      }
+      return new JournalRead.Loaded(journal, integer(root, "event_count"));
     } catch (JsonParseException exception) {
       return new JournalRead.Unreadable(exception.getMessage());
     }
@@ -57,7 +166,7 @@ public final class JournalFile {
   }
 
   private static JsonObject chunk(ChunkVisit visit) {
-    final var object = new JsonObject();
+    final var object = timed(visit);
     object.addProperty("dimension", visit.dimension());
     object.addProperty("x", visit.x());
     object.addProperty("z", visit.z());
@@ -71,12 +180,11 @@ public final class JournalFile {
     final var startChunk = new JsonObject();
     startChunk.addProperty("x", sighting.startChunkX());
     startChunk.addProperty("z", sighting.startChunkZ());
-    final var object = new JsonObject();
+    final var object = timed(sighting);
     object.addProperty("id", sighting.id());
     object.addProperty("dimension", sighting.dimension());
     object.add("start_chunk", startChunk);
     object.add("box", box(sighting.box()));
-    object.addProperty("first_seen", sighting.firstSeen().toString());
     return object;
   }
 
@@ -92,30 +200,35 @@ public final class JournalFile {
   }
 
   private static JsonObject death(Death death) {
-    final var object = new JsonObject();
+    final var object = timed(death);
     object.add("place", place(death.place()));
-    object.addProperty("time", death.time().toString());
     return object;
   }
 
   private static JsonObject portalTrip(PortalTrip trip) {
-    final var object = new JsonObject();
+    final var object = timed(trip);
     object.add("from", place(trip.from()));
     object.add("to", place(trip.to()));
     return object;
   }
 
   private static JsonObject container(ContainerContents contents) {
-    final var object = new JsonObject();
+    final var object = timed(contents);
     object.add("places", arrayOf(contents.places(), JournalFile::place));
-    contents.blockId().ifPresent(block -> object.addProperty("block", block));
-    object.add("items", arrayOf(contents.items(), JournalFile::item));
+    object.addProperty("block", contents.blockId());
+    object.add("items", items(contents.items()));
     return object;
   }
 
-  private static JsonObject enderChest(List<StoredItem> items) {
+  private static JsonObject enderChest(EnderChestContents contents) {
+    final var object = timed(contents);
+    object.add("items", items(contents.items()));
+    return object;
+  }
+
+  private static JsonObject timed(JournalEvent event) {
     final var object = new JsonObject();
-    object.add("items", arrayOf(items, JournalFile::item));
+    object.addProperty("time", event.time().toString());
     return object;
   }
 
@@ -128,47 +241,12 @@ public final class JournalFile {
     return object;
   }
 
-  // Empty lists, a repair cost of 0 and a missing name are left out to keep the file small.
-  private static JsonObject item(StoredItem item) {
-    final var object = new JsonObject();
-    object.addProperty("id", item.id());
-    object.addProperty("count", item.count());
-    if (!item.enchantments().isEmpty()) {
-      object.add("enchantments", arrayOf(item.enchantments(), JournalFile::enchantment));
+  private static JsonArray items(List<StoredItem> items) {
+    final var array = new JsonArray();
+    for (StoredItem item : items) {
+      array.add(JsonParser.parseString(item.json()));
     }
-    if (!item.storedEnchantments().isEmpty()) {
-      object.add(
-          "stored_enchantments", arrayOf(item.storedEnchantments(), JournalFile::enchantment));
-    }
-    if (item.repairCost() != 0) {
-      object.addProperty("repair_cost", item.repairCost());
-    }
-    item.customName().ifPresent(name -> object.addProperty("custom_name", name));
-    if (!item.contents().isEmpty()) {
-      object.add("contents", arrayOf(item.contents(), JournalFile::item));
-    }
-    return object;
-  }
-
-  private static JsonObject enchantment(EnchantmentLevel enchantment) {
-    final var object = new JsonObject();
-    object.addProperty("id", enchantment.id());
-    object.addProperty("level", enchantment.level());
-    return object;
-  }
-
-  private static Journal journal(JsonObject root) {
-    final var journal = new Journal();
-    list(root, "chunks", JournalFile::readChunk).forEach(journal::addChunk);
-    list(root, "structures", JournalFile::readStructure).forEach(journal::addStructure);
-    list(root, "deaths", JournalFile::readDeath).forEach(journal::addDeath);
-    list(root, "portal_trips", JournalFile::readPortalTrip).forEach(journal::addPortalTrip);
-    list(root, "containers", JournalFile::readContainer).forEach(journal::putContainer);
-    if (root.has("ender_chest")) {
-      journal.putEnderChest(list(object(root, "ender_chest"), "items", JournalFile::readItem));
-    }
-    journal.markSaved();
-    return journal;
+    return array;
   }
 
   private static ChunkVisit readChunk(JsonObject object) {
@@ -177,18 +255,22 @@ public final class JournalFile {
       biomes.add(asString(biome, "biomes"));
     }
     return new ChunkVisit(
-        string(object, "dimension"), integer(object, "x"), integer(object, "z"), biomes);
+        instant(object, "time"),
+        string(object, "dimension"),
+        integer(object, "x"),
+        integer(object, "z"),
+        biomes);
   }
 
   private static StructureSighting readStructure(JsonObject object) {
     final JsonObject startChunk = object(object, "start_chunk");
     return new StructureSighting(
+        instant(object, "time"),
         string(object, "id"),
         string(object, "dimension"),
         integer(startChunk, "x"),
         integer(startChunk, "z"),
-        readBox(object(object, "box")),
-        instant(object, "first_seen"));
+        readBox(object(object, "box")));
   }
 
   private static BlockBox readBox(JsonObject object) {
@@ -202,18 +284,32 @@ public final class JournalFile {
   }
 
   private static Death readDeath(JsonObject object) {
-    return new Death(readPlace(object(object, "place")), instant(object, "time"));
+    return new Death(instant(object, "time"), readPlace(object(object, "place")));
   }
 
   private static PortalTrip readPortalTrip(JsonObject object) {
-    return new PortalTrip(readPlace(object(object, "from")), readPlace(object(object, "to")));
+    return new PortalTrip(
+        instant(object, "time"),
+        readPlace(object(object, "from")),
+        readPlace(object(object, "to")));
   }
 
-  private static ContainerContents readContainer(JsonObject object) {
+  private static ContainerContents readContainer(
+      JsonObject object, int dataVersion, ItemVersions items) {
     final List<Place> places = list(object, "places", JournalFile::readPlace);
-    final Optional<String> block =
-        places.isEmpty() ? Optional.empty() : Optional.of(string(object, "block"));
-    return new ContainerContents(places, block, list(object, "items", JournalFile::readItem));
+    if (places.isEmpty()) {
+      throw new JsonParseException("places is empty");
+    }
+    return new ContainerContents(
+        instant(object, "time"),
+        places,
+        string(object, "block"),
+        readItems(object, dataVersion, items));
+  }
+
+  private static EnderChestContents readEnderChest(
+      JsonObject object, int dataVersion, ItemVersions items) {
+    return new EnderChestContents(instant(object, "time"), readItems(object, dataVersion, items));
   }
 
   private static Place readPlace(JsonObject object) {
@@ -224,27 +320,18 @@ public final class JournalFile {
         integer(object, "z"));
   }
 
-  private static StoredItem readItem(JsonObject object) {
-    final Optional<String> customName =
-        object.has("custom_name") ? Optional.of(string(object, "custom_name")) : Optional.empty();
-    final int repairCost = object.has("repair_cost") ? integer(object, "repair_cost") : 0;
-    return new StoredItem(
-        string(object, "id"),
-        integer(object, "count"),
-        optionalList(object, "enchantments", JournalFile::readEnchantment),
-        optionalList(object, "stored_enchantments", JournalFile::readEnchantment),
-        repairCost,
-        customName,
-        optionalList(object, "contents", JournalFile::readItem));
-  }
-
-  private static EnchantmentLevel readEnchantment(JsonObject object) {
-    return new EnchantmentLevel(string(object, "id"), integer(object, "level"));
-  }
-
-  private static <T> List<T> optionalList(
-      JsonObject object, String name, Function<JsonObject, T> reader) {
-    return object.has(name) ? list(object, name, reader) : List.of();
+  // Items written by an older game are upgraded; items from a newer one are kept as they are.
+  private static List<StoredItem> readItems(
+      JsonObject object, int dataVersion, ItemVersions items) {
+    final List<StoredItem> read = new ArrayList<>();
+    for (JsonElement element : array(object, "items")) {
+      final JsonObject item = asObject(element, "items");
+      string(item, "id");
+      final JsonObject current =
+          dataVersion < items.current() ? items.upgrade(item, dataVersion) : item;
+      read.add(new StoredItem(current.toString()));
+    }
+    return read;
   }
 
   private static <T> List<T> list(JsonObject object, String name, Function<JsonObject, T> reader) {
