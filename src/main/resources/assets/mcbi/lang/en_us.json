@@ -1,0 +1,21 @@
+{
+  "mcbi.ask.asking": "Asking BlockGPT…",
+  "mcbi.ask.still_answering": "BlockGPT is still answering your last question. Wait for it to finish.",
+  "mcbi.ask.full_answer": "Full answer on mcbi.ai",
+  "mcbi.ask.failure.question_missing": "Type a question after /mcbi.",
+  "mcbi.ask.failure.too_long": "That question is too long. Keep it to %s characters.",
+  "mcbi.ask.failure.sign_in_required": "mcbi.ai wants a sign-in before BlockGPT answers, which the mod cannot do. Ask on mcbi.ai instead.",
+  "mcbi.ask.failure.refused": "mcbi.ai refused the question. Ask on mcbi.ai instead.",
+  "mcbi.ask.failure.question_in_flight": "mcbi.ai is still answering another question from your network. Ask again when it finishes.",
+  "mcbi.ask.failure.rate_limited_soon": "You have reached the hourly question limit. Try again in a minute.",
+  "mcbi.ask.failure.rate_limited_minutes": "You have reached the hourly question limit. Try again in %s minutes.",
+  "mcbi.ask.failure.daily_limit_reached": "BlockGPT has reached its daily limit. Try again tomorrow.",
+  "mcbi.ask.failure.mod_limit_reached": "BlockGPT in the mod has reached its limit for now. You can still ask on mcbi.ai.",
+  "mcbi.ask.failure.busy": "BlockGPT is busy with other questions. Try again in a few seconds.",
+  "mcbi.ask.failure.starting": "BlockGPT is starting up. Try again in half a minute.",
+  "mcbi.ask.failure.unavailable": "BlockGPT is not available right now. Try again later.",
+  "mcbi.ask.failure.answer_failed": "BlockGPT could not answer that. Try again in a moment.",
+  "mcbi.ask.failure.offline": "Could not reach mcbi.ai. Check your internet connection and try again.",
+  "mcbi.ask.failure.timed_out": "mcbi.ai took too long to answer. Try again in a moment.",
+  "mcbi.ask.failure.unexpected": "mcbi.ai sent a reply the mod could not read. Try again later, or update the mod."
+}
