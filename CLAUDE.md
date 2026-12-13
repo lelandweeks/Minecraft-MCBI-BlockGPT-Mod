@@ -19,6 +19,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - Hotfixes: branch off `main`, pull request back into `main`, then merge `main` into `develop`.
 - Leland reviews and merges every pull request. Never merge, never push to `main`, never open a pull request against `main`.
 - Never push a commit whose build or tests fail. Amend rather than adding fix commits before a push.
+- No trailers or attribution in commit messages or pull request descriptions: no `Co-Authored-By`, no `Claude-Session`, no "Generated with" line. Strip any that tooling adds by default.
 - No adjacent work. Name anything else worth doing in one line in the report; do not start it.
 
 ## Code quality and taste
