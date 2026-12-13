@@ -42,8 +42,8 @@ Every line has these fields, followed by the fields of its type:
 
 | Type | Fields | Written when |
 | --- | --- | --- |
-| `chunk_visited` | `dimension`, `x`, `z`, `biomes` | The player enters a chunk for the first time. |
-| `structure_seen` | `id`, `dimension`, `start_chunk`, `box` | A structure's piece first reaches a chunk the player entered. Single-player only. |
+| `chunk_loaded` | `dimension`, `x`, `z`, `biomes` | The client loads a chunk for the first time: every chunk within render distance, not only those the player enters. |
+| `structure_seen` | `id`, `dimension`, `start_chunk`, `box` | A structure's piece first reaches a chunk the client loaded. Single-player only. |
 | `death` | `place` | The player dies. |
 | `portal_trip` | `from`, `to` | The player travels through a nether portal. |
 | `container_seen` | `places`, `block`, `items` | The player closes a container whose contents differ from its record. |
@@ -58,7 +58,7 @@ Every line has these fields, followed by the fields of its type:
 | `schema_version` | integer | `2`. |
 | `data_version` | integer | The game's data version when it was written. |
 | `event_count` | integer | How many lines of `events.jsonl` it reflects. |
-| `chunks` | list | One `chunk_visited` object per chunk, from its first visit. |
+| `chunks` | list | One `chunk_loaded` object per chunk, from when it first loaded. |
 | `structures` | list | One `structure_seen` object per structure, from when it was first seen. |
 | `deaths` | list | Every `death`. |
 | `portal_trips` | list | Every `portal_trip`. |
@@ -75,7 +75,7 @@ Each object in these lists has the same fields as its event line, without `schem
 | `time` | string | An ISO 8601 instant in UTC, such as `2026-12-13T10:15:30Z`, from the player's clock. |
 | `dimension` | string | Dimension id, such as `minecraft:overworld`. |
 | `x`, `z` in a chunk | integer | Chunk coordinates, the block coordinates divided by 16 and rounded down. |
-| `biomes` | list of string | Every biome id the chunk holds, sorted. The game keeps a biome for each 4×4×4 block cell, so a chunk often holds several. |
+| `biomes` | list of string | Every biome id the chunk held when it first loaded, sorted. The game keeps a biome for each 4×4×4 block cell, so a chunk often holds several. |
 | `id` | string | Structure id, such as `minecraft:village_plains`. |
 | `start_chunk` | object | `x` and `z` of the chunk the structure starts in. |
 | `box` | object | `min_x`, `min_y`, `min_z`, `max_x`, `max_y`, `max_z`: the block box around all its pieces, both corners included. |
@@ -127,6 +127,6 @@ as they are.
 Two lines of `events.jsonl`:
 
 ```json
-{"schema_version":2,"data_version":5136,"type":"chunk_visited","time":"2026-12-13T10:15:30Z","dimension":"minecraft:overworld","x":-3,"z":7,"biomes":["minecraft:plains","minecraft:river"]}
+{"schema_version":2,"data_version":5136,"type":"chunk_loaded","time":"2026-12-13T10:15:30Z","dimension":"minecraft:overworld","x":-3,"z":7,"biomes":["minecraft:plains","minecraft:river"]}
 {"schema_version":2,"data_version":5136,"type":"container_seen","time":"2026-12-13T10:16:02Z","places":[{"dimension":"minecraft:overworld","x":1,"y":64,"z":2},{"dimension":"minecraft:overworld","x":2,"y":64,"z":2}],"block":"minecraft:chest","items":[{"id":"minecraft:cobblestone","count":64}]}
 ```

@@ -46,7 +46,7 @@ Ledger does not run in single-player. With Ledger 1.3.26 and Fabric Language Kot
 | Containers | Build our own. Keep the integrated-server lookup and the click and screen-type match. Copy from Chest Tracker: forget the click on `UseEntityCallback` and `ClientSendMessageEvents.COMMAND`. Delete a remembered container that is loaded near the player when its block entity is missing or fails `BlockEntityType.isValid`. Record nothing when no click fits. | Our match is stricter than Chest Tracker's, whose missing checks let commands and plugin menus land on chests (issues #67, #212). `isValid` needs no mixin. Entries without a place can never be updated or removed. |
 | Structures | Keep ours. | No other mod does it. |
 | Biomes | Keep the biome set per chunk. | Exact on both. |
-| Explored chunks | Keep chunks entered. See question 1. | Matches "chunks visited". |
+| Explored chunks | Every chunk the client loads, with its biomes, recorded once. In single-player, structures are looked up for each, at most 32 chunks per tick. | Map mods record the whole render distance, exact as sent. |
 | Deaths | Keep the server-sent death location. Add the cause in single-player. | More exact than the map mods. |
 | Portal trips | Keep ours. | No studied mod does better. |
 | World identity | One journal per server address, in the game folder. A Realm is keyed by its name, since the client is not told its id. A single-player journal lives in the world's save folder. | Chest Tracker's default. Automatic sub-world detection is inferred, and listening on map mods' channels got Charted players kicked. The 26.4 client is not sent a hashed seed, so the seed cannot tell worlds apart. |
@@ -75,7 +75,7 @@ Ledger does not run in single-player. With Ledger 1.3.26 and Fabric Language Kot
 | `ContainerScreens`, 2 s click window | Kept | Click resets on entities and commands to do. |
 | `ContainerOrigin.Unplaced` | Removed | A container screen with no fitting click is not recorded. |
 | `ItemReader`, `StoredItem` | Replaced | `ItemFormat` writes items with the game's item codec, and upgrades older ones through the game's data fixer. |
-| `StructureSightings`, deaths, portal trips, chunk biomes | Kept | Exact, or nothing better exists. |
+| `StructureSightings`, deaths, portal trips, chunk biomes | Kept | Exact, or nothing better exists. Chunks and structures now come from every chunk the client loads, tracked by `NewChunks`. |
 | Container removal | To do | |
 
 ## Storage
@@ -93,7 +93,7 @@ Ledger shows that a batched append-only log scales and answers "what happened wh
 
 | Question | Decision | Built |
 | --- | --- | --- |
-| 1. Which chunks count as explored? | Every chunk the client loads, with its biomes. | To do |
+| 1. Which chunks count as explored? | Every chunk the client loads, with its biomes. | Yes |
 | 2. Several worlds behind one server address? | One journal per address. No detection yet. | Yes |
 | 3. Where does a single-player journal live? | Inside the world's save folder. | Yes |
 | 4. Item format? | The game's item codec with a data version stamp. | Yes |

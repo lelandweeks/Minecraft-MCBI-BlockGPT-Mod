@@ -76,8 +76,8 @@ class JournalTest {
     assertEquals(0, journal.counts().containers());
   }
 
-  private static ChunkVisit chunk(Instant time) {
-    return new ChunkVisit(time, "minecraft:overworld", 0, 0, List.of("minecraft:plains"));
+  private static ChunkLoaded chunk(Instant time) {
+    return new ChunkLoaded(time, "minecraft:overworld", 0, 0, List.of("minecraft:plains"));
   }
 
   private static ContainerContents contents(Instant time, List<Place> places, String itemName) {

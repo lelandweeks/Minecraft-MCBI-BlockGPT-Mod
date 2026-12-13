@@ -99,8 +99,8 @@ class JournalFileTest {
     final List<Place> doubleChest =
         ContainerPlaces.doubleChest(new Place(OVERWORLD, 1, 64, 2), 1, 0);
     return List.of(
-        new ChunkVisit(TIME, OVERWORLD, -3, 7, List.of("minecraft:plains", "minecraft:river")),
-        new ChunkVisit(TIME, NETHER, 0, 0, List.of("minecraft:nether_wastes")),
+        new ChunkLoaded(TIME, OVERWORLD, -3, 7, List.of("minecraft:plains", "minecraft:river")),
+        new ChunkLoaded(TIME, NETHER, 0, 0, List.of("minecraft:nether_wastes")),
         new StructureSighting(
             TIME,
             "minecraft:village_plains",

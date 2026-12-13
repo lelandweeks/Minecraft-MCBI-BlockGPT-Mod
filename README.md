@@ -48,8 +48,8 @@ The mod keeps a journal of each world you play in, saved on your computer: for a
 world in `mcbi/journal/` inside its save folder, and for a server or Realm in `mcbi/journal/`
 inside your game folder. It records:
 
-- the chunks you enter and the biomes in them
-- structures that reach a chunk you enter, in single-player only
+- every chunk loaded around you and the biomes in it
+- structures that reach those chunks, in single-player only
 - where and when you die
 - where you leave and arrive when you go through a nether portal
 - what is inside each container you open, including shulker boxes inside it, and your ender chest

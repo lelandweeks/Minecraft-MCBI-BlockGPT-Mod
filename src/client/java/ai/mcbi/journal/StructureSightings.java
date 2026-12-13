@@ -7,6 +7,9 @@ import java.util.List;
 import java.util.Map;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -16,8 +19,17 @@ import net.minecraft.world.level.levelgen.structure.StructureStart;
 final class StructureSightings {
   private StructureSightings() {}
 
-  // Server thread only.
-  static List<StructureSighting> reaching(ServerLevel level, ChunkPos chunk, Instant seenAt) {
+  // Server thread only. Empty when the server has since unloaded the chunk, so nothing is read from
+  // disk for it.
+  static List<StructureSighting> reaching(
+      MinecraftServer server, ChunkPosition position, Instant seenAt) {
+    final ServerLevel level =
+        server.getLevel(
+            ResourceKey.create(Registries.DIMENSION, Identifier.parse(position.dimension())));
+    if (level == null || !level.getChunkSource().hasChunk(position.x(), position.z())) {
+      return List.of();
+    }
+    final var chunk = new ChunkPos(position.x(), position.z());
     final BoundingBox column =
         new BoundingBox(
             chunk.getMinBlockX(),

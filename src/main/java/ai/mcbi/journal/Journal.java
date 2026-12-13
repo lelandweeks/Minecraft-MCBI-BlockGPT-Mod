@@ -10,7 +10,7 @@ import java.util.Optional;
 // The current state of one world's journal. Not thread-safe: JournalStore keeps each journal on
 // its own thread.
 public final class Journal {
-  private final Map<ChunkKey, ChunkVisit> chunks = new LinkedHashMap<>();
+  private final Map<ChunkPosition, ChunkLoaded> chunks = new LinkedHashMap<>();
   private final Map<StructureKey, StructureSighting> structures = new LinkedHashMap<>();
   private final List<Death> deaths = new ArrayList<>();
   private final List<PortalTrip> portalTrips = new ArrayList<>();
@@ -20,8 +20,9 @@ public final class Journal {
   // False when the event changes nothing, so it is left out of the log.
   public boolean apply(JournalEvent event) {
     return switch (event) {
-      case ChunkVisit visit ->
-          chunks.putIfAbsent(new ChunkKey(visit.dimension(), visit.x(), visit.z()), visit) == null;
+      case ChunkLoaded chunk ->
+          chunks.putIfAbsent(new ChunkPosition(chunk.dimension(), chunk.x(), chunk.z()), chunk)
+              == null;
       case StructureSighting sighting -> addStructure(sighting);
       case Death death -> deaths.add(death);
       case PortalTrip trip -> portalTrips.add(trip);
@@ -30,7 +31,7 @@ public final class Journal {
     };
   }
 
-  public List<ChunkVisit> chunks() {
+  public List<ChunkLoaded> chunks() {
     return List.copyOf(chunks.values());
   }
 
@@ -57,7 +58,7 @@ public final class Journal {
   // The ender chest is not a container here: it is one per world, not a block.
   public JournalCounts counts() {
     final int biomes =
-        (int) chunks.values().stream().flatMap(visit -> visit.biomes().stream()).distinct().count();
+        (int) chunks.values().stream().flatMap(chunk -> chunk.biomes().stream()).distinct().count();
     return new JournalCounts(
         chunks.size(),
         biomes,
@@ -99,8 +100,6 @@ public final class Journal {
     enderChest = Optional.of(contents);
     return true;
   }
-
-  private record ChunkKey(String dimension, int x, int z) {}
 
   private record StructureKey(String id, String dimension, int startChunkX, int startChunkZ) {}
 }

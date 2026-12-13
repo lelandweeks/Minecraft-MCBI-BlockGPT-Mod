@@ -21,7 +21,7 @@ import java.util.function.Function;
 public final class JournalFile {
   public static final int SCHEMA_VERSION = 2;
 
-  private static final String CHUNK_VISITED = "chunk_visited";
+  private static final String CHUNK_LOADED = "chunk_loaded";
   private static final String STRUCTURE_SEEN = "structure_seen";
   private static final String DEATH = "death";
   private static final String PORTAL_TRIP = "portal_trip";
@@ -96,7 +96,7 @@ public final class JournalFile {
 
   private static String type(JournalEvent event) {
     return switch (event) {
-      case ChunkVisit visit -> CHUNK_VISITED;
+      case ChunkLoaded chunk -> CHUNK_LOADED;
       case StructureSighting sighting -> STRUCTURE_SEEN;
       case Death death -> DEATH;
       case PortalTrip trip -> PORTAL_TRIP;
@@ -107,7 +107,7 @@ public final class JournalFile {
 
   private static JsonObject body(JournalEvent event) {
     return switch (event) {
-      case ChunkVisit visit -> chunk(visit);
+      case ChunkLoaded chunk -> chunk(chunk);
       case StructureSighting sighting -> structure(sighting);
       case Death death -> death(death);
       case PortalTrip trip -> portalTrip(trip);
@@ -120,7 +120,7 @@ public final class JournalFile {
     final int dataVersion = integer(line, "data_version");
     final String type = string(line, "type");
     return switch (type) {
-      case CHUNK_VISITED -> readChunk(line);
+      case CHUNK_LOADED -> readChunk(line);
       case STRUCTURE_SEEN -> readStructure(line);
       case DEATH -> readDeath(line);
       case PORTAL_TRIP -> readPortalTrip(line);
@@ -165,13 +165,13 @@ public final class JournalFile {
     return array;
   }
 
-  private static JsonObject chunk(ChunkVisit visit) {
-    final var object = timed(visit);
-    object.addProperty("dimension", visit.dimension());
-    object.addProperty("x", visit.x());
-    object.addProperty("z", visit.z());
+  private static JsonObject chunk(ChunkLoaded chunk) {
+    final var object = timed(chunk);
+    object.addProperty("dimension", chunk.dimension());
+    object.addProperty("x", chunk.x());
+    object.addProperty("z", chunk.z());
     final var biomes = new JsonArray();
-    visit.biomes().forEach(biomes::add);
+    chunk.biomes().forEach(biomes::add);
     object.add("biomes", biomes);
     return object;
   }
@@ -249,12 +249,12 @@ public final class JournalFile {
     return array;
   }
 
-  private static ChunkVisit readChunk(JsonObject object) {
+  private static ChunkLoaded readChunk(JsonObject object) {
     final List<String> biomes = new ArrayList<>();
     for (JsonElement biome : array(object, "biomes")) {
       biomes.add(asString(biome, "biomes"));
     }
-    return new ChunkVisit(
+    return new ChunkLoaded(
         instant(object, "time"),
         string(object, "dimension"),
         integer(object, "x"),

@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -19,6 +20,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.player.LocalPlayer;
@@ -28,7 +30,6 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Inventory;
@@ -37,7 +38,6 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.AbstractMountInventoryMenu;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Portal;
 import net.minecraft.world.level.block.state.BlockState;
@@ -53,15 +53,19 @@ public final class JournalRecorder {
   // Inside a world's save folder, the folder that holds its journal.
   private static final Path SAVE_JOURNAL_FOLDER = Path.of("mcbi", "journal");
 
+  // Chosen: a full 32-chunk render distance of new chunks, 4225 of them, is looked up in about 7 s
+  // without lengthening any one server tick much.
+  private static final int STRUCTURE_LOOKUPS_PER_TICK = 32;
+
   private final JournalStore store;
   private final ItemFormat items;
   // The game folder's journal folder, which holds one folder per server or Realm.
   private final Path gameJournalFolder;
 
   // Everything below is read and written on the client thread only.
+  private final NewChunks newChunks = new NewChunks();
   private boolean isRecording;
   private Optional<LocalPlayer> trackedPlayer = Optional.empty();
-  private Optional<VisitedChunk> lastChunk = Optional.empty();
   // The place a nether portal trip left from, until the new dimension has loaded.
   private Optional<Place> tripStart = Optional.empty();
   private Optional<BlockClick> lastClick = Optional.empty();
@@ -78,6 +82,7 @@ public final class JournalRecorder {
     ClientPlayConnectionEvents.DISCONNECT.register((connection, minecraft) -> leave());
     ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> store.shutdown());
     ClientTickEvents.END_CLIENT_TICK.register(this::tick);
+    ClientChunkEvents.CHUNK_LOAD.register(this::chunkLoaded);
     UseBlockCallback.EVENT.register(this::useBlock);
     ScreenEvents.AFTER_INIT.register(
         (minecraft, screen, width, height) -> screenOpened(minecraft, screen));
@@ -98,7 +103,7 @@ public final class JournalRecorder {
 
   private void forgetWorld() {
     trackedPlayer = Optional.empty();
-    lastChunk = Optional.empty();
+    newChunks.clear();
     tripStart = Optional.empty();
     lastClick = Optional.empty();
     watchedScreen = Optional.empty();
@@ -144,7 +149,7 @@ public final class JournalRecorder {
               place(player.level().dimension(), player.blockPosition())));
       tripStart = Optional.empty();
     }
-    visitChunk(minecraft, player);
+    lookUpStructures(minecraft);
   }
 
   private void playerReplaced(LocalPlayer oldPlayer, LocalPlayer newPlayer) {
@@ -175,25 +180,21 @@ public final class JournalRecorder {
     return from != to && touchesNether && wasInNetherPortal;
   }
 
-  private void visitChunk(Minecraft minecraft, LocalPlayer player) {
-    final ResourceKey<Level> dimension = player.level().dimension();
-    final ChunkPos chunk = player.chunkPosition();
-    final var visited = new VisitedChunk(dimension, chunk);
-    if (lastChunk.equals(Optional.of(visited))) {
+  // Each chunk the server sends, the whole render distance, not only the ones the player enters.
+  private void chunkLoaded(ClientLevel level, LevelChunk chunk) {
+    if (!isRecording) {
       return;
     }
-    // Null until the chunk's data arrives; the visit is then recorded on a later tick.
-    final LevelChunk levelChunk =
-        player.level().getChunkSource().getChunk(chunk.x(), chunk.z(), false);
-    if (levelChunk == null) {
+    final var position =
+        new ChunkPosition(id(level.dimension()), chunk.getPos().x(), chunk.getPos().z());
+    if (!newChunks.markLoaded(position)) {
       return;
     }
-    lastChunk = Optional.of(visited);
     store.record(
-        new ChunkVisit(Instant.now(), id(dimension), chunk.x(), chunk.z(), biomes(levelChunk)));
-    final IntegratedServer server = minecraft.getSingleplayerServer();
-    if (server != null) {
-      recordStructures(server, dimension, chunk);
+        new ChunkLoaded(
+            Instant.now(), position.dimension(), position.x(), position.z(), biomes(chunk)));
+    if (Minecraft.getInstance().getSingleplayerServer() != null) {
+      newChunks.awaitStructures(position);
     }
   }
 
@@ -209,15 +210,19 @@ public final class JournalRecorder {
   }
 
   // Structures exist only on the server, so they are read only from the game's own integrated one.
-  private void recordStructures(
-      IntegratedServer server, ResourceKey<Level> dimension, ChunkPos chunk) {
-    server.execute(() -> {
-      final ServerLevel level = server.getLevel(dimension);
-      if (level == null) {
-        return;
-      }
-      StructureSightings.reaching(level, chunk, Instant.now()).forEach(store::record);
-    });
+  private void lookUpStructures(Minecraft minecraft) {
+    final IntegratedServer server = minecraft.getSingleplayerServer();
+    if (server == null) {
+      return;
+    }
+    final List<ChunkPosition> chunks = newChunks.takeAwaitingStructures(STRUCTURE_LOOKUPS_PER_TICK);
+    if (chunks.isEmpty()) {
+      return;
+    }
+    final Instant now = Instant.now();
+    server.execute(() ->
+        chunks.forEach(
+            chunk -> StructureSightings.reaching(server, chunk, now).forEach(store::record)));
   }
 
   // Every click replaces the last, so a screen is matched only to the block clicked just before.
@@ -315,8 +320,6 @@ public final class JournalRecorder {
   private static String id(ResourceKey<Level> dimension) {
     return dimension.identifier().toString();
   }
-
-  private record VisitedChunk(ResourceKey<Level> dimension, ChunkPos chunk) {}
 
   private record BlockClick(ContainerOrigin.Placed block, long clickedAtNanos) {}
 }
