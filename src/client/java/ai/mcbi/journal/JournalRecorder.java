@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -16,7 +18,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.player.LocalPlayer;
@@ -26,16 +27,16 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.AbstractMountInventoryMenu;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Portal;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -45,7 +46,7 @@ import net.minecraft.world.phys.BlockHitResult;
 
 public final class JournalRecorder {
   // Chosen: a server opens a container's screen within a few ticks of the click; 2 s allows lag.
-  private static final Duration USE_TO_SCREEN_MAX = Duration.ofSeconds(2);
+  private static final Duration CLICK_TO_SCREEN_MAX = Duration.ofSeconds(2);
 
   private final JournalStore store;
 
@@ -55,7 +56,8 @@ public final class JournalRecorder {
   private Optional<VisitedChunk> lastChunk = Optional.empty();
   // The place a nether portal trip left from, until the new dimension has loaded.
   private Optional<Place> tripStart = Optional.empty();
-  private Optional<UsedContainer> lastUsedContainer = Optional.empty();
+  private Optional<BlockClick> lastClick = Optional.empty();
+  private Optional<Screen> watchedScreen = Optional.empty();
 
   public JournalRecorder(JournalStore store) {
     this.store = store;
@@ -67,7 +69,8 @@ public final class JournalRecorder {
     ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> store.shutdown());
     ClientTickEvents.END_CLIENT_TICK.register(this::tick);
     UseBlockCallback.EVENT.register(this::useBlock);
-    ScreenEvents.AFTER_INIT.register((minecraft, screen, width, height) -> screenOpened(screen));
+    ScreenEvents.AFTER_INIT.register(
+        (minecraft, screen, width, height) -> screenOpened(minecraft, screen));
   }
 
   private void join(Minecraft minecraft) {
@@ -87,7 +90,8 @@ public final class JournalRecorder {
     trackedPlayer = Optional.empty();
     lastChunk = Optional.empty();
     tripStart = Optional.empty();
-    lastUsedContainer = Optional.empty();
+    lastClick = Optional.empty();
+    watchedScreen = Optional.empty();
   }
 
   private static Optional<WorldKey> worldKey(Minecraft minecraft) {
@@ -202,6 +206,7 @@ public final class JournalRecorder {
     });
   }
 
+  // Every click replaces the last, so a screen is matched only to the block clicked just before.
   private InteractionResult useBlock(
       Player player, Level level, InteractionHand hand, BlockHitResult hit) {
     if (!level.isClientSide() || !isRecording) {
@@ -209,54 +214,87 @@ public final class JournalRecorder {
     }
     final BlockPos pos = hit.getBlockPos();
     final BlockState state = level.getBlockState(pos);
-    final boolean isEnderChest = state.is(Blocks.ENDER_CHEST);
-    if (!isEnderChest && !(level.getBlockEntity(pos) instanceof Container)) {
-      lastUsedContainer = Optional.empty();
-      return InteractionResult.PASS;
-    }
-    lastUsedContainer =
-        Optional.of(
-            new UsedContainer(
-                place(level.dimension(), pos),
-                BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString(),
-                isEnderChest,
-                System.nanoTime()));
+    final var block =
+        new ContainerOrigin.Placed(
+            ContainerOrigins.places(level.dimension(), pos, state),
+            ContainerOrigins.blockId(state));
+    lastClick = Optional.of(new BlockClick(block, System.nanoTime()));
     return InteractionResult.PASS;
   }
 
-  // The client does not know which block a screen belongs to, so a container screen is matched to
-  // the container block the player used just before it opened.
-  private void screenOpened(Screen screen) {
-    final boolean isPlayerInventory =
-        screen instanceof InventoryScreen || screen instanceof CreativeModeInventoryScreen;
-    if (!(screen instanceof AbstractContainerScreen<?> containerScreen) || isPlayerInventory) {
+  private void screenOpened(Minecraft minecraft, Screen screen) {
+    if (!(screen instanceof AbstractContainerScreen<?> containerScreen)
+        || !isTyped(containerScreen)
+        || watchedScreen.equals(Optional.of(screen))) {
       return;
     }
-    final Optional<UsedContainer> used = lastUsedContainer.filter(JournalRecorder::isRecent);
-    lastUsedContainer = Optional.empty();
+    watchedScreen = Optional.of(screen);
+    final AbstractContainerMenu menu = containerScreen.getMenu();
+    final CompletableFuture<Optional<ContainerOrigin>> origin = origin(minecraft, menu);
+    lastClick = Optional.empty();
     // Read on close, so the record holds what the container kept once the player was done.
-    used.ifPresent(container ->
-        ScreenEvents.remove(screen)
-            .register(closed -> recordContents(container, containerScreen.getMenu())));
+    ScreenEvents.remove(screen)
+        .register(closed -> {
+          final List<StoredItem> items = items(menu);
+          origin.thenAccept(found -> found.ifPresent(source -> recordContents(source, items)));
+        });
   }
 
-  private static boolean isRecent(UsedContainer container) {
-    return System.nanoTime() - container.usedAtNanos() <= USE_TO_SCREEN_MAX.toNanos();
+  // The game builds these menus without a type, and asking for one throws.
+  private static boolean isTyped(AbstractContainerScreen<?> screen) {
+    final AbstractContainerMenu menu = screen.getMenu();
+    return !(screen instanceof CreativeModeInventoryScreen
+        || menu instanceof InventoryMenu
+        || menu instanceof AbstractMountInventoryMenu);
   }
 
-  private void recordContents(UsedContainer container, AbstractContainerMenu menu) {
+  // The integrated server knows which block an open menu belongs to. A remote server does not
+  // say, so there the screen is matched to the clicked block only when its type fits that block.
+  private CompletableFuture<Optional<ContainerOrigin>> origin(
+      Minecraft minecraft, AbstractContainerMenu menu) {
+    final IntegratedServer server = minecraft.getSingleplayerServer();
+    if (server == null) {
+      final String screenId = BuiltInRegistries.MENU.getKey(menu.getType()).toString();
+      final Optional<ContainerOrigin.Placed> clicked =
+          lastClick.filter(JournalRecorder::isRecent).map(BlockClick::block);
+      return CompletableFuture.completedFuture(ContainerOrigins.fromClick(screenId, clicked));
+    }
+    final UUID playerId = minecraft.player.getUUID();
+    final int containerId = menu.containerId;
+    final var origin = new CompletableFuture<Optional<ContainerOrigin>>();
+    server.execute(
+        () -> origin.complete(ContainerOrigins.fromServer(server, playerId, containerId)));
+    return origin;
+  }
+
+  private static boolean isRecent(BlockClick click) {
+    return System.nanoTime() - click.clickedAtNanos() <= CLICK_TO_SCREEN_MAX.toNanos();
+  }
+
+  private static List<StoredItem> items(AbstractContainerMenu menu) {
     final List<StoredItem> items = new ArrayList<>();
     for (Slot slot : menu.slots) {
       if (!(slot.container instanceof Inventory) && slot.hasItem()) {
         items.add(ItemReader.read(slot.getItem()));
       }
     }
-    if (container.isEnderChest()) {
-      store.record(journal -> journal.putEnderChest(items));
-      return;
+    return items;
+  }
+
+  private void recordContents(ContainerOrigin origin, List<StoredItem> items) {
+    switch (origin) {
+      case ContainerOrigin.EnderChest enderChest ->
+          store.record(journal -> journal.putEnderChest(items));
+      case ContainerOrigin.Placed placed -> {
+        final var contents =
+            new ContainerContents(placed.places(), Optional.of(placed.blockId()), items);
+        store.record(journal -> journal.putContainer(contents));
+      }
+      case ContainerOrigin.Unplaced unplaced -> {
+        final var contents = new ContainerContents(List.of(), Optional.empty(), items);
+        store.record(journal -> journal.putContainer(contents));
+      }
     }
-    final var contents = new ContainerContents(container.place(), container.blockId(), items);
-    store.record(journal -> journal.putContainer(contents));
   }
 
   private static Place place(ResourceKey<Level> dimension, BlockPos pos) {
@@ -269,6 +307,5 @@ public final class JournalRecorder {
 
   private record VisitedChunk(ResourceKey<Level> dimension, ChunkPos chunk) {}
 
-  private record UsedContainer(
-      Place place, String blockId, boolean isEnderChest, long usedAtNanos) {}
+  private record BlockClick(ContainerOrigin.Placed block, long clickedAtNanos) {}
 }

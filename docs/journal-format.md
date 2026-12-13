@@ -87,11 +87,23 @@ alive.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `place` | place | The block the player opened. For a double chest, the half that was clicked. |
-| `block` | string | Block id, such as `minecraft:chest`. |
+| `places` | list of place | The block the player opened, both halves of a double chest, or empty when the block is not known. |
+| `block` | string | Block id, such as `minecraft:chest`. Missing when `places` is empty. |
 | `items` | list of item | What the container held when the player closed it. |
 
-There is one entry per place. Opening the container again replaces it.
+In single-player the place and block come from the world on the player's computer, which knows
+which block the open container belongs to. On a server, the game does not say, so they come from
+the block the player clicked just before the container opened, and only when that container's
+kind of screen is one the block opens: a chest screen for a chest, trapped chest, copper chest or
+barrel, a shulker box screen for a shulker box, and so on. Otherwise the contents are recorded
+with no place.
+
+A double chest lists both halves, read from the chest's own state saying whether it is joined and
+on which side. The halves are in the same order whichever one was opened.
+
+Opening a container again replaces its entry: a new entry with places replaces every entry that
+shares one of them, so a chest that was joined or split replaces its old entry. An entry with no
+places is added unless an identical one is already there.
 
 ## Ender chest
 
@@ -142,7 +154,10 @@ Enchantments are sorted by id.
   ],
   "containers": [
     {
-      "place": { "dimension": "minecraft:overworld", "x": 1, "y": 64, "z": 2 },
+      "places": [
+        { "dimension": "minecraft:overworld", "x": 1, "y": 64, "z": 2 },
+        { "dimension": "minecraft:overworld", "x": 2, "y": 64, "z": 2 }
+      ],
       "block": "minecraft:chest",
       "items": [
         {
@@ -160,7 +175,8 @@ Enchantments are sorted by id.
           ]
         }
       ]
-    }
+    },
+    { "places": [], "items": [{ "id": "minecraft:cobblestone", "count": 64 }] }
   ],
   "ender_chest": { "items": [{ "id": "minecraft:stone", "count": 64 }] }
 }

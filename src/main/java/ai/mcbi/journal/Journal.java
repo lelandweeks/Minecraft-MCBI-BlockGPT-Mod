@@ -1,6 +1,7 @@
 package ai.mcbi.journal;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,7 +13,7 @@ public final class Journal {
   private final Map<StructureKey, StructureSighting> structures = new LinkedHashMap<>();
   private final List<Death> deaths = new ArrayList<>();
   private final List<PortalTrip> portalTrips = new ArrayList<>();
-  private final Map<Place, ContainerContents> containers = new LinkedHashMap<>();
+  private final List<ContainerContents> containers = new ArrayList<>();
   private Optional<List<StoredItem>> enderChest = Optional.empty();
   private boolean hasUnsavedChanges;
 
@@ -44,8 +45,16 @@ public final class Journal {
     hasUnsavedChanges = true;
   }
 
+  // A record with places replaces every earlier record sharing one of them, so a chest that was
+  // joined or split replaces its old record. A record without places is kept unless it repeats one.
   public void putContainer(ContainerContents contents) {
-    containers.put(contents.place(), contents);
+    if (contents.places().isEmpty() && containers.contains(contents)) {
+      return;
+    }
+    if (!contents.places().isEmpty()) {
+      containers.removeIf(existing -> !Collections.disjoint(existing.places(), contents.places()));
+    }
+    containers.add(contents);
     hasUnsavedChanges = true;
   }
 
@@ -71,7 +80,7 @@ public final class Journal {
   }
 
   public List<ContainerContents> containers() {
-    return List.copyOf(containers.values());
+    return List.copyOf(containers);
   }
 
   public Optional<List<StoredItem>> enderChest() {

@@ -7,31 +7,55 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class JournalTest {
-  private static final Place CHEST = new Place("minecraft:overworld", 1, 64, 2);
+  private static final Optional<String> CHEST = Optional.of("minecraft:chest");
+  private static final Place LEFT_HALF = new Place("minecraft:overworld", 1, 64, 2);
+  private static final Place RIGHT_HALF = new Place("minecraft:overworld", 2, 64, 2);
 
   @Test
   void reopeningAContainerReplacesItsRecord() {
     final var journal = new Journal();
-    journal.putContainer(
-        new ContainerContents(CHEST, "minecraft:chest", List.of(item("minecraft:stone"))));
+    journal.putContainer(contents(List.of(LEFT_HALF), "minecraft:stone"));
 
-    journal.putContainer(
-        new ContainerContents(CHEST, "minecraft:chest", List.of(item("minecraft:dirt"))));
+    journal.putContainer(contents(List.of(LEFT_HALF), "minecraft:dirt"));
+
+    assertEquals(List.of(contents(List.of(LEFT_HALF), "minecraft:dirt")), journal.containers());
+  }
+
+  @Test
+  void joiningAChestReplacesTheSingleChestRecord() {
+    final var journal = new Journal();
+    journal.putContainer(contents(List.of(LEFT_HALF), "minecraft:stone"));
+
+    journal.putContainer(contents(List.of(LEFT_HALF, RIGHT_HALF), "minecraft:dirt"));
 
     assertEquals(
-        List.of(new ContainerContents(CHEST, "minecraft:chest", List.of(item("minecraft:dirt")))),
-        journal.containers());
+        List.of(contents(List.of(LEFT_HALF, RIGHT_HALF), "minecraft:dirt")), journal.containers());
   }
 
   @Test
   void containersAtDifferentPlacesAreKeptApart() {
     final var journal = new Journal();
     final var otherDimension = new Place("minecraft:the_nether", 1, 64, 2);
-    journal.putContainer(new ContainerContents(CHEST, "minecraft:chest", List.of()));
+    journal.putContainer(contents(List.of(LEFT_HALF), "minecraft:stone"));
 
-    journal.putContainer(new ContainerContents(otherDimension, "minecraft:chest", List.of()));
+    journal.putContainer(contents(List.of(otherDimension), "minecraft:stone"));
 
     assertEquals(2, journal.containers().size());
+  }
+
+  @Test
+  void containersWithoutPlacesAreKeptUnlessRepeated() {
+    final var journal = new Journal();
+    final var stone =
+        new ContainerContents(List.of(), Optional.empty(), List.of(item("minecraft:stone")));
+    final var dirt =
+        new ContainerContents(List.of(), Optional.empty(), List.of(item("minecraft:dirt")));
+    journal.putContainer(stone);
+    journal.putContainer(dirt);
+
+    journal.putContainer(stone);
+
+    assertEquals(List.of(stone, dirt), journal.containers());
   }
 
   @Test
@@ -42,6 +66,10 @@ class JournalTest {
     journal.putEnderChest(List.of());
 
     assertEquals(Optional.of(List.of()), journal.enderChest());
+  }
+
+  private static ContainerContents contents(List<Place> places, String itemId) {
+    return new ContainerContents(places, CHEST, List.of(item(itemId)));
   }
 
   private static StoredItem item(String id) {

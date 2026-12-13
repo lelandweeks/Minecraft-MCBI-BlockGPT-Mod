@@ -107,8 +107,8 @@ public final class JournalFile {
 
   private static JsonObject container(ContainerContents contents) {
     final var object = new JsonObject();
-    object.add("place", place(contents.place()));
-    object.addProperty("block", contents.blockId());
+    object.add("places", arrayOf(contents.places(), JournalFile::place));
+    contents.blockId().ifPresent(block -> object.addProperty("block", block));
     object.add("items", arrayOf(contents.items(), JournalFile::item));
     return object;
   }
@@ -210,10 +210,10 @@ public final class JournalFile {
   }
 
   private static ContainerContents readContainer(JsonObject object) {
-    return new ContainerContents(
-        readPlace(object(object, "place")),
-        string(object, "block"),
-        list(object, "items", JournalFile::readItem));
+    final List<Place> places = list(object, "places", JournalFile::readPlace);
+    final Optional<String> block =
+        places.isEmpty() ? Optional.empty() : Optional.of(string(object, "block"));
+    return new ContainerContents(places, block, list(object, "items", JournalFile::readItem));
   }
 
   private static Place readPlace(JsonObject object) {

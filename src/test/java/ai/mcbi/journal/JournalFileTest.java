@@ -38,8 +38,7 @@ class JournalFileTest {
     final String text =
         """
         {"schema_version": 1, "chunks": [], "structures": [], "deaths": [], "portal_trips": [],
-         "containers": [{"place": {"dimension": "minecraft:overworld", "x": 1, "y": 2, "z": 3},
-                         "block": "minecraft:barrel",
+         "containers": [{"places": [],
                          "items": [{"id": "minecraft:stone", "count": 64}]}]}
         """;
 
@@ -139,7 +138,10 @@ class JournalFileTest {
         new PortalTrip(new Place(OVERWORLD, 80, 64, 8), new Place(NETHER, 10, 64, 1)));
     journal.putContainer(
         new ContainerContents(
-            new Place(OVERWORLD, 1, 64, 2), "minecraft:chest", List.of(sword, shulkerBox)));
+            ContainerPlaces.doubleChest(new Place(OVERWORLD, 1, 64, 2), 1, 0),
+            Optional.of("minecraft:chest"),
+            List.of(sword, shulkerBox)));
+    journal.putContainer(new ContainerContents(List.of(), Optional.empty(), List.of(book)));
     journal.putEnderChest(List.of(book));
     return journal;
   }
