@@ -48,6 +48,17 @@ class JournalTest {
   }
 
   @Test
+  void aGoneContainerIsRemovedByEitherHalf() {
+    final var journal = new Journal();
+    journal.apply(contents(EARLIER, List.of(LEFT_HALF, RIGHT_HALF), "stone"));
+
+    assertTrue(journal.apply(new ContainerGone(LATER, List.of(RIGHT_HALF))));
+
+    assertEquals(List.of(), journal.containers());
+    assertFalse(journal.apply(new ContainerGone(LATER, List.of(RIGHT_HALF))));
+  }
+
+  @Test
   void unchangedContentsChangeNothing() {
     final var journal = new Journal();
     journal.apply(contents(EARLIER, List.of(LEFT_HALF), "stone"));

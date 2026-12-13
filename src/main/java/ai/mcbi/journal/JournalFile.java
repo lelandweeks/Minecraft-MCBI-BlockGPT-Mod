@@ -26,6 +26,7 @@ public final class JournalFile {
   private static final String DEATH = "death";
   private static final String PORTAL_TRIP = "portal_trip";
   private static final String CONTAINER_SEEN = "container_seen";
+  private static final String CONTAINER_GONE = "container_gone";
   private static final String ENDER_CHEST_SEEN = "ender_chest_seen";
 
   private JournalFile() {}
@@ -101,6 +102,7 @@ public final class JournalFile {
       case Death death -> DEATH;
       case PortalTrip trip -> PORTAL_TRIP;
       case ContainerContents contents -> CONTAINER_SEEN;
+      case ContainerGone gone -> CONTAINER_GONE;
       case EnderChestContents contents -> ENDER_CHEST_SEEN;
     };
   }
@@ -112,6 +114,7 @@ public final class JournalFile {
       case Death death -> death(death);
       case PortalTrip trip -> portalTrip(trip);
       case ContainerContents contents -> container(contents);
+      case ContainerGone gone -> containerGone(gone);
       case EnderChestContents contents -> enderChest(contents);
     };
   }
@@ -125,6 +128,7 @@ public final class JournalFile {
       case DEATH -> readDeath(line);
       case PORTAL_TRIP -> readPortalTrip(line);
       case CONTAINER_SEEN -> readContainer(line, dataVersion, items);
+      case CONTAINER_GONE -> readContainerGone(line);
       case ENDER_CHEST_SEEN -> readEnderChest(line, dataVersion, items);
       default -> throw new JsonParseException("unknown event type " + type);
     };
@@ -220,6 +224,12 @@ public final class JournalFile {
     return object;
   }
 
+  private static JsonObject containerGone(ContainerGone gone) {
+    final var object = timed(gone);
+    object.add("places", arrayOf(gone.places(), JournalFile::place));
+    return object;
+  }
+
   private static JsonObject enderChest(EnderChestContents contents) {
     final var object = timed(contents);
     object.add("items", items(contents.items()));
@@ -296,20 +306,28 @@ public final class JournalFile {
 
   private static ContainerContents readContainer(
       JsonObject object, int dataVersion, ItemVersions items) {
-    final List<Place> places = list(object, "places", JournalFile::readPlace);
-    if (places.isEmpty()) {
-      throw new JsonParseException("places is empty");
-    }
     return new ContainerContents(
         instant(object, "time"),
-        places,
+        readPlaces(object),
         string(object, "block"),
         readItems(object, dataVersion, items));
+  }
+
+  private static ContainerGone readContainerGone(JsonObject object) {
+    return new ContainerGone(instant(object, "time"), readPlaces(object));
   }
 
   private static EnderChestContents readEnderChest(
       JsonObject object, int dataVersion, ItemVersions items) {
     return new EnderChestContents(instant(object, "time"), readItems(object, dataVersion, items));
+  }
+
+  private static List<Place> readPlaces(JsonObject object) {
+    final List<Place> places = list(object, "places", JournalFile::readPlace);
+    if (places.isEmpty()) {
+      throw new JsonParseException("places is empty");
+    }
+    return places;
   }
 
   private static Place readPlace(JsonObject object) {

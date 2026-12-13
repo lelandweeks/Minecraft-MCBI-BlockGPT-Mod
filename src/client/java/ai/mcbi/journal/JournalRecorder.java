@@ -13,9 +13,11 @@ import java.util.concurrent.CompletableFuture;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -32,6 +34,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -45,6 +48,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 
 public final class JournalRecorder {
   // Chosen: a server opens a container's screen within a few ticks of the click; 2 s allows lag.
@@ -56,6 +60,9 @@ public final class JournalRecorder {
   // Chosen: a full 32-chunk render distance of new chunks, 4225 of them, is looked up in about 7 s
   // without lengthening any one server tick much.
   private static final int STRUCTURE_LOOKUPS_PER_TICK = 32;
+
+  // Chosen: once a second, the most often anything other than drawing may run.
+  private static final Duration CONTAINER_CHECK_INTERVAL = Duration.ofSeconds(1);
 
   private final JournalStore store;
   private final ItemFormat items;
@@ -70,6 +77,7 @@ public final class JournalRecorder {
   private Optional<Place> tripStart = Optional.empty();
   private Optional<BlockClick> lastClick = Optional.empty();
   private Optional<Screen> watchedScreen = Optional.empty();
+  private long lastContainerCheckNanos = System.nanoTime();
 
   public JournalRecorder(JournalStore store, ItemFormat items, Path gameJournalFolder) {
     this.store = store;
@@ -84,6 +92,9 @@ public final class JournalRecorder {
     ClientTickEvents.END_CLIENT_TICK.register(this::tick);
     ClientChunkEvents.CHUNK_LOAD.register(this::chunkLoaded);
     UseBlockCallback.EVENT.register(this::useBlock);
+    UseEntityCallback.EVENT.register(this::useEntity);
+    // A command can open a screen, such as a server's /enderchest, that is not the clicked block's.
+    ClientSendMessageEvents.COMMAND.register(command -> lastClick = Optional.empty());
     ScreenEvents.AFTER_INIT.register(
         (minecraft, screen, width, height) -> screenOpened(minecraft, screen));
   }
@@ -150,6 +161,7 @@ public final class JournalRecorder {
       tripStart = Optional.empty();
     }
     lookUpStructures(minecraft);
+    checkContainers(player);
   }
 
   private void playerReplaced(LocalPlayer oldPlayer, LocalPlayer newPlayer) {
@@ -225,6 +237,19 @@ public final class JournalRecorder {
             chunk -> StructureSightings.reaching(server, chunk, now).forEach(store::record)));
   }
 
+  private void checkContainers(LocalPlayer player) {
+    final long now = System.nanoTime();
+    if (now - lastContainerCheckNanos < CONTAINER_CHECK_INTERVAL.toNanos()) {
+      return;
+    }
+    lastContainerCheckNanos = now;
+    final Instant time = Instant.now();
+    for (List<Place> places :
+        RemovedContainers.find(player.level(), player, store.containerPlaces())) {
+      store.record(new ContainerGone(time, places));
+    }
+  }
+
   // Every click replaces the last, so a screen is matched only to the block clicked just before.
   private InteractionResult useBlock(
       Player player, Level level, InteractionHand hand, BlockHitResult hit) {
@@ -238,6 +263,15 @@ public final class JournalRecorder {
             ContainerOrigins.places(level.dimension(), pos, state),
             ContainerOrigins.blockId(state));
     lastClick = Optional.of(new BlockClick(block, System.nanoTime()));
+    return InteractionResult.PASS;
+  }
+
+  // An entity's screen, such as a donkey's or a chest boat's, is not the clicked block's.
+  private InteractionResult useEntity(
+      Player player, Level level, InteractionHand hand, Entity entity, EntityHitResult hit) {
+    if (level.isClientSide()) {
+      lastClick = Optional.empty();
+    }
     return InteractionResult.PASS;
   }
 

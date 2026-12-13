@@ -9,6 +9,7 @@ public sealed interface JournalEvent
         Death,
         PortalTrip,
         ContainerContents,
+        ContainerGone,
         EnderChestContents {
   Instant time();
 }

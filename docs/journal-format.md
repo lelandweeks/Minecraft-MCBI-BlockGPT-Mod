@@ -47,6 +47,7 @@ Every line has these fields, followed by the fields of its type:
 | `death` | `place` | The player dies. |
 | `portal_trip` | `from`, `to` | The player travels through a nether portal. |
 | `container_seen` | `places`, `block`, `items` | The player closes a container whose contents differ from its record. |
+| `container_gone` | `places` | A recorded container's block is seen to be gone. `places` are its record's places. |
 | `ender_chest_seen` | `items` | The player closes their ender chest and its contents differ from its record. |
 
 ## State
@@ -98,13 +99,25 @@ In single-player the place and block come from the world on the player's compute
 which block the open container belongs to. On a server the game does not say, so they come from
 the block the player clicked just before the container opened, and only when that container's
 kind of screen is one the block opens: a chest screen for a chest, trapped chest, copper chest or
-barrel, a shulker box screen for a shulker box, and so on. Otherwise nothing is recorded.
+barrel, a shulker box screen for a shulker box, and so on. Otherwise nothing is recorded. The
+clicked block is forgotten when the player clicks an entity or sends a command, since either can
+open a screen that is not the block's.
 
 A double chest lists both halves, read from the chest's own state saying whether it is joined and
 on which side. The halves are in the same order whichever one was opened.
 
 A new record replaces every record that shares one of its places, so a chest that was joined or
 split replaces its old record. Contents equal to the current record are not logged again.
+
+Once a second, each recorded container in a loaded chunk is checked. Its record is removed, and a
+`container_gone` line written, when no container is at its place, or at either half of a double
+chest, and both of these hold:
+
+- the place is within 8 blocks of the player, since some anti-xray plugins hide containers from
+  players farther away
+- the block now at the place is not a full opaque block, or at least one of its six neighbors is
+  not, since anti-xray plugins swap a hidden block for stone or ore only while it is covered on
+  every side
 
 The ender chest is one record per world. It is not counted among containers.
 

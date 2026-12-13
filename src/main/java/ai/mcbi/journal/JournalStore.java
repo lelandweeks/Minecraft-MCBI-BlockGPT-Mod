@@ -37,6 +37,8 @@ public final class JournalStore {
 
   private final ItemVersions items;
   private final ScheduledThreadPoolExecutor thread;
+  // Written on the journal thread, read on the client thread.
+  private volatile List<List<Place>> containerPlaces = List.of();
 
   // Everything below is read and written on the journal thread only.
   private Optional<OpenJournal> open = Optional.empty();
@@ -78,8 +80,16 @@ public final class JournalStore {
         return;
       }
       unwritten.add(event);
+      if (event instanceof ContainerContents || event instanceof ContainerGone) {
+        containerPlaces = open.get().journal().containerPlaces();
+      }
       scheduleWrite();
     });
+  }
+
+  // The places of each container record in the open journal, empty while none is open.
+  public List<List<Place>> containerPlaces() {
+    return containerPlaces;
   }
 
   // The reply runs on the journal thread.
@@ -118,6 +128,7 @@ public final class JournalStore {
     switch (JournalFile.read(state, lines, items)) {
       case JournalRead.Loaded loaded -> {
         open = Optional.of(new OpenJournal(folder, loaded.journal()));
+        containerPlaces = loaded.journal().containerPlaces();
         eventCount = lines.size();
         stateEventCount = loaded.eventCount();
         if (stateEventCount != eventCount) {
@@ -164,6 +175,7 @@ public final class JournalStore {
     write();
     writeState();
     open = Optional.empty();
+    containerPlaces = List.of();
     closedStatus = new JournalStatus.NotOpen();
   }
 

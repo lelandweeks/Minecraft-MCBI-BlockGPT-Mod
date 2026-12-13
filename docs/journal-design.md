@@ -72,11 +72,11 @@ Ledger does not run in single-player. With Ledger 1.3.26 and Fabric Language Kot
 | `Journal` | Kept | The current state. Every change is an event it applies, so replaying the log rebuilds it. |
 | `WorldKey` | Kept | Names server and Realm folders. Single-player uses the save folder. |
 | `ContainerOrigins.fromServer` | Kept | Exact. Ledger needs two mixins for the same result. |
-| `ContainerScreens`, 2 s click window | Kept | Click resets on entities and commands to do. |
+| `ContainerScreens`, 2 s click window | Kept | The click is forgotten on `UseEntityCallback` and `ClientSendMessageEvents.COMMAND`. |
 | `ContainerOrigin.Unplaced` | Removed | A container screen with no fitting click is not recorded. |
 | `ItemReader`, `StoredItem` | Replaced | `ItemFormat` writes items with the game's item codec, and upgrades older ones through the game's data fixer. |
 | `StructureSightings`, deaths, portal trips, chunk biomes | Kept | Exact, or nothing better exists. Chunks and structures now come from every chunk the client loads, tracked by `NewChunks`. |
-| Container removal | To do | |
+| Container removal | Added | `RemovedContainers` checks loaded containers once a second; `ContainerRemoval` removes one only when its place is within 8 blocks and open to view, so anti-xray cannot cause a removal. |
 
 ## Storage
 

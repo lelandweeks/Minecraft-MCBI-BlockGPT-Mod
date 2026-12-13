@@ -112,6 +112,9 @@ class JournalFileTest {
         new PortalTrip(TIME, new Place(OVERWORLD, 80, 64, 8), new Place(NETHER, 10, 64, 1)),
         new ContainerContents(TIME, doubleChest, "minecraft:chest", List.of(sword)),
         new ContainerContents(TIME, doubleChest, "minecraft:chest", List.of(sword, book)),
+        new ContainerContents(
+            TIME, List.of(new Place(NETHER, 5, 40, 5)), "minecraft:barrel", List.of(book)),
+        new ContainerGone(TIME, List.of(new Place(NETHER, 5, 40, 5))),
         new EnderChestContents(TIME, List.of(book)));
   }
 

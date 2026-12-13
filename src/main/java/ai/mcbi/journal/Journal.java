@@ -27,6 +27,8 @@ public final class Journal {
       case Death death -> deaths.add(death);
       case PortalTrip trip -> portalTrips.add(trip);
       case ContainerContents contents -> putContainer(contents);
+      case ContainerGone gone ->
+          containers.removeIf(existing -> !Collections.disjoint(existing.places(), gone.places()));
       case EnderChestContents contents -> putEnderChest(contents);
     };
   }
@@ -49,6 +51,11 @@ public final class Journal {
 
   public List<ContainerContents> containers() {
     return List.copyOf(containers);
+  }
+
+  // The places of each container record, for checking whether their blocks are still there.
+  public List<List<Place>> containerPlaces() {
+    return containers.stream().map(ContainerContents::places).toList();
   }
 
   public Optional<EnderChestContents> enderChest() {
