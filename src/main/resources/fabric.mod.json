@@ -1,0 +1,23 @@
+{
+	"schemaVersion": 1,
+	"id": "mcbi",
+	"version": "${version}",
+	"name": "MCBI BlockGPT",
+	"description": "Free answers to Minecraft questions, right in chat. No API key or account needed. Type /mcbi and ask.",
+	"authors": ["Leland"],
+	"contact": {
+		"homepage": "https://mcbi.ai",
+		"sources": "https://github.com/lelandweeks/Minecraft-MCBI-BlockGPT-Mod"
+	},
+	"license": "MIT",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["ai.mcbi.McbiClient"]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

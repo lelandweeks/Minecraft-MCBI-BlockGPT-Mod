@@ -1,0 +1,42 @@
+name: Bug report
+description: Something in the mod does not work as it should.
+labels: ["bug"]
+body:
+  - type: input
+    id: minecraft-version
+    attributes:
+      label: Minecraft version
+      placeholder: "26.4"
+    validations:
+      required: true
+  - type: input
+    id: mod-version
+    attributes:
+      label: Mod version
+      description: The version in the jar's file name, for example mcbi-0.1.0+26.4.jar.
+      placeholder: "0.1.0+26.4"
+    validations:
+      required: true
+  - type: input
+    id: question
+    attributes:
+      label: The question you typed
+      description: The whole /mcbi command, as you typed it.
+      placeholder: "/mcbi how do I find ancient debris"
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw in chat, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Lines from latest.log
+      description: >-
+        The lines around the problem from logs/latest.log in your Minecraft folder, especially any
+        that mention mcbi. The mod never writes your question or the answer to the log.
+      render: text
