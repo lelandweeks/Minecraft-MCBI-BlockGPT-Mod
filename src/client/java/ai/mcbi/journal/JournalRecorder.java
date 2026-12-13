@@ -16,6 +16,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.client.Minecraft;
@@ -32,9 +33,12 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -95,6 +99,7 @@ public final class JournalRecorder {
     UseEntityCallback.EVENT.register(this::useEntity);
     // A command can open a screen, such as a server's /enderchest, that is not the clicked block's.
     ClientSendMessageEvents.COMMAND.register(command -> lastClick = Optional.empty());
+    ServerLivingEntityEvents.AFTER_DEATH.register(this::died);
     ScreenEvents.AFTER_INIT.register(
         (minecraft, screen, width, height) -> screenOpened(minecraft, screen));
   }
@@ -166,17 +171,43 @@ public final class JournalRecorder {
 
   private void playerReplaced(LocalPlayer oldPlayer, LocalPlayer newPlayer) {
     if (oldPlayer.isDeadOrDying()) {
-      // The server sends the death's place with the respawn, as it does for the recovery compass.
-      final Optional<GlobalPos> deathPlace = newPlayer.getLastDeathLocation();
-      if (deathPlace.isPresent()) {
-        store.record(
-            new Death(Instant.now(), place(deathPlace.get().dimension(), deathPlace.get().pos())));
+      // In single-player, died records the death with its cause instead.
+      if (Minecraft.getInstance().getSingleplayerServer() == null) {
+        respawnedAfterDeath(newPlayer);
       }
       return;
     }
     if (isNetherPortalTrip(oldPlayer, newPlayer)) {
       tripStart = Optional.of(place(oldPlayer.level().dimension(), oldPlayer.blockPosition()));
     }
+  }
+
+  // The server sends the death's place with the respawn, as it does for the recovery compass.
+  private void respawnedAfterDeath(LocalPlayer player) {
+    final Optional<GlobalPos> deathPlace = player.getLastDeathLocation();
+    if (deathPlace.isPresent()) {
+      store.record(
+          new Death(
+              Instant.now(),
+              place(deathPlace.get().dimension(), deathPlace.get().pos()),
+              Optional.empty(),
+              Optional.empty()));
+    }
+  }
+
+  // Integrated server thread. The owner is the player on this computer, not a LAN guest.
+  private void died(LivingEntity entity, DamageSource source) {
+    if (!(entity instanceof ServerPlayer player)
+        || !player.level().getServer().isSingleplayerOwner(player.nameAndId())) {
+      return;
+    }
+    store.record(
+        new Death(
+            Instant.now(),
+            place(player.level().dimension(), player.blockPosition()),
+            source.typeHolder().unwrapKey().map(key -> key.identifier().toString()),
+            Optional.ofNullable(source.getEntity())
+                .map(killer -> BuiltInRegistries.ENTITY_TYPE.getKey(killer.getType()).toString())));
   }
 
   // The game's own test for showing the nether portal loading screen, plus the player standing in

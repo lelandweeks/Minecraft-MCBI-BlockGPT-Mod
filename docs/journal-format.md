@@ -44,7 +44,7 @@ Every line has these fields, followed by the fields of its type:
 | --- | --- | --- |
 | `chunk_loaded` | `dimension`, `x`, `z`, `biomes` | The client loads a chunk for the first time: every chunk within render distance, not only those the player enters. |
 | `structure_seen` | `id`, `dimension`, `start_chunk`, `box` | A structure's piece first reaches a chunk the client loaded. Single-player only. |
-| `death` | `place` | The player dies. |
+| `death` | `place`, and `cause` and `killer` in single-player | The player dies. |
 | `portal_trip` | `from`, `to` | The player travels through a nether portal. |
 | `container_seen` | `places`, `block`, `items` | The player closes a container whose contents differ from its record. |
 | `container_gone` | `places` | A recorded container's block is seen to be gone. `places` are its record's places. |
@@ -89,6 +89,9 @@ A structure is identified by its id, dimension and start chunk. Structures are r
 single-player world on the player's computer and never recorded on a server.
 
 A death's place is where the game says the player died, as it reports it for the recovery compass.
+In single-player it comes from the world on the player's computer, with `cause`, the damage type id
+such as `minecraft:fall`, and `killer`, the entity type id of what dealt it such as
+`minecraft:zombie`, missing when nothing did. On a server only the place is known.
 A portal trip's `from` is the player's block position just before the trip, and `to` their block
 position once the new dimension has loaded. A trip is recorded when the player, standing in a
 nether portal, moves into or out of the Nether alive.

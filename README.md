@@ -50,7 +50,7 @@ inside your game folder. It records:
 
 - every chunk loaded around you and the biomes in it
 - structures that reach those chunks, in single-player only
-- where and when you die
+- where and when you die, and in single-player what killed you
 - where you leave and arrive when you go through a nether portal
 - what is inside each container you open, including shulker boxes inside it, and your ender chest
 

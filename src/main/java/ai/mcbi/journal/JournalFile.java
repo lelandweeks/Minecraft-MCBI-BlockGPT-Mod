@@ -206,6 +206,8 @@ public final class JournalFile {
   private static JsonObject death(Death death) {
     final var object = timed(death);
     object.add("place", place(death.place()));
+    death.cause().ifPresent(cause -> object.addProperty("cause", cause));
+    death.killer().ifPresent(killer -> object.addProperty("killer", killer));
     return object;
   }
 
@@ -294,7 +296,11 @@ public final class JournalFile {
   }
 
   private static Death readDeath(JsonObject object) {
-    return new Death(instant(object, "time"), readPlace(object(object, "place")));
+    return new Death(
+        instant(object, "time"),
+        readPlace(object(object, "place")),
+        optionalString(object, "cause"),
+        optionalString(object, "killer"));
   }
 
   private static PortalTrip readPortalTrip(JsonObject object) {
@@ -381,6 +387,10 @@ public final class JournalFile {
 
   private static String string(JsonObject object, String name) {
     return asString(object.get(name), name);
+  }
+
+  private static Optional<String> optionalString(JsonObject object, String name) {
+    return object.has(name) ? Optional.of(string(object, name)) : Optional.empty();
   }
 
   private static String asString(JsonElement value, String name) {

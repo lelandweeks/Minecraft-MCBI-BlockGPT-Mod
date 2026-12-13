@@ -39,24 +39,24 @@ Ledger does not run in single-player. With Ledger 1.3.26 and Fabric Language Kot
 | Portal trips | As multiplayer. `AFTER_PLAYER_CHANGE_LEVEL` does not say what caused the change. | Positions exact. The portal is inferred from the portal effect and the dimension change. |
 | World identity | Save folder name, until the world is renamed. | Address exact. Sub-worlds need an id from the server. |
 
-## Recommendations
+## What the journal does
 
-| Data | Recommendation | Reason |
+| Data | Approach | Reason |
 | --- | --- | --- |
-| Containers | Build our own. Keep the integrated-server lookup and the click and screen-type match. Copy from Chest Tracker: forget the click on `UseEntityCallback` and `ClientSendMessageEvents.COMMAND`. Delete a remembered container that is loaded near the player when its block entity is missing or fails `BlockEntityType.isValid`. Record nothing when no click fits. | Our match is stricter than Chest Tracker's, whose missing checks let commands and plugin menus land on chests (issues #67, #212). `isValid` needs no mixin. Entries without a place can never be updated or removed. |
-| Structures | Keep ours. | No other mod does it. |
-| Biomes | Keep the biome set per chunk. | Exact on both. |
-| Explored chunks | Every chunk the client loads, with its biomes, recorded once. In single-player, structures are looked up for each, at most 32 chunks per tick. | Map mods record the whole render distance, exact as sent. |
-| Deaths | Keep the server-sent death location. Add the cause in single-player. | More exact than the map mods. |
-| Portal trips | Keep ours. | No studied mod does better. |
+| Containers | Our own. Single-player reads the integrated server's open menu. Multiplayer matches the screen to the block clicked within 2 s, only when the screen type fits the block, and records nothing otherwise. From Chest Tracker: the click is forgotten when the player clicks an entity or sends a command, and a container whose block is gone is removed. | Our match is stricter than Chest Tracker's, whose missing checks let commands and plugin menus land on chests (issues #67, #212). Removal checks the block entity with no mixin, and only counts a place within 8 blocks and open to view, so anti-xray cannot cause it (Chest Tracker issue #68). Records without a place could never be updated or removed. |
+| Structures | Our own, from the integrated server, for every chunk the client loads. | No other mod does it. |
+| Biomes | The biome set of each chunk as the client loads it. | Exact on both. |
+| Explored chunks | Every chunk the client loads, recorded once. In single-player, structures are looked up for each, at most 32 chunks per tick. | Map mods record the whole render distance, exact as sent. |
+| Deaths | Single-player: place, damage type and killer's entity type from `ServerLivingEntityEvents.AFTER_DEATH` on the integrated server. Multiplayer: the death location the server sends with the respawn. | Exact on both, and more exact than the map mods. |
+| Portal trips | Our own, unchanged. | No studied mod does better. |
 | World identity | One journal per server address, in the game folder. A Realm is keyed by its name, since the client is not told its id. A single-player journal lives in the world's save folder. | Chest Tracker's default. Automatic sub-world detection is inferred, and listening on map mods' channels got Charted players kicked. The 26.4 client is not sent a hashed seed, so the seed cannot tell worlds apart. |
-| Integrations | None in the mod. | The Chest Tracker port is unofficial and its upstream archived. Ledger does not run in single-player. |
+| Integrations | None. | The Chest Tracker port is unofficial and its upstream archived. Ledger does not run in single-player. |
 
 ## Licensing
 
 | Use | Allowed | Requires |
 | --- | --- | --- |
-| Reimplementing an approach (every recommendation above) | Yes, for all sources. Licenses cover code, not methods. | Our own code from the described behavior, not translated line by line. |
+| Reimplementing an approach (everything above) | Yes, for all sources. Licenses cover code, not methods. | Our own code from the described behavior, not translated line by line. |
 | Optional runtime integration with Ledger or Chest Tracker | Yes. The mod stays MIT. | Do not ship their jars. Keep the calls behind `FabricLoader.isModLoaded`. Leland approves the dependency. |
 | Copying LGPL code | Not recommended. | The copied parts stay LGPL-3.0 with notices, and users must be able to replace them. |
 | A server plugin calling CoreProtect's API | Yes. Section 9 excludes works that only use the package. | Do not shade CoreProtect. Soft dependency. No implied endorsement. |
@@ -75,7 +75,7 @@ Ledger does not run in single-player. With Ledger 1.3.26 and Fabric Language Kot
 | `ContainerScreens`, 2 s click window | Kept | The click is forgotten on `UseEntityCallback` and `ClientSendMessageEvents.COMMAND`. |
 | `ContainerOrigin.Unplaced` | Removed | A container screen with no fitting click is not recorded. |
 | `ItemReader`, `StoredItem` | Replaced | `ItemFormat` writes items with the game's item codec, and upgrades older ones through the game's data fixer. |
-| `StructureSightings`, deaths, portal trips, chunk biomes | Kept | Exact, or nothing better exists. Chunks and structures now come from every chunk the client loads, tracked by `NewChunks`. |
+| `StructureSightings`, deaths, portal trips, chunk biomes | Kept | Exact, or nothing better exists. Chunks and structures now come from every chunk the client loads, tracked by `NewChunks`. Single-player deaths now come from the integrated server, with their cause. |
 | Container removal | Added | `RemovedContainers` checks loaded containers once a second; `ContainerRemoval` removes one only when its place is within 8 blocks and open to view, so anti-xray cannot cause a removal. |
 
 ## Storage

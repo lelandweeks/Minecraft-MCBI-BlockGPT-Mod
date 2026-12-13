@@ -108,7 +108,12 @@ class JournalFileTest {
             -4,
             6,
             new BlockBox(-80, 60, 90, -20, 80, 150)),
-        new Death(TIME, new Place(NETHER, 10, 31, -5)),
+        new Death(
+            TIME,
+            new Place(NETHER, 10, 31, -5),
+            Optional.of("minecraft:mob_attack"),
+            Optional.of("minecraft:zombified_piglin")),
+        new Death(TIME, new Place(OVERWORLD, 0, 70, 0), Optional.empty(), Optional.empty()),
         new PortalTrip(TIME, new Place(OVERWORLD, 80, 64, 8), new Place(NETHER, 10, 64, 1)),
         new ContainerContents(TIME, doubleChest, "minecraft:chest", List.of(sword)),
         new ContainerContents(TIME, doubleChest, "minecraft:chest", List.of(sword, book)),
