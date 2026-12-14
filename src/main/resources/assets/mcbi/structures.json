@@ -1,0 +1,229 @@
+{
+  "copiedFrom": {
+    "repository": "mcbi.ai (blocks)",
+    "commit": "a993fddd40bc96b607fb601865aa5b5b7bfbe52d",
+    "files": [
+      "apps/web/lib/seed-map/structures.ts",
+      "apps/web/lib/seed-map/structure-icons.json"
+    ]
+  },
+  "rule": "Each group's name and structure ids are the seed map's, without the minecraft: namespace. Its icon is the in-game item its seed map texture belongs to. End City and End Ship share end_city: a city whose pieces include the ship is an End Ship.",
+  "groups": [
+    {
+      "name": "Village",
+      "item": "minecraft:bell",
+      "texture": "apps/web/public/mc/assets/minecraft/textures/item/bell.png",
+      "ids": [
+        "village_plains",
+        "village_desert",
+        "village_savanna",
+        "village_snowy",
+        "village_taiga"
+      ]
+    },
+    {
+      "name": "Ancient City",
+      "item": "minecraft:echo_shard",
+      "texture": "apps/web/public/mc/assets/minecraft/textures/item/echo_shard.png",
+      "ids": [
+        "ancient_city"
+      ]
+    },
+    {
+      "name": "Stronghold",
+      "item": "minecraft:ender_eye",
+      "texture": "apps/web/public/mc/assets/minecraft/textures/item/ender_eye.png",
+      "ids": [
+        "stronghold"
+      ]
+    },
+    {
+      "name": "Woodland Mansion",
+      "item": "minecraft:totem_of_undying",
+      "texture": "apps/web/public/mc/assets/minecraft/textures/item/totem_of_undying.png",
+      "ids": [
+        "mansion"
+      ]
+    },
+    {
+      "name": "Ocean Monument",
+      "item": "minecraft:prismarine_shard",
+      "texture": "apps/web/public/mc/assets/minecraft/textures/item/prismarine_shard.png",
+      "ids": [
+        "monument"
+      ]
+    },
+    {
+      "name": "Pillager Outpost",
+      "item": "minecraft:crossbow",
+      "texture": "apps/web/public/mc/assets/minecraft/textures/item/crossbow_standby.png",
+      "ids": [
+        "pillager_outpost"
+      ]
+    },
+    {
+      "name": "Mineshaft",
+      "item": "minecraft:chest_minecart",
+      "texture": "apps/web/public/mc/assets/minecraft/textures/item/chest_minecart.png",
+      "ids": [
+        "mineshaft",
+        "mineshaft_mesa"
+      ]
+    },
+    {
+      "name": "Ruined Portal",
+      "item": "minecraft:crying_obsidian",
+      "texture": "apps/web/public/textures/block/crying_obsidian.png",
+      "ids": [
+        "ruined_portal",
+        "ruined_portal_desert",
+        "ruined_portal_jungle",
+        "ruined_portal_swamp",
+        "ruined_portal_mountain",
+        "ruined_portal_ocean",
+        "ruined_portal_nether"
+      ]
+    },
+    {
+      "name": "Jungle Temple",
+      "item": "minecraft:bamboo",
+      "texture": "apps/web/public/mc/assets/minecraft/textures/item/bamboo.png",
+      "ids": [
+        "jungle_pyramid"
+      ]
+    },
+    {
+      "name": "Desert Temple",
+      "item": "minecraft:chiseled_sandstone",
+      "texture": "apps/web/public/textures/block/chiseled_sandstone.png",
+      "ids": [
+        "desert_pyramid"
+      ]
+    },
+    {
+      "name": "Witch Hut",
+      "item": "minecraft:cauldron",
+      "texture": "apps/web/public/mc/assets/minecraft/textures/item/cauldron.png",
+      "ids": [
+        "swamp_hut"
+      ]
+    },
+    {
+      "name": "Buried Treasure",
+      "item": "minecraft:heart_of_the_sea",
+      "texture": "apps/web/public/mc/assets/minecraft/textures/item/heart_of_the_sea.png",
+      "ids": [
+        "buried_treasure"
+      ]
+    },
+    {
+      "name": "Shipwreck",
+      "item": "minecraft:oak_boat",
+      "texture": "apps/web/public/mc/assets/minecraft/textures/item/oak_boat.png",
+      "ids": [
+        "shipwreck",
+        "shipwreck_beached"
+      ]
+    },
+    {
+      "name": "Igloo",
+      "item": "minecraft:golden_apple",
+      "texture": "apps/web/public/mc/assets/minecraft/textures/item/golden_apple.png",
+      "ids": [
+        "igloo"
+      ]
+    },
+    {
+      "name": "Ocean Ruins",
+      "item": "minecraft:trident",
+      "texture": "apps/web/public/mc/assets/minecraft/textures/item/trident.png",
+      "ids": [
+        "ocean_ruin_cold",
+        "ocean_ruin_warm"
+      ]
+    },
+    {
+      "name": "Trail Ruins",
+      "item": "minecraft:brush",
+      "texture": "apps/web/public/mc/assets/minecraft/textures/item/brush.png",
+      "ids": [
+        "trail_ruins"
+      ]
+    },
+    {
+      "name": "Trial Chamber",
+      "item": "minecraft:trial_key",
+      "texture": "apps/web/public/mc/assets/minecraft/textures/item/trial_key.png",
+      "ids": [
+        "trial_chambers"
+      ]
+    },
+    {
+      "name": "Abandoned Camp",
+      "item": "minecraft:campfire",
+      "texture": "apps/web/public/mc/assets/minecraft/textures/item/campfire.png",
+      "ids": [
+        "abandoned_camp_bamboo_jungle",
+        "abandoned_camp_birch_forest",
+        "abandoned_camp_cherry_grove",
+        "abandoned_camp_dappled_forest",
+        "abandoned_camp_flower_forest",
+        "abandoned_camp_forest",
+        "abandoned_camp_meadow",
+        "abandoned_camp_old_growth_birch_forest",
+        "abandoned_camp_old_growth_pine_taiga",
+        "abandoned_camp_old_growth_spruce_taiga",
+        "abandoned_camp_pale_garden",
+        "abandoned_camp_savanna",
+        "abandoned_camp_snowy_taiga",
+        "abandoned_camp_sparse_jungle",
+        "abandoned_camp_swamp",
+        "abandoned_camp_taiga",
+        "abandoned_camp_windswept_forest",
+        "abandoned_camp_wooded_badlands"
+      ]
+    },
+    {
+      "name": "Nether Fortress",
+      "item": "minecraft:blaze_rod",
+      "texture": "apps/web/public/mc/assets/minecraft/textures/item/blaze_rod.png",
+      "ids": [
+        "fortress"
+      ]
+    },
+    {
+      "name": "Bastion Remnant",
+      "item": "minecraft:piglin_banner_pattern",
+      "texture": "apps/web/public/mc/assets/minecraft/textures/item/piglin_banner_pattern.png",
+      "ids": [
+        "bastion_remnant"
+      ]
+    },
+    {
+      "name": "Nether Fossil",
+      "item": "minecraft:bone",
+      "texture": "apps/web/public/mc/assets/minecraft/textures/item/bone.png",
+      "ids": [
+        "nether_fossil"
+      ]
+    },
+    {
+      "name": "End City",
+      "item": "minecraft:shulker_shell",
+      "texture": "apps/web/public/mc/assets/minecraft/textures/item/shulker_shell.png",
+      "ids": [
+        "end_city"
+      ],
+      "ship": false
+    },
+    {
+      "name": "End Ship",
+      "item": "minecraft:elytra",
+      "texture": "apps/web/public/mc/assets/minecraft/textures/item/elytra.png",
+      "ids": [
+        "end_city"
+      ],
+      "ship": true
+    }
+  ]
+}

@@ -24,5 +24,9 @@
   "mcbi.journal.off": "The world journal is off. To turn it on, set journal_enabled to true in config/mcbi.json and restart the game.",
   "mcbi.journal.not_recording": "The mod keeps no journal here, because it cannot tell which world or server this is.",
   "mcbi.journal.unreadable": "The journal for this world could not be read, so nothing is recorded. Move or delete %s to start a new journal.",
-  "mcbi.journal.too_new": "The journal for this world comes from a newer version of the mod, so nothing is recorded. Update the mod, or move %s to start a new journal."
+  "mcbi.journal.too_new": "The journal for this world comes from a newer version of the mod, so nothing is recorded. Update the mod, or move %s to start a new journal.",
+  "key.category.mcbi.mcbi": "MCBI BlockGPT",
+  "key.mcbi.toggle_structure_stack": "Show or hide the structure stack",
+  "mcbi.structure_stack.shown": "Structure stack shown",
+  "mcbi.structure_stack.hidden": "Structure stack hidden"
 }
