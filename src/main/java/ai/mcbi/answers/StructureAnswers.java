@@ -220,7 +220,7 @@ public final class StructureAnswers {
   }
 
   private static ChatText dimensionList(Set<String> dimensions) {
-    return new ChatText.Joined(dimensions.stream().map(DimensionNames::name).toList());
+    return ChatText.joined(dimensions.stream().map(DimensionNames::name).toList());
   }
 
   // An End City without ship information yet is counted as an End City.

@@ -113,7 +113,7 @@ class StructureAnswersTest {
             "mcbi.answers.nearest.other_dimension",
             plain("Nether Fortress"),
             new ChatText.Translated("mcbi.dimension.overworld"),
-            new ChatText.Joined(List.of(new ChatText.Translated("mcbi.dimension.the_nether")))),
+            new ChatText.Translated("mcbi.dimension.the_nether")),
         StructureAnswers.findNearest(
             List.of(fortress), NAMES.groupByKey("nether-fortress").orElseThrow(), NAMES, ORIGIN));
   }
@@ -214,8 +214,7 @@ class StructureAnswersTest {
                 new ChatText.Translated("mcbi.answers.blocks", plain(288))),
             new ChatText.Translated(
                 "mcbi.answers.structures.other_dimensions",
-                new ChatText.Joined(
-                    List.of(new ChatText.Translated("mcbi.dimension.the_nether"))))),
+                new ChatText.Translated("mcbi.dimension.the_nether"))),
         StructureAnswers.listKinds(structures, NAMES, ORIGIN));
   }
 
@@ -264,8 +263,7 @@ class StructureAnswersTest {
             new ChatText.Translated(
                 "mcbi.answers.structures.none_here",
                 new ChatText.Translated("mcbi.dimension.overworld"),
-                new ChatText.Joined(
-                    List.of(new ChatText.Translated("mcbi.dimension.the_nether"))))),
+                new ChatText.Translated("mcbi.dimension.the_nether"))),
         StructureAnswers.listKinds(List.of(fortress), NAMES, ORIGIN));
   }
 
