@@ -64,8 +64,12 @@ To turn the journal off, set `"journal_enabled": false` in `config/mcbi.json` an
 
 In single-player, the lower-left corner of the screen lists every structure with a piece in the
 chunk you are standing in: the item icon mcbi.ai's seed map uses for it, then its name. The list
-moves up while chat is open. Press J to turn it on or off; you can change the key in Controls, and
-the mod remembers your choice.
+moves up while chat is open.
+
+To turn the stack on or off with a key, set one for "Show or hide the structure stack" in Options,
+Controls, Key Binds. The mod sets no key for it. Pressing the key saves your choice in
+`config/mcbi.json` as `"structure_stack_shown"`, which you can also set to `true` or `false` there
+before starting the game.
 
 The structure stack reads the structures from the world running on your computer, never from the
 seed. On a server there is no such world, so it shows nothing there. It sends nothing to mcbi.ai or

@@ -146,7 +146,7 @@ as they are.
 | --- | --- | --- | --- |
 | `journal_enabled` | boolean | `true` | Whether the mod keeps a journal. Read when the game starts. |
 | `structure_stack_corner` | string | `lower_left` | The screen corner the structure stack is drawn in: `lower_left`, `lower_right`, `upper_left` or `upper_right`. Read when the game starts. |
-| `structure_stack_shown` | boolean | `true` | Whether the structure stack is shown. The toggle key, J by default, changes it and saves the file. |
+| `structure_stack_shown` | boolean | `true` | Whether the structure stack is shown. The toggle key changes it and saves the file. The key has no default; the player sets it in Key Binds. |
 
 The mod writes the file with the defaults when it is missing. A missing setting takes its default.
 When the file is not a JSON object, or a setting has the wrong type or an unknown value, every

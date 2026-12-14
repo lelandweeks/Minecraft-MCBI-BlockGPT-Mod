@@ -79,7 +79,7 @@ public final class StructureStack implements HudElement {
     this.toggleKey =
         new KeyMapping(
             "key.mcbi.toggle_structure_stack",
-            InputConstants.KEY_J,
+            InputConstants.UNKNOWN.getValue(),
             KeyMapping.Category.register(KEY_CATEGORY));
   }
 
