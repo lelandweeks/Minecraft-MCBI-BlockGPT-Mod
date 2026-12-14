@@ -5,7 +5,8 @@ import java.time.Duration;
 import java.util.Optional;
 
 // Asks mcbi.ai for the token every interval until the player approves the code, denies it or the
-// code runs out. Blocks, so it never runs on the client thread.
+// code runs out. Network errors and timeouts do not stop it. Blocks, so it never runs on the
+// client thread.
 public final class SignInPolling {
   // RFC 8628, section 3.5: each slow_down adds 5 seconds to the interval.
   private static final Duration SLOW_DOWN_STEP = Duration.ofSeconds(5);
@@ -20,6 +21,17 @@ public final class SignInPolling {
     return answer instanceof TokenAnswer.SlowDown ? interval.plus(SLOW_DOWN_STEP) : interval;
   }
 
+  // Empty while the sign-in keeps waiting: still pending, asked to slow down, or no answer arrived.
+  public static Optional<SignInOutcome> decide(TokenAnswer answer) {
+    return switch (answer) {
+      case TokenAnswer.Approved approved ->
+          Optional.of(new SignInOutcome.SignedIn(approved.credentials()));
+      case TokenAnswer.Failed failed -> stopUnlessUnanswered(failed.failure());
+      case TokenAnswer.Pending pending -> Optional.empty();
+      case TokenAnswer.SlowDown slowDown -> Optional.empty();
+    };
+  }
+
   public SignInOutcome poll(LinkCode code) {
     // nanoTime, unlike the wall clock, does not jump when the system clock is changed.
     final long expiresAt = System.nanoTime() + code.expiresIn().toNanos();
@@ -29,7 +41,7 @@ public final class SignInPolling {
         return new SignInOutcome.Failed(AccountFailure.UNEXPECTED);
       }
       final TokenAnswer answer = client.collectToken(code.deviceCode());
-      final Optional<SignInOutcome> outcome = outcome(answer);
+      final Optional<SignInOutcome> outcome = decide(answer);
       if (outcome.isPresent()) {
         return outcome.get();
       }
@@ -39,14 +51,11 @@ public final class SignInPolling {
     return new SignInOutcome.Failed(AccountFailure.EXPIRED);
   }
 
-  // Empty while the sign-in is still waiting.
-  private static Optional<SignInOutcome> outcome(TokenAnswer answer) {
-    return switch (answer) {
-      case TokenAnswer.Approved approved ->
-          Optional.of(new SignInOutcome.SignedIn(approved.credentials()));
-      case TokenAnswer.Failed failed -> Optional.of(new SignInOutcome.Failed(failed.failure()));
-      case TokenAnswer.Pending pending -> Optional.empty();
-      case TokenAnswer.SlowDown slowDown -> Optional.empty();
+  private static Optional<SignInOutcome> stopUnlessUnanswered(AccountFailure failure) {
+    return switch (failure) {
+      case OFFLINE, TIMED_OUT -> Optional.empty();
+      case SIGNIN_OFF, EXPIRED, DENIED, RATE_LIMITED, UNEXPECTED ->
+          Optional.of(new SignInOutcome.Failed(failure));
     };
   }
 
