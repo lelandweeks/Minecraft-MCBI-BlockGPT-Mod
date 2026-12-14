@@ -13,6 +13,7 @@ public record Site(URI address, String userAgent) {
   public static final String ADDRESS_PROPERTY = "mcbi.address";
 
   private static final String ORACLE_PATH = "/api/oracle";
+  private static final String MOD_PATH = "/api/mod/";
   private static final String ASK_PARAMETER = "?ask=";
   private static final String ANSWER_PATH = "/blockgpt/a/";
   private static final Set<String> WEB_SCHEMES = Set.of("http", "https");
@@ -45,6 +46,15 @@ public record Site(URI address, String userAgent) {
     return address.resolve(ORACLE_PATH);
   }
 
+  // endpoint is a path under /api/mod/, such as "settings".
+  public URI modUri(String endpoint) {
+    return address.resolve(MOD_PATH + endpoint);
+  }
+
+  public boolean isHttps() {
+    return address.getScheme().equals("https");
+  }
+
   // Built as blockGptAskHref builds it on mcbi.ai.
   public URI askUri(String question) {
     return URI.create(address.resolve("/") + ASK_PARAMETER + encodeUriComponent(question));
@@ -55,7 +65,8 @@ public record Site(URI address, String userAgent) {
     return address.resolve(ANSWER_PATH + answerId);
   }
 
-  private static Optional<URI> webAddress(String text) {
+  // Empty unless text is an absolute http or https address.
+  public static Optional<URI> webAddress(String text) {
     try {
       final URI uri = new URI(text);
       final boolean isWebAddress = WEB_SCHEMES.contains(uri.getScheme()) && uri.getHost() != null;
