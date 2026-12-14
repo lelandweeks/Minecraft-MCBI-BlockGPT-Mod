@@ -44,12 +44,12 @@ public final class FavoritePlacesAnswer {
 
   private static ChatText describeTimeSpent(Duration spent) {
     final ChatText minutes =
-        TimeAgo.counted(spent.toMinutesPart(), "mcbi.duration.minute", "mcbi.duration.minutes");
+        ChatText.counted(spent.toMinutesPart(), "mcbi.duration.minute", "mcbi.duration.minutes");
     if (spent.toHours() < 1) {
       return minutes;
     }
     final ChatText hours =
-        TimeAgo.counted(spent.toHours(), "mcbi.duration.hour", "mcbi.duration.hours");
+        ChatText.counted(spent.toHours(), "mcbi.duration.hour", "mcbi.duration.hours");
     if (spent.toMinutesPart() == 0) {
       return hours;
     }

@@ -34,6 +34,7 @@ class CommandInputTest {
     assertEquals(new CommandInput.ShowStructures(), CommandInput.parse("structures"));
     assertEquals(new CommandInput.ShowDeath(), CommandInput.parse(" death "));
     assertEquals(new CommandInput.ShowPlaces(), CommandInput.parse("places"));
+    assertEquals(new CommandInput.OpenSettings(), CommandInput.parse("settings"));
   }
 
   @Test

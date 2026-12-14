@@ -1,6 +1,7 @@
 package ai.mcbi.journal;
 
 import ai.mcbi.Mcbi;
+import ai.mcbi.structures.EndCityShips;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -19,11 +20,13 @@ import java.util.function.Function;
 // Lines of events.jsonl and the state.json file, described in docs/journal-format.md; change both
 // together.
 public final class JournalFile {
-  public static final int SCHEMA_VERSION = 3;
+  public static final int SCHEMA_VERSION = 4;
   // No released mod wrote version 1.
   private static final int OLDEST_SCHEMA_VERSION = 2;
   // A version 2 journal has no chunk_time events and no chunk_seconds.
   private static final int CHUNK_TIME_SCHEMA_VERSION = 3;
+  // An End City in a version 2 or 3 journal has no has_ship.
+  private static final int SHIP_SCHEMA_VERSION = 4;
 
   private static final String CHUNK_LOADED = "chunk_loaded";
   private static final String STRUCTURE_SEEN = "structure_seen";
@@ -135,7 +138,7 @@ public final class JournalFile {
     }
     return switch (type) {
       case CHUNK_LOADED -> readChunk(line);
-      case STRUCTURE_SEEN -> readStructure(line);
+      case STRUCTURE_SEEN -> readStructure(line, schemaVersion);
       case DEATH -> readDeath(line);
       case PORTAL_TRIP -> readPortalTrip(line);
       case CONTAINER_SEEN -> readContainer(line, dataVersion, items);
@@ -159,7 +162,7 @@ public final class JournalFile {
       final int dataVersion = integer(root, "data_version");
       final var journal = new Journal();
       list(root, "chunks", JournalFile::readChunk).forEach(journal::apply);
-      list(root, "structures", JournalFile::readStructure).forEach(journal::apply);
+      list(root, "structures", object -> readStructure(object, version)).forEach(journal::apply);
       list(root, "deaths", JournalFile::readDeath).forEach(journal::apply);
       list(root, "portal_trips", JournalFile::readPortalTrip).forEach(journal::apply);
       list(root, "containers", object -> readContainer(object, dataVersion, items))
@@ -204,6 +207,7 @@ public final class JournalFile {
     object.addProperty("dimension", sighting.dimension());
     object.add("start_chunk", startChunk);
     object.add("box", box(sighting.box()));
+    sighting.hasShip().ifPresent(hasShip -> object.addProperty("has_ship", hasShip));
     return object;
   }
 
@@ -304,15 +308,24 @@ public final class JournalFile {
         biomes);
   }
 
-  private static StructureSighting readStructure(JsonObject object) {
+  private static StructureSighting readStructure(JsonObject object, int schemaVersion) {
     final JsonObject startChunk = object(object, "start_chunk");
+    final String id = string(object, "id");
+    final Optional<Boolean> hasShip = optionalBoolean(object, "has_ship");
+    if (hasShip.isPresent() && schemaVersion < SHIP_SCHEMA_VERSION) {
+      throw new JsonParseException("has_ship in a schema_version " + schemaVersion + " structure");
+    }
+    if (hasShip.isPresent() && !EndCityShips.END_CITY.equals(id)) {
+      throw new JsonParseException("has_ship on " + id);
+    }
     return new StructureSighting(
         instant(object, "time"),
-        string(object, "id"),
+        id,
         string(object, "dimension"),
         integer(startChunk, "x"),
         integer(startChunk, "z"),
-        readBox(object(object, "box")));
+        readBox(object(object, "box")),
+        hasShip);
   }
 
   private static BlockBox readBox(JsonObject object) {
@@ -436,6 +449,17 @@ public final class JournalFile {
 
   private static Optional<String> optionalString(JsonObject object, String name) {
     return object.has(name) ? Optional.of(string(object, name)) : Optional.empty();
+  }
+
+  private static Optional<Boolean> optionalBoolean(JsonObject object, String name) {
+    if (!object.has(name)) {
+      return Optional.empty();
+    }
+    final JsonElement value = object.get(name);
+    if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isBoolean()) {
+      throw new JsonParseException(name + " is not true or false");
+    }
+    return Optional.of(value.getAsBoolean());
   }
 
   private static String asString(JsonElement value, String name) {

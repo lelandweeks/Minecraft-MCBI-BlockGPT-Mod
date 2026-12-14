@@ -1,15 +1,14 @@
 package ai.mcbi.answers;
 
-import ai.mcbi.journal.BlockBox;
-
 public final class GroundDistance {
   private GroundDistance() {}
 
-  // In blocks along the ground, ignoring height: 0 when x and z are inside the box's footprint.
-  public static double measureToBox(BlockBox box, int x, int z) {
-    final int xGap = Math.max(0, Math.max(box.minX() - x, x - box.maxX()));
-    final int zGap = Math.max(0, Math.max(box.minZ() - z, z - box.maxZ()));
-    return Math.hypot(xGap, zGap);
+  // As the game's /locate command measures: along the ground, in float, rounded down. /locate
+  // squares in int, which overflows past about 46,000 blocks; this does not.
+  public static long measureLikeLocate(int fromX, int fromZ, int toX, int toZ) {
+    final long xGap = toX - fromX;
+    final long zGap = toZ - fromZ;
+    return (long) Math.floor((float) Math.sqrt((float) (xGap * xGap + zGap * zGap)));
   }
 
   public static double measureBetween(int fromX, int fromZ, int toX, int toZ) {

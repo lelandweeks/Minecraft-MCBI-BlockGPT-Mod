@@ -6,6 +6,14 @@ plugins {
 
 repositories {
 	mavenCentral()
+	// Mod Menu, compile-only: its Configure button opens the settings when a player has it.
+	maven {
+		name = 'TerraformersMC'
+		url = 'https://maven.terraformersmc.com/releases/'
+		content {
+			includeGroup 'com.terraformersmc'
+		}
+	}
 }
 
 loom {
@@ -24,6 +32,11 @@ dependencies {
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	// Not in the mod's jar. Only its API is compiled against, so its own dependencies are left out.
+	clientCompileOnly("com.terraformersmc:modmenu:${project.modmenu_version}") {
+		transitive = false
+	}
 
 	testImplementation platform("org.junit:junit-bom:${project.junit_version}")
 	testImplementation "org.junit.jupiter:junit-jupiter"

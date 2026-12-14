@@ -2,10 +2,8 @@ package ai.mcbi.structures;
 
 import ai.mcbi.Mcbi;
 import ai.mcbi.access.FeatureAccess;
-import ai.mcbi.config.Config;
-import ai.mcbi.config.ConfigFile;
+import ai.mcbi.config.ConfigState;
 import com.mojang.blaze3d.platform.InputConstants;
-import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -15,6 +13,7 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -31,8 +30,6 @@ import net.minecraft.world.level.ChunkPos;
 public final class StructureStack implements HudElement {
   private static final Identifier ID =
       Identifier.fromNamespaceAndPath(Mcbi.MOD_ID, "structure_stack");
-  private static final Identifier KEY_CATEGORY =
-      Identifier.fromNamespaceAndPath(Mcbi.MOD_ID, "mcbi");
 
   // At most one scan a second within a chunk; the client ticks 20 times a second.
   private static final int SCAN_INTERVAL_TICKS = 20;
@@ -57,13 +54,12 @@ public final class StructureStack implements HudElement {
 
   private static final int WHITE = 0xFFFFFFFF;
 
-  private final Path configPath;
+  private final ConfigState config;
   private final StructureNames names;
   private final FeatureAccess access;
   private final KeyMapping toggleKey;
 
   // Everything below is read and written on the client thread only.
-  private Config config;
   private boolean isScanning;
   private Optional<ChunkPos> scannedChunk = Optional.empty();
   private int ticksSinceScan;
@@ -71,16 +67,12 @@ public final class StructureStack implements HudElement {
   private int chatOffset;
 
   public StructureStack(
-      Config config, Path configPath, StructureNames names, FeatureAccess access) {
+      ConfigState config, StructureNames names, FeatureAccess access, KeyMapping.Category keys) {
     this.config = config;
-    this.configPath = configPath;
     this.names = names;
     this.access = access;
     this.toggleKey =
-        new KeyMapping(
-            "key.mcbi.toggle_structure_stack",
-            InputConstants.UNKNOWN.getValue(),
-            KeyMapping.Category.register(KEY_CATEGORY));
+        new KeyMapping("key.mcbi.toggle_structure_stack", InputConstants.UNKNOWN.getValue(), keys);
   }
 
   public void register() {
@@ -96,7 +88,7 @@ public final class StructureStack implements HudElement {
     }
     final int stackHeight = lines.size() * LINE_HEIGHT;
     final int top =
-        config.structureStackCorner().isLower()
+        config.current().structureStackCorner().isLower()
             ? graphics.guiHeight() - EDGE_MARGIN - chatOffset - stackHeight
             : EDGE_MARGIN;
     final Font font = Minecraft.getInstance().font;
@@ -110,7 +102,7 @@ public final class StructureStack implements HudElement {
 
   private void draw(GuiGraphicsExtractor graphics, Font font, DrawnLine line, int top) {
     final int left =
-        config.structureStackCorner().isLeft()
+        config.current().structureStackCorner().isLeft()
             ? EDGE_MARGIN
             : graphics.guiWidth() - EDGE_MARGIN - line.width();
     line.icon().ifPresent(icon -> graphics.item(icon, left, top));
@@ -122,7 +114,7 @@ public final class StructureStack implements HudElement {
       toggle(minecraft);
     }
     final IntegratedServer server = minecraft.getSingleplayerServer();
-    if (!config.isStructureStackShown()
+    if (!config.current().isStructureStackShown()
         || !access.isAllowed()
         || server == null
         || minecraft.player == null) {
@@ -140,14 +132,19 @@ public final class StructureStack implements HudElement {
   }
 
   private void toggle(Minecraft minecraft) {
-    config =
-        new Config(
-            config.isJournalEnabled(),
-            config.structureStackCorner(),
-            !config.isStructureStackShown());
-    ConfigFile.save(configPath, config);
+    final boolean hasSaved =
+        config.change(
+            config.current().withStructureStackShown(!config.current().isStructureStackShown()));
+    if (!hasSaved) {
+      minecraft
+          .gui
+          .hud
+          .getChat()
+          .addClientSystemMessage(
+              Component.translatable("mcbi.settings.save_failed").withStyle(ChatFormatting.RED));
+    }
     final String message =
-        config.isStructureStackShown()
+        config.current().isStructureStackShown()
             ? "mcbi.structure_stack.shown"
             : "mcbi.structure_stack.hidden";
     minecraft.gui.hud.setOverlayMessage(Component.translatable(message), false);
@@ -173,7 +170,7 @@ public final class StructureStack implements HudElement {
 
   private void show(Minecraft minecraft, List<FoundStructure> found) {
     isScanning = false;
-    if (!config.isStructureStackShown() || !minecraft.hasSingleplayerServer()) {
+    if (!config.current().isStructureStackShown() || !minecraft.hasSingleplayerServer()) {
       return;
     }
     lines =

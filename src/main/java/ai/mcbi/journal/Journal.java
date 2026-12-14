@@ -92,12 +92,31 @@ public final class Journal {
     return !chunks.isEmpty();
   }
 
-  // A structure keeps the time it was first seen.
+  // A structure keeps the time it was first seen. An End City recorded without ship information
+  // takes it from the next sighting that has it.
   private boolean addStructure(StructureSighting sighting) {
     final var key =
         new StructureKey(
             sighting.id(), sighting.dimension(), sighting.startChunkX(), sighting.startChunkZ());
-    return structures.putIfAbsent(key, sighting) == null;
+    final StructureSighting recorded = structures.get(key);
+    if (recorded == null) {
+      structures.put(key, sighting);
+      return true;
+    }
+    if (recorded.hasShip().isPresent() || sighting.hasShip().isEmpty()) {
+      return false;
+    }
+    structures.put(
+        key,
+        new StructureSighting(
+            recorded.time(),
+            sighting.id(),
+            sighting.dimension(),
+            sighting.startChunkX(),
+            sighting.startChunkZ(),
+            sighting.box(),
+            sighting.hasShip()));
+    return true;
   }
 
   // A record replaces every earlier record sharing one of its places, so a chest that was joined or

@@ -7,7 +7,7 @@
       "apps/web/lib/seed-map/structure-icons.json"
     ]
   },
-  "rule": "Each group's key, name and structure ids are the seed map's, without the minecraft: namespace. Its icon is the in-game item its seed map texture belongs to. End City and End Ship share end_city: a city whose pieces include the ship is an End Ship.",
+  "rule": "Each group's key, name and structure ids are the seed map's, without the minecraft: namespace. Its icon is the in-game item its seed map texture belongs to. End City and End City with Ship share end_city: a city whose pieces include the ship is an End City with Ship, a name of the mod's own; the seed map calls it End Ship. The end-ship key stays, since mcbi.ai uses it.",
   "groups": [
     {
       "key": "village",
@@ -240,7 +240,7 @@
     },
     {
       "key": "end-ship",
-      "name": "End Ship",
+      "name": "End City with Ship",
       "item": "minecraft:elytra",
       "texture": "apps/web/public/mc/assets/minecraft/textures/item/elytra.png",
       "ids": [

@@ -63,19 +63,19 @@ public final class JournalStore {
   }
 
   public void open(Path folder) {
-    thread.execute(() -> {
+    onJournalThread(() -> {
       closeOpenJournal();
       load(folder);
     });
   }
 
   public void close() {
-    thread.execute(this::closeOpenJournal);
+    onJournalThread(this::closeOpenJournal);
   }
 
   // Ignored while no journal is open.
   public void record(JournalEvent event) {
-    thread.execute(() -> {
+    onJournalThread(() -> {
       if (open.isEmpty() || !open.get().journal().apply(event)) {
         return;
       }
@@ -94,12 +94,12 @@ public final class JournalStore {
 
   // The reply runs on the journal thread.
   public void status(Consumer<JournalStatus> reply) {
-    thread.execute(() -> reply.accept(status()));
+    onJournalThread(() -> reply.accept(status()));
   }
 
   // Both replies run on the journal thread, which alone may touch the journal.
   public void read(Consumer<Journal> whenOpen, Consumer<JournalStatus> whenClosed) {
-    thread.execute(() -> {
+    onJournalThread(() -> {
       if (open.isPresent()) {
         whenOpen.accept(open.get().journal());
       } else {
@@ -119,6 +119,20 @@ public final class JournalStore {
     } catch (InterruptedException exception) {
       Thread.currentThread().interrupt();
       Mcbi.LOGGER.warn("Waiting for the journal to save was interrupted");
+    }
+  }
+
+  // The executor keeps a task's exception in a Future nothing reads, so it is logged here.
+  private void onJournalThread(Runnable task) {
+    thread.execute(() -> runLogged(task));
+  }
+
+  // Keep the line to the exception alone: replies passed in by callers build chat answers.
+  private static void runLogged(Runnable task) {
+    try {
+      task.run();
+    } catch (RuntimeException exception) {
+      Mcbi.LOGGER.warn("A journal task failed", exception);
     }
   }
 
@@ -182,9 +196,17 @@ public final class JournalStore {
     return text.isEmpty() ? List.of() : text.lines().toList();
   }
 
+  // Events that still fail to write are dropped, so they never reach the next journal opened.
   private void closeOpenJournal() {
     write();
     writeState();
+    if (!unwritten.isEmpty()) {
+      Mcbi.LOGGER.warn(
+          "Dropping {} journal events that could not be saved to {}",
+          unwritten.size(),
+          open.orElseThrow().folder());
+      unwritten.clear();
+    }
     open = Optional.empty();
     containerPlaces = List.of();
     closedStatus = new JournalStatus.NotOpen();
@@ -204,16 +226,17 @@ public final class JournalStore {
     }
     isWriteScheduled = true;
     thread.schedule(
-        () -> {
-          isWriteScheduled = false;
-          write();
-          if (System.nanoTime() - lastStateNanos >= STATE_INTERVAL.toNanos()) {
-            writeState();
-          }
-          if (!unwritten.isEmpty() || stateEventCount != eventCount) {
-            scheduleWrite();
-          }
-        },
+        () ->
+            runLogged(() -> {
+              isWriteScheduled = false;
+              write();
+              if (System.nanoTime() - lastStateNanos >= STATE_INTERVAL.toNanos()) {
+                writeState();
+              }
+              if (!unwritten.isEmpty() || stateEventCount != eventCount) {
+                scheduleWrite();
+              }
+            }),
         APPEND_INTERVAL.toNanos(),
         TimeUnit.NANOSECONDS);
   }

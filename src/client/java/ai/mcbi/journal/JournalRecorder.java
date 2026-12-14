@@ -1,5 +1,7 @@
 package ai.mcbi.journal;
 
+import ai.mcbi.config.Config;
+import ai.mcbi.config.ConfigState;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
@@ -50,6 +52,7 @@ import net.minecraft.world.level.block.Portal;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -72,11 +75,13 @@ public final class JournalRecorder {
   private final ItemFormat items;
   // The game folder's journal folder, which holds one folder per server or Realm.
   private final Path gameJournalFolder;
+  private final ConfigState config;
 
   // Everything below is read and written on the client thread only.
   private final NewChunks newChunks = new NewChunks();
   private final ChunkTimer chunkTimer = new ChunkTimer();
   private boolean isRecording;
+  private boolean isJournalEnabled;
   private Optional<LocalPlayer> trackedPlayer = Optional.empty();
   // The place a nether portal trip left from, until the new dimension has loaded.
   private Optional<Place> tripStart = Optional.empty();
@@ -84,13 +89,17 @@ public final class JournalRecorder {
   private Optional<Screen> watchedScreen = Optional.empty();
   private long lastContainerCheckNanos = System.nanoTime();
 
-  public JournalRecorder(JournalStore store, ItemFormat items, Path gameJournalFolder) {
+  public JournalRecorder(
+      JournalStore store, ItemFormat items, Path gameJournalFolder, ConfigState config) {
     this.store = store;
     this.items = items;
     this.gameJournalFolder = gameJournalFolder;
+    this.config = config;
+    this.isJournalEnabled = config.current().isJournalEnabled();
   }
 
   public void register() {
+    config.listen(this::configChanged);
     ClientPlayConnectionEvents.JOIN.register((connection, sender, minecraft) -> join(minecraft));
     ClientPlayConnectionEvents.DISCONNECT.register((connection, minecraft) -> leave());
     ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> {
@@ -113,7 +122,7 @@ public final class JournalRecorder {
   private void join(Minecraft minecraft) {
     recordRemainingTime();
     forgetWorld();
-    final Optional<Path> folder = journalFolder(minecraft);
+    final Optional<Path> folder = isJournalEnabled ? journalFolder(minecraft) : Optional.empty();
     isRecording = folder.isPresent();
     folder.ifPresentOrElse(store::open, store::close);
   }
@@ -123,6 +132,43 @@ public final class JournalRecorder {
     forgetWorld();
     isRecording = false;
     store.close();
+  }
+
+  private void configChanged(Config changed) {
+    if (changed.isJournalEnabled() == isJournalEnabled) {
+      return;
+    }
+    isJournalEnabled = changed.isJournalEnabled();
+    final Minecraft minecraft = Minecraft.getInstance();
+    if (!isJournalEnabled) {
+      leave();
+      return;
+    }
+    if (minecraft.getConnection() != null) {
+      join(minecraft);
+      recordHeldChunks(minecraft);
+    }
+  }
+
+  // Chunks the client loaded while the journal was off do not load again, so each one it still
+  // holds is recorded as if it had just loaded.
+  private void recordHeldChunks(Minecraft minecraft) {
+    final ClientLevel level = minecraft.level;
+    final LocalPlayer player = minecraft.player;
+    if (level == null || player == null) {
+      return;
+    }
+    final var center =
+        new ChunkPosition(
+            id(level.dimension()), player.chunkPosition().x(), player.chunkPosition().z());
+    for (ChunkPosition position :
+        HeldChunks.around(center, minecraft.options.getEffectiveRenderDistance())) {
+      final LevelChunk chunk =
+          level.getChunkSource().getChunk(position.x(), position.z(), ChunkStatus.FULL, false);
+      if (chunk != null) {
+        chunkLoaded(level, chunk);
+      }
+    }
   }
 
   private void recordRemainingTime() {
@@ -349,7 +395,8 @@ public final class JournalRecorder {
   }
 
   private void screenOpened(Minecraft minecraft, Screen screen) {
-    if (!(screen instanceof AbstractContainerScreen<?> containerScreen)
+    if (!isRecording
+        || !(screen instanceof AbstractContainerScreen<?> containerScreen)
         || !isTyped(containerScreen)
         || watchedScreen.equals(Optional.of(screen))) {
       return;
