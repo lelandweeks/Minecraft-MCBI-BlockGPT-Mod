@@ -51,11 +51,12 @@ public final class McbiClient implements ClientModInitializer {
     final var settings = new Settings(config, journal, account, keys);
     settings.register();
     new McbiCommand(
-            new AskCommand(new OracleClient(site), site, worldAnswers::run),
-            journalCommand,
-            worldAnswers,
-            settings,
-            account)
+            new McbiCommand.Targets(
+                new AskCommand(new OracleClient(site), site, worldAnswers::run),
+                journalCommand,
+                worldAnswers,
+                settings,
+                account))
         .register();
     new StructureStack(config, names, access, keys).register();
   }
