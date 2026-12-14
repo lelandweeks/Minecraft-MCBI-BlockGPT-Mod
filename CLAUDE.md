@@ -56,6 +56,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - Every message the player can see is a key in `assets/mcbi/lang/en_us.json`, never a string in code.
 - Sentence case. Plain words. No "please", no exclamation marks, no "successfully".
 - Every failure shows the player a short message that says what happened and what to do: rate limited, daily limit reached, busy, offline, timed out. Never a stack trace or a raw error string. Log the details at warn.
+- A failed startup request to mcbi.ai is logged at warn and shows the player nothing.
 
 ## Formatting
 - Spotless with google-java-format, checked by the build. Run `./gradlew spotlessApply` before every commit.
