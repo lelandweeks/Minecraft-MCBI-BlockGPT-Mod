@@ -65,6 +65,7 @@ public final class StructureStack implements HudElement {
   private int ticksSinceScan;
   private List<DrawnLine> lines = List.of();
   private int chatOffset;
+  private boolean hasSaidAccountNeeded;
 
   public StructureStack(
       ConfigState config, StructureNames names, FeatureAccess access, KeyMapping.Category keys) {
@@ -114,11 +115,13 @@ public final class StructureStack implements HudElement {
       toggle(minecraft);
     }
     final IntegratedServer server = minecraft.getSingleplayerServer();
-    if (!config.current().isStructureStackShown()
-        || !access.isAllowed()
-        || server == null
-        || minecraft.player == null) {
+    if (!config.current().isStructureStackShown() || server == null || minecraft.player == null) {
       clear();
+      return;
+    }
+    if (!access.isAllowed()) {
+      clear();
+      sayAccountNeededOnce(minecraft);
       return;
     }
     chatOffset = minecraft.gui.hud.getChat().isChatFocused() ? chatHeight(minecraft) : 0;
@@ -152,6 +155,21 @@ public final class StructureStack implements HudElement {
             ? "mcbi.structure_stack.shown"
             : "mcbi.structure_stack.hidden";
     minecraft.gui.hud.setOverlayMessage(Component.translatable(message), false);
+  }
+
+  // Once per game session, so a refused stack does not fill chat.
+  private void sayAccountNeededOnce(Minecraft minecraft) {
+    if (hasSaidAccountNeeded) {
+      return;
+    }
+    hasSaidAccountNeeded = true;
+    minecraft
+        .gui
+        .hud
+        .getChat()
+        .addClientSystemMessage(
+            Component.translatable("mcbi.structure_stack.needs_account")
+                .withStyle(ChatFormatting.RED));
   }
 
   private void clear() {

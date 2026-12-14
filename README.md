@@ -103,6 +103,9 @@ the screen chosen in the settings, the lower left until you choose another. An E
 ship shows as "End City with Ship" wherever you stand in it. In a lower corner, the list moves up
 while chat is open.
 
+While mcbi.ai requires an MCBI account and you are not signed in, the stack shows nothing, and chat
+says once per game session that it needs an account and how to sign in.
+
 To show or hide the stack, or move it to another corner, open the settings with `/mcbi settings`.
 To turn it on or off with a key, set one for "Show or hide the structure stack" in Options,
 Controls, Key Binds. The mod sets no key for it.

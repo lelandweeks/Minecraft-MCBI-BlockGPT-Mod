@@ -138,5 +138,6 @@
   "key.mcbi.toggle_structure_stack": "Show or hide the structure stack",
   "key.mcbi.open_settings": "Open the MCBI BlockGPT settings",
   "mcbi.structure_stack.shown": "Structure stack shown",
-  "mcbi.structure_stack.hidden": "Structure stack hidden"
+  "mcbi.structure_stack.hidden": "Structure stack hidden",
+  "mcbi.structure_stack.needs_account": "The structure stack needs an MCBI account. Type /mcbi signin to sign in."
 }
