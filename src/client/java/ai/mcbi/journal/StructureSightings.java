@@ -1,7 +1,7 @@
 package ai.mcbi.journal;
 
 import ai.mcbi.structures.ChunkStructures;
-import ai.mcbi.structures.EndShips;
+import ai.mcbi.structures.EndCityShips;
 import ai.mcbi.structures.ReachingStructure;
 import java.time.Instant;
 import java.util.List;
@@ -44,8 +44,8 @@ final class StructureSightings {
     final StructureStart start = structure.start();
     final BoundingBox box = start.getBoundingBox();
     final Optional<Boolean> hasShip =
-        EndShips.END_CITY.equals(structure.id())
-            ? Optional.of(EndShips.hasShip(start, context))
+        EndCityShips.END_CITY.equals(structure.id())
+            ? Optional.of(EndCityShips.hasShip(start, context))
             : Optional.empty();
     return new StructureSighting(
         seenAt,

@@ -1,7 +1,7 @@
 package ai.mcbi.journal;
 
 import ai.mcbi.Mcbi;
-import ai.mcbi.structures.EndShips;
+import ai.mcbi.structures.EndCityShips;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -315,7 +315,7 @@ public final class JournalFile {
     if (hasShip.isPresent() && schemaVersion < SHIP_SCHEMA_VERSION) {
       throw new JsonParseException("has_ship in a schema_version " + schemaVersion + " structure");
     }
-    if (hasShip.isPresent() && !EndShips.END_CITY.equals(id)) {
+    if (hasShip.isPresent() && !EndCityShips.END_CITY.equals(id)) {
       throw new JsonParseException("has_ship on " + id);
     }
     return new StructureSighting(

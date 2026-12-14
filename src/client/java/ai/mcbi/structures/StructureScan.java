@@ -20,8 +20,8 @@ final class StructureScan {
 
   private static FoundStructure found(
       ReachingStructure structure, StructurePieceSerializationContext context) {
-    final boolean isEndCity = EndShips.END_CITY.equals(structure.id());
+    final boolean isEndCity = EndCityShips.END_CITY.equals(structure.id());
     return new FoundStructure(
-        structure.id(), isEndCity && EndShips.hasShip(structure.start(), context));
+        structure.id(), isEndCity && EndCityShips.hasShip(structure.start(), context));
   }
 }

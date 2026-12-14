@@ -27,7 +27,7 @@ class StructureNamesTest {
         line("End City", "minecraft:shulker_shell"),
         NAMES.lineFor(new FoundStructure("minecraft:end_city", false)));
     assertEquals(
-        line("End Ship", "minecraft:elytra"),
+        line("End City with Ship", "minecraft:elytra"),
         NAMES.lineFor(new FoundStructure("minecraft:end_city", true)));
   }
 
@@ -50,10 +50,10 @@ class StructureNamesTest {
   }
 
   @Test
-  void anEndCityWithAShipIsAnEndShip() {
+  void anEndCityWithAShipIsAnEndCityWithShip() {
     assertEquals(new StructureKind("end-city", "End City"), kindOf("minecraft:end_city"));
     assertEquals(
-        new StructureKind("end-ship", "End Ship"),
+        new StructureKind("end-ship", "End City with Ship"),
         NAMES.kindOf(new FoundStructure("minecraft:end_city", true)));
   }
 
@@ -67,7 +67,8 @@ class StructureNamesTest {
   @Test
   void findsAGroupByItsKeyOnly() {
     assertEquals(
-        Optional.of(new StructureKind("end-ship", "End Ship")), NAMES.groupByKey("end-ship"));
+        Optional.of(new StructureKind("end-ship", "End City with Ship")),
+        NAMES.groupByKey("end-ship"));
     assertEquals(Optional.empty(), NAMES.groupByKey("Village"));
     assertEquals(Optional.empty(), NAMES.groupByKey("minecraft:village_plains"));
   }

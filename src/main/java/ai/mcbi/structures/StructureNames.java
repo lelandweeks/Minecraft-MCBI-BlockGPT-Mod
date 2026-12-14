@@ -59,7 +59,7 @@ public final class StructureNames {
 
   record Mapping(List<Group> groups) {}
 
-  // ship is set only on End City and End Ship, which share the id end_city.
+  // ship is set only on End City and End City with Ship, which share the id end_city.
   record Group(String key, String name, String item, List<String> ids, boolean ship) {}
 
   private static StructureNames fromMapping(Mapping mapping) {

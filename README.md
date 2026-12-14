@@ -73,10 +73,11 @@ recorded, so they know only chunks loaded while the mod was installed.
   of each, and where the nearest one is and how far. The position and distance are the ones the
   game's `/locate` command shows: the corner of the chunk the structure starts in (for buried
   treasure, 9 blocks in from it on x and z, as `/locate` does), and the distance along the ground
-  to it, rounded down. When you are in it, above it or below it, the answer says
-  so. End Ships and End Cities are listed apart. An End City recorded by an earlier version of the
-  mod counts as an End City until you next load a chunk it reaches, when the mod records whether
-  it has a ship. Structures are recorded only in single-player worlds.
+  to it, rounded down. When you are in it, above it or below it, the answer says so. End Cities
+  with a ship are listed as "End City with Ship", apart from other End Cities. An End City
+  recorded by an earlier version of the mod counts as an End City until you next load a chunk it
+  reaches, when the mod records whether it has a ship. Structures are recorded only in
+  single-player worlds.
 - `/mcbi death` shows where and how long ago you last died, and in single-player what killed you.
 - `/mcbi places` lists up to five places where you spend the most time, with the time you spent
   there, how many recorded containers stand there, and how far away they are when you are in the
@@ -94,8 +95,9 @@ this version does not know, the mod tells you to update it.
 
 In single-player, the structure stack lists every structure with a piece in the chunk you are
 standing in: the item icon mcbi.ai's seed map uses for it, then its name. It sits in the corner of
-the screen chosen in the settings, the lower left until you choose another. In a lower corner, the
-list moves up while chat is open.
+the screen chosen in the settings, the lower left until you choose another. An End City with a
+ship shows as "End City with Ship" wherever you stand in it. In a lower corner, the list moves up
+while chat is open.
 
 To show or hide the stack, or move it to another corner, open the settings with `/mcbi settings`.
 To turn it on or off with a key, set one for "Show or hide the structure stack" in Options,

@@ -93,7 +93,7 @@ Fields.
 | `id` | string | Structure id, such as `minecraft:village_plains`. |
 | `start_chunk` | object | `x` and `z` of the chunk the structure starts in. Times 16, they are the block position the game's `/locate` command shows for it; for buried treasure `/locate` adds 9 to both. |
 | `box` | object | `min_x`, `min_y`, `min_z`, `max_x`, `max_y`, `max_z`: the block box around all its pieces, both corners included. |
-| `has_ship` | boolean | On `minecraft:end_city` only: whether one of its pieces is the ship, which makes it an End Ship. Missing on an End City recorded before version 4, and on every other structure. |
+| `has_ship` | boolean | On `minecraft:end_city` only: whether one of its pieces is the ship, which makes it an End City with Ship. Missing on an End City recorded before version 4, and on every other structure. |
 | `place`, `from`, `to` | place | A block position: `dimension`, and `x`, `y`, `z` block coordinates. |
 | `places` | list of place | The container's block, or both halves of a double chest. Never empty. |
 | `block` | string | Block id, such as `minecraft:chest`. |

@@ -128,7 +128,7 @@ class StructureAnswersTest {
   }
 
   @Test
-  void theNearestEndShipIsFoundAmongRecordedShipsOnly() {
+  void theNearestEndCityWithShipIsFoundAmongRecordedShipsOnly() {
     final List<StructureSighting> cities =
         List.of(
             endCity(Optional.empty(), 0, 0),
@@ -138,7 +138,7 @@ class StructureAnswersTest {
     assertEquals(
         new ChatText.Translated(
             "mcbi.answers.nearest.found",
-            plain("End Ship"),
+            plain("End City with Ship"),
             plain(320),
             plain(0),
             new ChatText.Translated("mcbi.answers.blocks", plain(320))),
@@ -147,7 +147,7 @@ class StructureAnswersTest {
   }
 
   @Test
-  void endShipAndEndCityAreListedApartAndACityWithoutShipInformationIsAnEndCity() {
+  void citiesWithAndWithoutShipAreListedApartAndACityWithoutShipInformationIsAnEndCity() {
     final List<StructureSighting> cities =
         List.of(
             endCity(Optional.empty(), 160, 0),
@@ -168,7 +168,7 @@ class StructureAnswersTest {
                 new ChatText.Translated("mcbi.answers.blocks", plain(160))),
             new ChatText.Translated(
                 "mcbi.answers.structures.kind",
-                plain("End Ship"),
+                plain("End City with Ship"),
                 plain(1),
                 plain(640),
                 plain(0),
