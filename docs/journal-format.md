@@ -138,6 +138,20 @@ The format belongs to the game and changes between game versions. A line's or st
 version, it upgrades them through the game's data fixer. Items from a newer data version are kept
 as they are.
 
+## Settings
+
+`config/mcbi.json` in the game's config folder holds the mod's settings:
+
+| Setting | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `journal_enabled` | boolean | `true` | Whether the mod keeps a journal. Read when the game starts. |
+| `structure_stack_corner` | string | `lower_left` | The screen corner the structure stack is drawn in: `lower_left`, `lower_right`, `upper_left` or `upper_right`. Read when the game starts. |
+| `structure_stack_shown` | boolean | `true` | Whether the structure stack is shown. The toggle key, J by default, changes it and saves the file. |
+
+The mod writes the file with the defaults when it is missing. A missing setting takes its default.
+When the file is not a JSON object, or a setting has the wrong type or an unknown value, every
+setting takes its default. The structure stack's settings do not change what the journal records.
+
 ## Example
 
 Two lines of `events.jsonl`:
