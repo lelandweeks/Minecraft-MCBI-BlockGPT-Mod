@@ -23,6 +23,11 @@ public enum Corner {
     return configName;
   }
 
+  // The settings screen cycles in declaration order, so this order is what players see.
+  public Corner next() {
+    return values()[(ordinal() + 1) % values().length];
+  }
+
   public boolean isLower() {
     return this == LOWER_LEFT || this == LOWER_RIGHT;
   }

@@ -3,6 +3,7 @@ package ai.mcbi.answers;
 import ai.mcbi.Mcbi;
 import ai.mcbi.access.FeatureAccess;
 import ai.mcbi.ask.WorldAction;
+import ai.mcbi.config.ConfigState;
 import ai.mcbi.journal.Journal;
 import ai.mcbi.journal.JournalCommand;
 import ai.mcbi.journal.JournalStore;
@@ -21,18 +22,20 @@ import net.minecraft.network.chat.Component;
 
 // Every method runs on the client thread.
 public final class WorldAnswers {
-  // Empty when journal_enabled is false.
-  private final Optional<JournalStore> store;
+  private final JournalStore store;
+  private final ConfigState config;
   private final StructureNames names;
   private final FeatureAccess access;
   private final JournalCommand journalCommand;
 
   public WorldAnswers(
-      Optional<JournalStore> store,
+      JournalStore store,
+      ConfigState config,
       StructureNames names,
       FeatureAccess access,
       JournalCommand journalCommand) {
     this.store = store;
+    this.config = config;
     this.names = names;
     this.access = access;
     this.journalCommand = journalCommand;
@@ -116,19 +119,17 @@ public final class WorldAnswers {
 
   // lines runs on the journal thread, where it may read the journal.
   private void answer(Function<Journal, List<ChatText>> lines) {
-    if (store.isEmpty()) {
+    if (!config.current().isJournalEnabled()) {
       say(Component.translatable("mcbi.journal.off"));
       return;
     }
     final Minecraft minecraft = Minecraft.getInstance();
-    store
-        .get()
-        .read(
-            open -> {
-              final List<ChatText> answered = lines.apply(open);
-              minecraft.execute(() -> sayAll(answered));
-            },
-            closed -> minecraft.execute(() -> JournalCommand.showStatus(minecraft, closed)));
+    store.read(
+        open -> {
+          final List<ChatText> answered = lines.apply(open);
+          minecraft.execute(() -> sayAll(answered));
+        },
+        closed -> minecraft.execute(() -> JournalCommand.showStatus(minecraft, closed)));
   }
 
   private static Place playerPlace() {

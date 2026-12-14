@@ -4,8 +4,8 @@ import ai.mcbi.access.FeatureAccess;
 import ai.mcbi.answers.WorldAnswers;
 import ai.mcbi.ask.AskCommand;
 import ai.mcbi.ask.OracleClient;
-import ai.mcbi.config.Config;
 import ai.mcbi.config.ConfigFile;
+import ai.mcbi.config.ConfigState;
 import ai.mcbi.journal.ItemFormat;
 import ai.mcbi.journal.JournalCommand;
 import ai.mcbi.journal.JournalRecorder;
@@ -14,33 +14,36 @@ import ai.mcbi.net.Site;
 import ai.mcbi.structures.StructureNames;
 import ai.mcbi.structures.StructureStack;
 import java.nio.file.Path;
-import java.util.Optional;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.resources.Identifier;
 
 public final class McbiClient implements ClientModInitializer {
   private static final String SOURCE_URL =
       "https://github.com/lelandweeks/Minecraft-MCBI-BlockGPT-Mod";
+  private static final Identifier KEY_CATEGORY =
+      Identifier.fromNamespaceAndPath(Mcbi.MOD_ID, "mcbi");
 
   @Override
   public void onInitializeClient() {
     final Site site = Site.fromSystemProperty(userAgent());
     final Path configPath = FabricLoader.getInstance().getConfigDir().resolve(ConfigFile.NAME);
-    final Config config = ConfigFile.load(configPath);
+    final var config = new ConfigState(configPath, ConfigFile.load(configPath));
     final var access = new FeatureAccess();
     final var items = new ItemFormat();
-    final Optional<JournalStore> journal =
-        config.isJournalEnabled() ? Optional.of(new JournalStore(items)) : Optional.empty();
-    journal.ifPresent(store -> new JournalRecorder(store, items, gameJournalFolder()).register());
+    final var journal = new JournalStore(items);
+    new JournalRecorder(journal, items, gameJournalFolder(), config).register();
+    final KeyMapping.Category keys = KeyMapping.Category.register(KEY_CATEGORY);
     final StructureNames names = StructureNames.load();
-    final var journalCommand = new JournalCommand(journal);
-    final var worldAnswers = new WorldAnswers(journal, names, access, journalCommand);
+    final var journalCommand = new JournalCommand(journal, config);
+    final var worldAnswers = new WorldAnswers(journal, config, names, access, journalCommand);
     new McbiCommand(
             new AskCommand(new OracleClient(site), site, worldAnswers::run),
             journalCommand,
             worldAnswers)
         .register();
-    new StructureStack(config, configPath, names, access).register();
+    new StructureStack(config, names, access, keys).register();
   }
 
   private static Path gameJournalFolder() {
