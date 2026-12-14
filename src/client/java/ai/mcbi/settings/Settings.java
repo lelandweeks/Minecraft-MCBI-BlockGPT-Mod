@@ -1,6 +1,5 @@
 package ai.mcbi.settings;
 
-import ai.mcbi.access.FeatureAccess;
 import ai.mcbi.config.Config;
 import ai.mcbi.config.ConfigState;
 import ai.mcbi.journal.JournalStatus;
@@ -23,14 +22,11 @@ public final class Settings {
 
   private final ConfigState config;
   private final JournalStore store;
-  private final FeatureAccess access;
   private final KeyMapping openKey;
 
-  public Settings(
-      ConfigState config, JournalStore store, FeatureAccess access, KeyMapping.Category keys) {
+  public Settings(ConfigState config, JournalStore store, KeyMapping.Category keys) {
     this.config = config;
     this.store = store;
-    this.access = access;
     this.openKey =
         new KeyMapping("key.mcbi.open_settings", InputConstants.UNKNOWN.getValue(), keys);
   }
@@ -44,29 +40,16 @@ public final class Settings {
   // The chat screen closes after the command runs, so the settings open on a later task.
   public void openFromCommand() {
     final Minecraft minecraft = Minecraft.getInstance();
-    if (!access.isAllowed()) {
-      sayNotAllowed(minecraft);
-      return;
-    }
     minecraft.schedule(() -> minecraft.gui.setScreen(create(Optional.empty())));
   }
 
-  // For Mod Menu's Configure button. Gives back parent when settings are not allowed.
+  // For Mod Menu's Configure button, which Mod Menu shows only after the mod has started.
   static Screen createForModMenu(Screen parent) {
-    final Minecraft minecraft = Minecraft.getInstance();
-    if (registered.isEmpty() || !registered.get().access.isAllowed()) {
-      sayNotAllowed(minecraft);
-      return parent;
-    }
-    return registered.get().create(Optional.of(parent));
+    return registered.orElseThrow().create(Optional.of(parent));
   }
 
   private void tick(Minecraft minecraft) {
     while (openKey.consumeClick()) {
-      if (!access.isAllowed()) {
-        sayNotAllowed(minecraft);
-        continue;
-      }
       minecraft.gui.setScreen(create(Optional.empty()));
     }
   }
@@ -102,10 +85,6 @@ public final class Settings {
           Minecraft.getInstance(),
           Component.translatable("mcbi.settings.save_failed").withStyle(ChatFormatting.RED));
     }
-  }
-
-  private static void sayNotAllowed(Minecraft minecraft) {
-    say(minecraft, Component.translatable("mcbi.access.not_allowed").withStyle(ChatFormatting.RED));
   }
 
   private static void say(Minecraft minecraft, Component message) {

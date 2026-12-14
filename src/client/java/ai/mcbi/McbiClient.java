@@ -39,7 +39,7 @@ public final class McbiClient implements ClientModInitializer {
     final StructureNames names = StructureNames.load();
     final var journalCommand = new JournalCommand(journal, config);
     final var worldAnswers = new WorldAnswers(journal, config, names, access, journalCommand);
-    final var settings = new Settings(config, journal, access, keys);
+    final var settings = new Settings(config, journal, keys);
     settings.register();
     new McbiCommand(
             new AskCommand(new OracleClient(site), site, worldAnswers::run),
