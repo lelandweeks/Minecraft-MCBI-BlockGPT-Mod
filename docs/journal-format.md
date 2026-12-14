@@ -52,7 +52,7 @@ Every line has these fields, followed by the fields of its type:
 
 | Type | Fields | Written when |
 | --- | --- | --- |
-| `chunk_loaded` | `dimension`, `x`, `z`, `biomes` | The client loads a chunk for the first time: every chunk within render distance, not only those the player enters. |
+| `chunk_loaded` | `dimension`, `x`, `z`, `biomes` | The client loads a chunk for the first time: every chunk within render distance, not only those the player enters. When the journal is turned on in a world, every chunk the client already holds counts as loaded then. |
 | `structure_seen` | `id`, `dimension`, `start_chunk`, `box`, and `has_ship` on an End City | A structure's piece first reaches a chunk the client loaded, or an End City recorded without `has_ship` has a piece in a chunk the client loads. Single-player only. |
 | `death` | `place`, and `cause` and `killer` in single-player | The player dies. |
 | `portal_trip` | `from`, `to` | The player travels through a nether portal. |

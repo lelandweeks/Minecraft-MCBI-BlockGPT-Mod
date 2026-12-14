@@ -52,6 +52,7 @@ import net.minecraft.world.level.block.Portal;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -133,7 +134,6 @@ public final class JournalRecorder {
     store.close();
   }
 
-  // Chunks already loaded when the journal is turned on are recorded when they next load.
   private void configChanged(Config changed) {
     if (changed.isJournalEnabled() == isJournalEnabled) {
       return;
@@ -146,6 +146,28 @@ public final class JournalRecorder {
     }
     if (minecraft.getConnection() != null) {
       join(minecraft);
+      recordHeldChunks(minecraft);
+    }
+  }
+
+  // Chunks the client loaded while the journal was off do not load again, so each one it still
+  // holds is recorded as if it had just loaded.
+  private void recordHeldChunks(Minecraft minecraft) {
+    final ClientLevel level = minecraft.level;
+    final LocalPlayer player = minecraft.player;
+    if (level == null || player == null) {
+      return;
+    }
+    final var center =
+        new ChunkPosition(
+            id(level.dimension()), player.chunkPosition().x(), player.chunkPosition().z());
+    for (ChunkPosition position :
+        HeldChunks.around(center, minecraft.options.getEffectiveRenderDistance())) {
+      final LevelChunk chunk =
+          level.getChunkSource().getChunk(position.x(), position.z(), ChunkStatus.FULL, false);
+      if (chunk != null) {
+        chunkLoaded(level, chunk);
+      }
     }
   }
 

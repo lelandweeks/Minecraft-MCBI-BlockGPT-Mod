@@ -211,6 +211,31 @@ class JournalFileTest {
   }
 
   @Test
+  void endStructuresAreRecordedInAJournalStartedAtVersion2OrVersion4() {
+    final var overworldChunk = new ChunkLoaded(TIME, OVERWORLD, 0, 0, List.of("minecraft:plains"));
+    final var endChunk = new ChunkLoaded(TIME, END, 63, -18, List.of("minecraft:end_highlands"));
+    final StructureSighting city = endCity(63, Optional.of(true));
+    final String startedAtVersion2 =
+        JournalFile.eventLine(overworldChunk, DATA_VERSION)
+            .replace("\"schema_version\":4", "\"schema_version\":2");
+    final String startedAtVersion4 = JournalFile.eventLine(overworldChunk, DATA_VERSION);
+
+    for (String firstLine : List.of(startedAtVersion2, startedAtVersion4)) {
+      final List<String> lines =
+          List.of(
+              firstLine,
+              JournalFile.eventLine(endChunk, DATA_VERSION),
+              JournalFile.eventLine(city, DATA_VERSION));
+      final Journal fromLog = loaded(JournalFile.read(Optional.empty(), lines, ITEMS));
+      final String state = JournalFile.state(fromLog, lines.size(), DATA_VERSION);
+      final Journal fromState = loaded(JournalFile.read(Optional.of(state), lines, ITEMS));
+
+      assertEquals(List.of(city), fromLog.structures(), firstLine);
+      assertEquals(List.of(city), fromState.structures(), firstLine);
+    }
+  }
+
+  @Test
   void hasShipInASchemaVersion3LineMakesTheJournalUnreadable() {
     final String line =
         JournalFile.eventLine(endCity(5, Optional.of(true)), DATA_VERSION)

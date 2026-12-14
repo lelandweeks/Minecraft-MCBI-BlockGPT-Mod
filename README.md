@@ -62,7 +62,7 @@ world you are in and where its folder is. The file format is in
 
 To turn the journal off, open the settings with `/mcbi settings`, set "Remember your worlds" to
 Off and press Done. The journal closes at once, and turning it back on starts recording in the
-world you are in.
+world you are in, including the chunks already loaded around you.
 
 ## World answers
 
