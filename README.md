@@ -92,9 +92,10 @@ this version does not know, the mod tells you to update it.
 
 ## Structure stack
 
-In single-player, the lower-left corner of the screen lists every structure with a piece in the
-chunk you are standing in: the item icon mcbi.ai's seed map uses for it, then its name. The list
-moves up while chat is open.
+In single-player, the structure stack lists every structure with a piece in the chunk you are
+standing in: the item icon mcbi.ai's seed map uses for it, then its name. It sits in the corner of
+the screen chosen in the settings, the lower left until you choose another. In a lower corner, the
+list moves up while chat is open.
 
 To show or hide the stack, or move it to another corner, open the settings with `/mcbi settings`.
 To turn it on or off with a key, set one for "Show or hide the structure stack" in Options,
