@@ -70,9 +70,11 @@ These answer from the journal of the world you are in, in chat. They read only w
 recorded, so they know only chunks loaded while the mod was installed.
 
 - `/mcbi structures` lists the kinds of structure found in your dimension, nearest first: how many
-  of each, and where the nearest one is and how far. Distance is measured along the ground to the
-  nearest point of the structure. When you are in it, above it or below it, the answer says so.
-  Structures are recorded only in single-player worlds.
+  of each, and where the nearest one is and how far. The position and distance are the ones the
+  game's `/locate` command shows: the corner of the chunk the structure starts in (for buried
+  treasure, 9 blocks in from it on x and z, as `/locate` does), and the distance along the ground
+  to it, rounded down. When you are in it, above it or below it, the answer says
+  so. Structures are recorded only in single-player worlds.
 - `/mcbi death` shows where and how long ago you last died, and in single-player what killed you.
 - `/mcbi places` lists up to five places where you spend the most time, with the time you spent
   there, how many recorded containers stand there, and how far away they are when you are in the
