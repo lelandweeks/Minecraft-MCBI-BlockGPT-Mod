@@ -31,7 +31,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - Validate all external data at the point it enters the mod: responses from mcbi.ai, the config file, and anything a server sends. Parse it into a typed record with explicit checks, using the Gson that ships with Minecraft. Never cast a value whose shape is unknown.
 - Compare identifiers exactly: `equals` or `Set.contains`, never `String.contains`, `startsWith` or a regex.
 - Return an empty collection, never `null`. A single value that may be missing is an `Optional`.
-- Log only through the mod's logger. Configuration comes only from the config file and the one development system property under Network and privacy.
+- Log only through the mod's logger. Configuration comes only from the config file and the one development system property under Network and privacy. The account switch is the one setting read from mcbi.ai, at startup.
 
 ## Minecraft and Fabric
 - Client-only code lives in the client source set (`src/client`). The common source set must never import a client class.
