@@ -2,12 +2,8 @@ package ai.mcbi.ask;
 
 import ai.mcbi.net.Site;
 import com.mojang.brigadier.Command;
-import com.mojang.brigadier.arguments.StringArgumentType;
-import com.mojang.brigadier.context.CommandContext;
 import java.net.URI;
 import java.time.Duration;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -18,7 +14,6 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 
 public final class AskCommand {
-  private static final String QUESTION_ARGUMENT = "question";
   private static final Duration ONE_MINUTE = Duration.ofMinutes(1);
   private static final long SECONDS_PER_MINUTE = 60;
 
@@ -32,18 +27,7 @@ public final class AskCommand {
     this.site = site;
   }
 
-  public void register() {
-    ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) ->
-        dispatcher.register(
-            ClientCommands.literal("mcbi")
-                .then(
-                    ClientCommands.argument(QUESTION_ARGUMENT, StringArgumentType.greedyString())
-                        .executes(this::ask))));
-  }
-
-  private int ask(CommandContext<FabricClientCommandSource> context) {
-    final FabricClientCommandSource source = context.getSource();
-    final String question = StringArgumentType.getString(context, QUESTION_ARGUMENT).strip();
+  public int ask(FabricClientCommandSource source, String question) {
     if (isAsking) {
       source.sendError(Component.translatable("mcbi.ask.still_answering"));
       return 0;

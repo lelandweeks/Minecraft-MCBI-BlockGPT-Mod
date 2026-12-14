@@ -1,0 +1,425 @@
+package ai.mcbi.journal;
+
+import ai.mcbi.Mcbi;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Function;
+
+// Lines of events.jsonl and the state.json file, described in docs/journal-format.md; change both
+// together.
+public final class JournalFile {
+  public static final int SCHEMA_VERSION = 2;
+
+  private static final String CHUNK_LOADED = "chunk_loaded";
+  private static final String STRUCTURE_SEEN = "structure_seen";
+  private static final String DEATH = "death";
+  private static final String PORTAL_TRIP = "portal_trip";
+  private static final String CONTAINER_SEEN = "container_seen";
+  private static final String CONTAINER_GONE = "container_gone";
+  private static final String ENDER_CHEST_SEEN = "ender_chest_seen";
+
+  private JournalFile() {}
+
+  // One line of events.jsonl, without its line break.
+  public static String eventLine(JournalEvent event, int dataVersion) {
+    final var line = new JsonObject();
+    line.addProperty("schema_version", SCHEMA_VERSION);
+    line.addProperty("data_version", dataVersion);
+    line.addProperty("type", type(event));
+    for (Map.Entry<String, JsonElement> field : body(event).entrySet()) {
+      line.add(field.getKey(), field.getValue());
+    }
+    return line.toString();
+  }
+
+  // eventCount is how many lines of events.jsonl the state reflects.
+  public static String state(Journal journal, int eventCount, int dataVersion) {
+    final var root = new JsonObject();
+    root.addProperty("schema_version", SCHEMA_VERSION);
+    root.addProperty("data_version", dataVersion);
+    root.addProperty("event_count", eventCount);
+    root.add("chunks", arrayOf(journal.chunks(), JournalFile::chunk));
+    root.add("structures", arrayOf(journal.structures(), JournalFile::structure));
+    root.add("deaths", arrayOf(journal.deaths(), JournalFile::death));
+    root.add("portal_trips", arrayOf(journal.portalTrips(), JournalFile::portalTrip));
+    root.add("containers", arrayOf(journal.containers(), JournalFile::container));
+    journal.enderChest().ifPresent(contents -> root.add("ender_chest", enderChest(contents)));
+    return new GsonBuilder().setPrettyPrinting().create().toJson(root);
+  }
+
+  // Starts from state.json when it can be read and applies the events it does not reflect yet, or
+  // rebuilds the journal from every event when it cannot.
+  public static JournalRead read(
+      Optional<String> stateText, List<String> eventLines, ItemVersions items) {
+    var start = new JournalRead.Loaded(new Journal(), 0);
+    if (stateText.isPresent()) {
+      switch (readState(stateText.get(), items)) {
+        case JournalRead.Loaded loaded -> start = loaded;
+        case JournalRead.TooNew tooNew -> {
+          return tooNew;
+        }
+        case JournalRead.Unreadable unreadable ->
+            Mcbi.LOGGER.warn(
+                "Rebuilding the journal from its events: state.json is invalid: {}",
+                unreadable.reason());
+      }
+    }
+    final Journal journal = start.journal();
+    for (int i = Math.min(start.eventCount(), eventLines.size()); i < eventLines.size(); i++) {
+      try {
+        final JsonObject line = asObject(JsonParser.parseString(eventLines.get(i)), "the line");
+        final int version = integer(line, "schema_version");
+        if (version > SCHEMA_VERSION) {
+          return new JournalRead.TooNew(version);
+        }
+        if (version < SCHEMA_VERSION) {
+          return new JournalRead.Unreadable("unknown schema_version " + version);
+        }
+        journal.apply(event(line, items));
+      } catch (JsonParseException exception) {
+        return new JournalRead.Unreadable(
+            "events.jsonl line " + (i + 1) + ": " + exception.getMessage());
+      }
+    }
+    return new JournalRead.Loaded(journal, start.eventCount());
+  }
+
+  private static String type(JournalEvent event) {
+    return switch (event) {
+      case ChunkLoaded chunk -> CHUNK_LOADED;
+      case StructureSighting sighting -> STRUCTURE_SEEN;
+      case Death death -> DEATH;
+      case PortalTrip trip -> PORTAL_TRIP;
+      case ContainerContents contents -> CONTAINER_SEEN;
+      case ContainerGone gone -> CONTAINER_GONE;
+      case EnderChestContents contents -> ENDER_CHEST_SEEN;
+    };
+  }
+
+  private static JsonObject body(JournalEvent event) {
+    return switch (event) {
+      case ChunkLoaded chunk -> chunk(chunk);
+      case StructureSighting sighting -> structure(sighting);
+      case Death death -> death(death);
+      case PortalTrip trip -> portalTrip(trip);
+      case ContainerContents contents -> container(contents);
+      case ContainerGone gone -> containerGone(gone);
+      case EnderChestContents contents -> enderChest(contents);
+    };
+  }
+
+  private static JournalEvent event(JsonObject line, ItemVersions items) {
+    final int dataVersion = integer(line, "data_version");
+    final String type = string(line, "type");
+    return switch (type) {
+      case CHUNK_LOADED -> readChunk(line);
+      case STRUCTURE_SEEN -> readStructure(line);
+      case DEATH -> readDeath(line);
+      case PORTAL_TRIP -> readPortalTrip(line);
+      case CONTAINER_SEEN -> readContainer(line, dataVersion, items);
+      case CONTAINER_GONE -> readContainerGone(line);
+      case ENDER_CHEST_SEEN -> readEnderChest(line, dataVersion, items);
+      default -> throw new JsonParseException("unknown event type " + type);
+    };
+  }
+
+  private static JournalRead readState(String text, ItemVersions items) {
+    try {
+      final JsonObject root = asObject(JsonParser.parseString(text), "the file");
+      final int version = integer(root, "schema_version");
+      if (version > SCHEMA_VERSION) {
+        return new JournalRead.TooNew(version);
+      }
+      if (version < SCHEMA_VERSION) {
+        return new JournalRead.Unreadable("unknown schema_version " + version);
+      }
+      final int dataVersion = integer(root, "data_version");
+      final var journal = new Journal();
+      list(root, "chunks", JournalFile::readChunk).forEach(journal::apply);
+      list(root, "structures", JournalFile::readStructure).forEach(journal::apply);
+      list(root, "deaths", JournalFile::readDeath).forEach(journal::apply);
+      list(root, "portal_trips", JournalFile::readPortalTrip).forEach(journal::apply);
+      list(root, "containers", object -> readContainer(object, dataVersion, items))
+          .forEach(journal::apply);
+      if (root.has("ender_chest")) {
+        journal.apply(readEnderChest(object(root, "ender_chest"), dataVersion, items));
+      }
+      return new JournalRead.Loaded(journal, integer(root, "event_count"));
+    } catch (JsonParseException exception) {
+      return new JournalRead.Unreadable(exception.getMessage());
+    }
+  }
+
+  private static <T> JsonArray arrayOf(List<T> values, Function<T, JsonObject> writer) {
+    final var array = new JsonArray();
+    for (T value : values) {
+      array.add(writer.apply(value));
+    }
+    return array;
+  }
+
+  private static JsonObject chunk(ChunkLoaded chunk) {
+    final var object = timed(chunk);
+    object.addProperty("dimension", chunk.dimension());
+    object.addProperty("x", chunk.x());
+    object.addProperty("z", chunk.z());
+    final var biomes = new JsonArray();
+    chunk.biomes().forEach(biomes::add);
+    object.add("biomes", biomes);
+    return object;
+  }
+
+  private static JsonObject structure(StructureSighting sighting) {
+    final var startChunk = new JsonObject();
+    startChunk.addProperty("x", sighting.startChunkX());
+    startChunk.addProperty("z", sighting.startChunkZ());
+    final var object = timed(sighting);
+    object.addProperty("id", sighting.id());
+    object.addProperty("dimension", sighting.dimension());
+    object.add("start_chunk", startChunk);
+    object.add("box", box(sighting.box()));
+    return object;
+  }
+
+  private static JsonObject box(BlockBox box) {
+    final var object = new JsonObject();
+    object.addProperty("min_x", box.minX());
+    object.addProperty("min_y", box.minY());
+    object.addProperty("min_z", box.minZ());
+    object.addProperty("max_x", box.maxX());
+    object.addProperty("max_y", box.maxY());
+    object.addProperty("max_z", box.maxZ());
+    return object;
+  }
+
+  private static JsonObject death(Death death) {
+    final var object = timed(death);
+    object.add("place", place(death.place()));
+    death.cause().ifPresent(cause -> object.addProperty("cause", cause));
+    death.killer().ifPresent(killer -> object.addProperty("killer", killer));
+    return object;
+  }
+
+  private static JsonObject portalTrip(PortalTrip trip) {
+    final var object = timed(trip);
+    object.add("from", place(trip.from()));
+    object.add("to", place(trip.to()));
+    return object;
+  }
+
+  private static JsonObject container(ContainerContents contents) {
+    final var object = timed(contents);
+    object.add("places", arrayOf(contents.places(), JournalFile::place));
+    object.addProperty("block", contents.blockId());
+    object.add("items", items(contents.items()));
+    return object;
+  }
+
+  private static JsonObject containerGone(ContainerGone gone) {
+    final var object = timed(gone);
+    object.add("places", arrayOf(gone.places(), JournalFile::place));
+    return object;
+  }
+
+  private static JsonObject enderChest(EnderChestContents contents) {
+    final var object = timed(contents);
+    object.add("items", items(contents.items()));
+    return object;
+  }
+
+  private static JsonObject timed(JournalEvent event) {
+    final var object = new JsonObject();
+    object.addProperty("time", event.time().toString());
+    return object;
+  }
+
+  private static JsonObject place(Place place) {
+    final var object = new JsonObject();
+    object.addProperty("dimension", place.dimension());
+    object.addProperty("x", place.x());
+    object.addProperty("y", place.y());
+    object.addProperty("z", place.z());
+    return object;
+  }
+
+  private static JsonArray items(List<StoredItem> items) {
+    final var array = new JsonArray();
+    for (StoredItem item : items) {
+      array.add(JsonParser.parseString(item.json()));
+    }
+    return array;
+  }
+
+  private static ChunkLoaded readChunk(JsonObject object) {
+    final List<String> biomes = new ArrayList<>();
+    for (JsonElement biome : array(object, "biomes")) {
+      biomes.add(asString(biome, "biomes"));
+    }
+    return new ChunkLoaded(
+        instant(object, "time"),
+        string(object, "dimension"),
+        integer(object, "x"),
+        integer(object, "z"),
+        biomes);
+  }
+
+  private static StructureSighting readStructure(JsonObject object) {
+    final JsonObject startChunk = object(object, "start_chunk");
+    return new StructureSighting(
+        instant(object, "time"),
+        string(object, "id"),
+        string(object, "dimension"),
+        integer(startChunk, "x"),
+        integer(startChunk, "z"),
+        readBox(object(object, "box")));
+  }
+
+  private static BlockBox readBox(JsonObject object) {
+    return new BlockBox(
+        integer(object, "min_x"),
+        integer(object, "min_y"),
+        integer(object, "min_z"),
+        integer(object, "max_x"),
+        integer(object, "max_y"),
+        integer(object, "max_z"));
+  }
+
+  private static Death readDeath(JsonObject object) {
+    return new Death(
+        instant(object, "time"),
+        readPlace(object(object, "place")),
+        optionalString(object, "cause"),
+        optionalString(object, "killer"));
+  }
+
+  private static PortalTrip readPortalTrip(JsonObject object) {
+    return new PortalTrip(
+        instant(object, "time"),
+        readPlace(object(object, "from")),
+        readPlace(object(object, "to")));
+  }
+
+  private static ContainerContents readContainer(
+      JsonObject object, int dataVersion, ItemVersions items) {
+    return new ContainerContents(
+        instant(object, "time"),
+        readPlaces(object),
+        string(object, "block"),
+        readItems(object, dataVersion, items));
+  }
+
+  private static ContainerGone readContainerGone(JsonObject object) {
+    return new ContainerGone(instant(object, "time"), readPlaces(object));
+  }
+
+  private static EnderChestContents readEnderChest(
+      JsonObject object, int dataVersion, ItemVersions items) {
+    return new EnderChestContents(instant(object, "time"), readItems(object, dataVersion, items));
+  }
+
+  private static List<Place> readPlaces(JsonObject object) {
+    final List<Place> places = list(object, "places", JournalFile::readPlace);
+    if (places.isEmpty()) {
+      throw new JsonParseException("places is empty");
+    }
+    return places;
+  }
+
+  private static Place readPlace(JsonObject object) {
+    return new Place(
+        string(object, "dimension"),
+        integer(object, "x"),
+        integer(object, "y"),
+        integer(object, "z"));
+  }
+
+  // Items written by an older game are upgraded; items from a newer one are kept as they are.
+  private static List<StoredItem> readItems(
+      JsonObject object, int dataVersion, ItemVersions items) {
+    final List<StoredItem> read = new ArrayList<>();
+    for (JsonElement element : array(object, "items")) {
+      final JsonObject item = asObject(element, "items");
+      string(item, "id");
+      final JsonObject current =
+          dataVersion < items.current() ? items.upgrade(item, dataVersion) : item;
+      read.add(new StoredItem(current.toString()));
+    }
+    return read;
+  }
+
+  private static <T> List<T> list(JsonObject object, String name, Function<JsonObject, T> reader) {
+    final List<T> values = new ArrayList<>();
+    for (JsonElement element : array(object, name)) {
+      values.add(reader.apply(asObject(element, name)));
+    }
+    return values;
+  }
+
+  private static JsonArray array(JsonObject object, String name) {
+    final JsonElement value = object.get(name);
+    if (value == null || !value.isJsonArray()) {
+      throw new JsonParseException(name + " is not a list");
+    }
+    return value.getAsJsonArray();
+  }
+
+  private static JsonObject object(JsonObject object, String name) {
+    return asObject(object.get(name), name);
+  }
+
+  private static JsonObject asObject(JsonElement value, String name) {
+    if (value == null || !value.isJsonObject()) {
+      throw new JsonParseException(name + " is not an object");
+    }
+    return value.getAsJsonObject();
+  }
+
+  private static String string(JsonObject object, String name) {
+    return asString(object.get(name), name);
+  }
+
+  private static Optional<String> optionalString(JsonObject object, String name) {
+    return object.has(name) ? Optional.of(string(object, name)) : Optional.empty();
+  }
+
+  private static String asString(JsonElement value, String name) {
+    if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
+      throw new JsonParseException(name + " is not a string");
+    }
+    return value.getAsString();
+  }
+
+  private static int integer(JsonObject object, String name) {
+    final JsonElement value = object.get(name);
+    if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
+      throw new JsonParseException(name + " is not a number");
+    }
+    final JsonPrimitive primitive = value.getAsJsonPrimitive();
+    final double number = primitive.getAsDouble();
+    final boolean isInt =
+        number == Math.rint(number) && number >= Integer.MIN_VALUE && number <= Integer.MAX_VALUE;
+    if (!isInt) {
+      throw new JsonParseException(name + " is not a whole number");
+    }
+    return (int) number;
+  }
+
+  private static Instant instant(JsonObject object, String name) {
+    try {
+      return Instant.parse(string(object, name));
+    } catch (DateTimeParseException exception) {
+      throw new JsonParseException(name + " is not a time");
+    }
+  }
+}

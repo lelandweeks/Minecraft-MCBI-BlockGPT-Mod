@@ -17,5 +17,12 @@
   "mcbi.ask.failure.answer_failed": "BlockGPT could not answer that. Try again in a moment.",
   "mcbi.ask.failure.offline": "Could not reach mcbi.ai. Check your internet connection and try again.",
   "mcbi.ask.failure.timed_out": "mcbi.ai took too long to answer. Try again in a moment.",
-  "mcbi.ask.failure.unexpected": "mcbi.ai sent a reply the mod could not read. Try again later, or update the mod."
+  "mcbi.ask.failure.unexpected": "mcbi.ai sent a reply the mod could not read. Try again later, or update the mod.",
+  "mcbi.journal.counts": "This world's journal. Chunks: %s. Biomes: %s. Structures: %s. Deaths: %s. Portal trips: %s. Containers: %s.",
+  "mcbi.journal.folder": "Journal folder: %s",
+  "mcbi.journal.save_failed": "The journal could not be saved. Check that its folder can be written to.",
+  "mcbi.journal.off": "The world journal is off. To turn it on, set journal_enabled to true in config/mcbi.json and restart the game.",
+  "mcbi.journal.not_recording": "The mod keeps no journal here, because it cannot tell which world or server this is.",
+  "mcbi.journal.unreadable": "The journal for this world could not be read, so nothing is recorded. Move or delete %s to start a new journal.",
+  "mcbi.journal.too_new": "The journal for this world comes from a newer version of the mod, so nothing is recorded. Update the mod, or move %s to start a new journal."
 }

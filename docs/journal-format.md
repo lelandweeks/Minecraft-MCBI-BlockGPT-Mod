@@ -1,0 +1,148 @@
+# Journal format
+
+The mod keeps one journal folder per world. This page describes schema version 2.
+
+## Folders
+
+| World | Journal folder |
+| --- | --- |
+| Single-player | `mcbi/journal/` inside the world's save folder, so it moves with the world |
+| Server | `mcbi/journal/server_<address>/` in the game folder, the address as it is saved in the server list, lowercased |
+| Realm | `mcbi/journal/realm_<name>/` in the game folder. The game tells the client a Realm's name but not its id, so renaming a Realm starts a new journal. |
+
+In folder names, letters, digits, `.`, `_` and `-` are kept as they are. Every other character is
+written as `%` and two hex digits for each of its UTF-8 bytes, so `play.example.com:25566`
+becomes `server_play.example.com%3A25566`.
+
+Each folder holds two files:
+
+| File | Holds |
+| --- | --- |
+| `events.jsonl` | Every change to the journal, one JSON object per line, oldest first. Lines are only ever added. |
+| `state.json` | The journal as it stands after the first `event_count` lines of `events.jsonl`. |
+
+Applying every line of `events.jsonl` in order gives the same journal as `state.json`. When
+`state.json` is missing, cannot be read, or reflects fewer lines than the log holds, the mod applies
+the lines it does not reflect and writes it again. A last line without a line break was cut off
+mid-write and is removed.
+
+A reader must refuse a line or a state whose `schema_version` is higher than the one it knows. The
+mod does so and leaves both files untouched.
+
+## Event lines
+
+Every line has these fields, followed by the fields of its type:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `schema_version` | integer | The format version, `2` for this page. |
+| `data_version` | integer | The game's data version when the line was written, which says which item format its items use. |
+| `type` | string | One of the types below. |
+| `time` | time | When it happened. |
+
+| Type | Fields | Written when |
+| --- | --- | --- |
+| `chunk_loaded` | `dimension`, `x`, `z`, `biomes` | The client loads a chunk for the first time: every chunk within render distance, not only those the player enters. |
+| `structure_seen` | `id`, `dimension`, `start_chunk`, `box` | A structure's piece first reaches a chunk the client loaded. Single-player only. |
+| `death` | `place`, and `cause` and `killer` in single-player | The player dies. |
+| `portal_trip` | `from`, `to` | The player travels through a nether portal. |
+| `container_seen` | `places`, `block`, `items` | The player closes a container whose contents differ from its record. |
+| `container_gone` | `places` | A recorded container's block is seen to be gone. `places` are its record's places. |
+| `ender_chest_seen` | `items` | The player closes their ender chest and its contents differ from its record. |
+
+## State
+
+`state.json` is one JSON object:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `schema_version` | integer | `2`. |
+| `data_version` | integer | The game's data version when it was written. |
+| `event_count` | integer | How many lines of `events.jsonl` it reflects. |
+| `chunks` | list | One `chunk_loaded` object per chunk, from when it first loaded. |
+| `structures` | list | One `structure_seen` object per structure, from when it was first seen. |
+| `deaths` | list | Every `death`. |
+| `portal_trips` | list | Every `portal_trip`. |
+| `containers` | list | The current `container_seen` record of each container. |
+| `ender_chest` | object | The latest `ender_chest_seen` record. Missing until the player opens one. |
+
+Each object in these lists has the same fields as its event line, without `schema_version`,
+`data_version` and `type`.
+
+## Fields
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `time` | string | An ISO 8601 instant in UTC, such as `2026-12-13T10:15:30Z`, from the player's clock. |
+| `dimension` | string | Dimension id, such as `minecraft:overworld`. |
+| `x`, `z` in a chunk | integer | Chunk coordinates, the block coordinates divided by 16 and rounded down. |
+| `biomes` | list of string | Every biome id the chunk held when it first loaded, sorted. The game keeps a biome for each 4×4×4 block cell, so a chunk often holds several. |
+| `id` | string | Structure id, such as `minecraft:village_plains`. |
+| `start_chunk` | object | `x` and `z` of the chunk the structure starts in. |
+| `box` | object | `min_x`, `min_y`, `min_z`, `max_x`, `max_y`, `max_z`: the block box around all its pieces, both corners included. |
+| `place`, `from`, `to` | place | A block position: `dimension`, and `x`, `y`, `z` block coordinates. |
+| `places` | list of place | The container's block, or both halves of a double chest. Never empty. |
+| `block` | string | Block id, such as `minecraft:chest`. |
+| `items` | list of item | What the container held when the player closed it. |
+
+A structure is identified by its id, dimension and start chunk. Structures are read from the
+single-player world on the player's computer and never recorded on a server.
+
+A death's place is where the game says the player died, as it reports it for the recovery compass.
+In single-player it comes from the world on the player's computer, with `cause`, the damage type id
+such as `minecraft:fall`, and `killer`, the entity type id of what dealt it such as
+`minecraft:zombie`, missing when nothing did. On a server only the place is known.
+A portal trip's `from` is the player's block position just before the trip, and `to` their block
+position once the new dimension has loaded. A trip is recorded when the player, standing in a
+nether portal, moves into or out of the Nether alive.
+
+## Containers
+
+In single-player the place and block come from the world on the player's computer, which knows
+which block the open container belongs to. On a server the game does not say, so they come from
+the block the player clicked just before the container opened, and only when that container's
+kind of screen is one the block opens: a chest screen for a chest, trapped chest, copper chest or
+barrel, a shulker box screen for a shulker box, and so on. Otherwise nothing is recorded. The
+clicked block is forgotten when the player clicks an entity or sends a command, since either can
+open a screen that is not the block's.
+
+A double chest lists both halves, read from the chest's own state saying whether it is joined and
+on which side. The halves are in the same order whichever one was opened.
+
+A new record replaces every record that shares one of its places, so a chest that was joined or
+split replaces its old record. Contents equal to the current record are not logged again.
+
+Once a second, each recorded container in a loaded chunk is checked. Its record is removed, and a
+`container_gone` line written, when no container is at its place, or at either half of a double
+chest, and both of these hold:
+
+- the place is within 8 blocks of the player, since some anti-xray plugins hide containers from
+  players farther away
+- the block now at the place is not a full opaque block, or at least one of its six neighbors is
+  not, since anti-xray plugins swap a hidden block for stone or ore only while it is covered on
+  every side
+
+The ender chest is one record per world. It is not counted among containers.
+
+## Items
+
+Each item is one stack in the game's own item format, as the game's item codec writes it, for
+example:
+
+```json
+{ "id": "minecraft:diamond_sword", "count": 1, "components": { "minecraft:enchantments": { "minecraft:sharpness": 5 } } }
+```
+
+The format belongs to the game and changes between game versions. A line's or state's
+`data_version` says which version wrote it. When the mod reads items written at an older data
+version, it upgrades them through the game's data fixer. Items from a newer data version are kept
+as they are.
+
+## Example
+
+Two lines of `events.jsonl`:
+
+```json
+{"schema_version":2,"data_version":5136,"type":"chunk_loaded","time":"2026-12-13T10:15:30Z","dimension":"minecraft:overworld","x":-3,"z":7,"biomes":["minecraft:plains","minecraft:river"]}
+{"schema_version":2,"data_version":5136,"type":"container_seen","time":"2026-12-13T10:16:02Z","places":[{"dimension":"minecraft:overworld","x":1,"y":64,"z":2},{"dimension":"minecraft:overworld","x":2,"y":64,"z":2}],"block":"minecraft:chest","items":[{"id":"minecraft:cobblestone","count":64}]}
+```

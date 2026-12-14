@@ -1,0 +1,15 @@
+package ai.mcbi.journal;
+
+import java.time.Instant;
+
+// One line of a world's events.jsonl. Applying every event in order rebuilds the journal.
+public sealed interface JournalEvent
+    permits ChunkLoaded,
+        StructureSighting,
+        Death,
+        PortalTrip,
+        ContainerContents,
+        ContainerGone,
+        EnderChestContents {
+  Instant time();
+}

@@ -42,6 +42,24 @@ connection once the first paragraph has arrived.
 mcbi.ai keeps the questions it is asked, with their answers, for 90 days, and nothing about who
 asked them. Answers are written by AI and can be wrong.
 
+## World journal
+
+The mod keeps a journal of each world you play in, saved on your computer: for a single-player
+world in `mcbi/journal/` inside its save folder, and for a server or Realm in `mcbi/journal/`
+inside your game folder. It records:
+
+- every chunk loaded around you and the biomes in it
+- structures that reach those chunks, in single-player only
+- where and when you die, and in single-player what killed you
+- where you leave and arrive when you go through a nether portal
+- what is inside each container you open, including shulker boxes inside it, and your ender chest
+
+Nothing in the journal leaves your computer. Type `/mcbi journal` to see what it holds for the
+world you are in and where its folder is. The file format is in
+[docs/journal-format.md](docs/journal-format.md).
+
+To turn the journal off, set `"journal_enabled": false` in `config/mcbi.json` and restart the game.
+
 ## FAQ
 
 ### Is it free?
