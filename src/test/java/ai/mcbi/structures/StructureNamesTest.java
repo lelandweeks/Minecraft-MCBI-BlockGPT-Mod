@@ -43,18 +43,25 @@ class StructureNamesTest {
 
   @Test
   void mapsAStructureIdToItsSeedMapGroup() {
-    assertEquals(new StructureKind("village", "Village"), NAMES.kindOf("minecraft:village_snowy"));
+    assertEquals(new StructureKind("village", "Village"), kindOf("minecraft:village_snowy"));
     assertEquals(
         new StructureKind("ruined-portal", "Ruined Portal"),
-        NAMES.kindOf("minecraft:ruined_portal_nether"));
-    assertEquals(new StructureKind("end-city", "End City"), NAMES.kindOf("minecraft:end_city"));
+        kindOf("minecraft:ruined_portal_nether"));
+  }
+
+  @Test
+  void anEndCityWithAShipIsAnEndShip() {
+    assertEquals(new StructureKind("end-city", "End City"), kindOf("minecraft:end_city"));
+    assertEquals(
+        new StructureKind("end-ship", "End Ship"),
+        NAMES.kindOf(new FoundStructure("minecraft:end_city", true)));
   }
 
   @Test
   void aStructureIdInNoGroupIsItsOwnKind() {
     assertEquals(
         new StructureKind("othermod:dungeons/big_keep", "Dungeons Big Keep"),
-        NAMES.kindOf("othermod:dungeons/big_keep"));
+        kindOf("othermod:dungeons/big_keep"));
   }
 
   @Test
@@ -63,6 +70,10 @@ class StructureNamesTest {
         Optional.of(new StructureKind("end-ship", "End Ship")), NAMES.groupByKey("end-ship"));
     assertEquals(Optional.empty(), NAMES.groupByKey("Village"));
     assertEquals(Optional.empty(), NAMES.groupByKey("minecraft:village_plains"));
+  }
+
+  private static StructureKind kindOf(String id) {
+    return NAMES.kindOf(new FoundStructure(id, false));
   }
 
   private static StructureLine lineFor(String id) {

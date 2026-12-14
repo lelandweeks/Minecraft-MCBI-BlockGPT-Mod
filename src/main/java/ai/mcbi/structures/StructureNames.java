@@ -18,15 +18,15 @@ public final class StructureNames {
   private static final String NAMESPACE = "minecraft:";
 
   private final Map<FoundStructure, StructureLine> lines;
-  private final Map<String, StructureKind> kindsById;
+  private final Map<FoundStructure, StructureKind> kinds;
   private final Map<String, StructureKind> groupsByKey;
 
   private StructureNames(
       Map<FoundStructure, StructureLine> lines,
-      Map<String, StructureKind> kindsById,
+      Map<FoundStructure, StructureKind> kinds,
       Map<String, StructureKind> groupsByKey) {
     this.lines = Map.copyOf(lines);
-    this.kindsById = Map.copyOf(kindsById);
+    this.kinds = Map.copyOf(kinds);
     this.groupsByKey = Map.copyOf(groupsByKey);
   }
 
@@ -46,10 +46,11 @@ public final class StructureNames {
         : new StructureLine(IdNames.toTitleWords(structure.id()), Optional.empty());
   }
 
-  // An End City's kind whether or not it has a ship, since the journal records only its id.
-  public StructureKind kindOf(String id) {
-    final StructureKind known = kindsById.get(id);
-    return known != null ? known : new StructureKind(id, IdNames.toTitleWords(id));
+  public StructureKind kindOf(FoundStructure structure) {
+    final StructureKind known = kinds.get(structure);
+    return known != null
+        ? known
+        : new StructureKind(structure.id(), IdNames.toTitleWords(structure.id()));
   }
 
   public Optional<StructureKind> groupByKey(String key) {
@@ -63,19 +64,18 @@ public final class StructureNames {
 
   private static StructureNames fromMapping(Mapping mapping) {
     final Map<FoundStructure, StructureLine> lines = new HashMap<>();
-    final Map<String, StructureKind> kindsById = new HashMap<>();
+    final Map<FoundStructure, StructureKind> kinds = new HashMap<>();
     final Map<String, StructureKind> groupsByKey = new HashMap<>();
     for (Group group : mapping.groups()) {
       final var line = new StructureLine(group.name(), Optional.of(group.item()));
       final var kind = new StructureKind(group.key(), group.name());
       groupsByKey.put(group.key(), kind);
       for (String id : group.ids()) {
-        lines.put(new FoundStructure(NAMESPACE + id, group.ship()), line);
-        if (!group.ship()) {
-          kindsById.put(NAMESPACE + id, kind);
-        }
+        final var structure = new FoundStructure(NAMESPACE + id, group.ship());
+        lines.put(structure, line);
+        kinds.put(structure, kind);
       }
     }
-    return new StructureNames(lines, kindsById, groupsByKey);
+    return new StructureNames(lines, kinds, groupsByKey);
   }
 }

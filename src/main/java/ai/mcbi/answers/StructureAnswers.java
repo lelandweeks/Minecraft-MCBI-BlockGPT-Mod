@@ -3,6 +3,7 @@ package ai.mcbi.answers;
 import ai.mcbi.journal.BlockBox;
 import ai.mcbi.journal.Place;
 import ai.mcbi.journal.StructureSighting;
+import ai.mcbi.structures.FoundStructure;
 import ai.mcbi.structures.StructureKind;
 import ai.mcbi.structures.StructureNames;
 import java.util.ArrayList;
@@ -17,9 +18,6 @@ import java.util.stream.Collectors;
 public final class StructureAnswers {
   // Chosen: ten kinds, the heading and the closing lines fit in the open chat's 20 lines.
   private static final int MAX_KINDS = 10;
-
-  // The journal records an End City's id but not whether it has a ship.
-  private static final String END_SHIP = "end-ship";
 
   // Set by the game.
   private static final int CHUNK_SIZE = 16;
@@ -68,13 +66,10 @@ public final class StructureAnswers {
 
   public static ChatText findNearest(
       List<StructureSighting> structures, StructureKind group, StructureNames names, Place player) {
-    if (END_SHIP.equals(group.key())) {
-      return new ChatText.Translated("mcbi.answers.nearest.end_ship");
-    }
     final ChatText name = new ChatText.Plain(group.name());
     final List<StructureSighting> ofGroup =
         structures.stream()
-            .filter(structure -> names.kindOf(structure.id()).key().equals(group.key()))
+            .filter(structure -> kindOf(structure, names).key().equals(group.key()))
             .toList();
     final List<StructureSighting> here =
         ofGroup.stream()
@@ -116,9 +111,7 @@ public final class StructureAnswers {
     final Map<StructureKind, List<StructureSighting>> byKind = new LinkedHashMap<>();
     for (StructureSighting structure : structures) {
       if (structure.dimension().equals(player.dimension())) {
-        byKind
-            .computeIfAbsent(names.kindOf(structure.id()), kind -> new ArrayList<>())
-            .add(structure);
+        byKind.computeIfAbsent(kindOf(structure, names), kind -> new ArrayList<>()).add(structure);
       }
     }
     final List<KindFound> kinds = new ArrayList<>();
@@ -138,12 +131,12 @@ public final class StructureAnswers {
     final Set<String> kindsHere = new TreeSet<>();
     for (StructureSighting structure : structures) {
       if (structure.dimension().equals(player.dimension())) {
-        kindsHere.add(names.kindOf(structure.id()).key());
+        kindsHere.add(kindOf(structure, names).key());
       }
     }
     final Set<String> dimensions = new TreeSet<>();
     for (StructureSighting structure : structures) {
-      if (!kindsHere.contains(names.kindOf(structure.id()).key())) {
+      if (!kindsHere.contains(kindOf(structure, names).key())) {
         dimensions.add(structure.dimension());
       }
     }
@@ -228,6 +221,11 @@ public final class StructureAnswers {
 
   private static ChatText dimensionList(Set<String> dimensions) {
     return new ChatText.Joined(dimensions.stream().map(DimensionNames::name).toList());
+  }
+
+  // An End City without ship information yet is counted as an End City.
+  private static StructureKind kindOf(StructureSighting structure, StructureNames names) {
+    return names.kindOf(new FoundStructure(structure.id(), structure.hasShip().orElse(false)));
   }
 
   // /locate shows the lowest x and z corner of the chunk a structure starts in, plus its offset.

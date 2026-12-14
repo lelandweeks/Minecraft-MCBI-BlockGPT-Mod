@@ -10,6 +10,7 @@ import ai.mcbi.structures.StructureNames;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class StructureAnswersTest {
@@ -127,16 +128,52 @@ class StructureAnswersTest {
   }
 
   @Test
-  void anEndShipCannotBeToldFromAnEndCity() {
-    final StructureSighting city = structure("minecraft:end_city", END, 0, 0, 10, 10);
+  void theNearestEndShipIsFoundAmongRecordedShipsOnly() {
+    final List<StructureSighting> cities =
+        List.of(
+            endCity(Optional.empty(), 0, 0),
+            endCity(Optional.of(false), 16, 0),
+            endCity(Optional.of(true), 320, 0));
 
     assertEquals(
-        new ChatText.Translated("mcbi.answers.nearest.end_ship"),
+        new ChatText.Translated(
+            "mcbi.answers.nearest.found",
+            plain("End Ship"),
+            plain(320),
+            plain(0),
+            new ChatText.Translated("mcbi.answers.blocks", plain(320))),
         StructureAnswers.findNearest(
-            List.of(city),
-            NAMES.groupByKey("end-ship").orElseThrow(),
-            NAMES,
-            new Place(END, 0, 64, 0)));
+            cities, NAMES.groupByKey("end-ship").orElseThrow(), NAMES, new Place(END, 0, 200, 0)));
+  }
+
+  @Test
+  void endShipAndEndCityAreListedApartAndACityWithoutShipInformationIsAnEndCity() {
+    final List<StructureSighting> cities =
+        List.of(
+            endCity(Optional.empty(), 160, 0),
+            endCity(Optional.of(false), 320, 0),
+            endCity(Optional.of(true), 640, 0));
+
+    assertEquals(
+        List.of(
+            new ChatText.Translated(
+                "mcbi.answers.structures.header",
+                new ChatText.Translated("mcbi.dimension.the_end")),
+            new ChatText.Translated(
+                "mcbi.answers.structures.kind",
+                plain("End City"),
+                plain(2),
+                plain(160),
+                plain(0),
+                new ChatText.Translated("mcbi.answers.blocks", plain(160))),
+            new ChatText.Translated(
+                "mcbi.answers.structures.kind",
+                plain("End Ship"),
+                plain(1),
+                plain(640),
+                plain(0),
+                new ChatText.Translated("mcbi.answers.blocks", plain(640)))),
+        StructureAnswers.listKinds(cities, NAMES, new Place(END, 0, 200, 0)));
   }
 
   @Test
@@ -243,6 +280,24 @@ class StructureAnswersTest {
   private static StructureSighting structure(
       String id, String dimension, int minX, int minZ, int maxX, int maxZ) {
     return new StructureSighting(
-        TIME, id, dimension, minX >> 4, minZ >> 4, new BlockBox(minX, -10, minZ, maxX, 80, maxZ));
+        TIME,
+        id,
+        dimension,
+        minX >> 4,
+        minZ >> 4,
+        new BlockBox(minX, -10, minZ, maxX, 80, maxZ),
+        Optional.empty());
+  }
+
+  // x and z are multiples of 16, the corner of the city's start chunk; its box lies below y 200.
+  private static StructureSighting endCity(Optional<Boolean> hasShip, int x, int z) {
+    return new StructureSighting(
+        TIME,
+        "minecraft:end_city",
+        END,
+        x >> 4,
+        z >> 4,
+        new BlockBox(x, 40, z, x + 10, 100, z + 10),
+        hasShip);
   }
 }

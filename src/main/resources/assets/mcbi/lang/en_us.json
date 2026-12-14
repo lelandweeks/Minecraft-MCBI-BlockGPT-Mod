@@ -47,7 +47,6 @@
   "mcbi.answers.nearest.below": "Nearest %s: x %s, z %s. It is below you.",
   "mcbi.answers.nearest.other_dimension": "No %s found in %s yet. Some were found in %s.",
   "mcbi.answers.nearest.none": "No %s found yet. The journal knows only chunks loaded while the mod was installed.",
-  "mcbi.answers.nearest.end_ship": "The journal records End Cities but not which ones have a ship, so it cannot find an End Ship. Type /mcbi structures to see the End Cities it found.",
   "mcbi.answers.death.place": "You last died at x %s, y %s, z %s in %s, %s.",
   "mcbi.answers.death.cause": "Cause: %s.",
   "mcbi.answers.death.killer": "Killed by: %s.",
