@@ -177,8 +177,9 @@ You need Java 25. Use the Gradle wrapper:
 ```
 
 To test against a local copy of mcbi.ai, start the game with
-`-Dmcbi.address=http://localhost:3000`. The mod signs in only through an `https` address, so
-testing accounts needs the local copy served over `https`.
+`-Dmcbi.address=http://localhost:3000`. The mod signs in over `http` only when that address is
+`localhost`, `127.0.0.1` or `[::1]`, and says so in the log at startup. Any other address needs
+`https` for signing in.
 
 ## License
 

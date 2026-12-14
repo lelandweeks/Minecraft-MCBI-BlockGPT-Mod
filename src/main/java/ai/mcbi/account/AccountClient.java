@@ -125,14 +125,12 @@ public final class AccountClient {
     return request.header("Authorization", "Bearer " + token);
   }
 
-  // The token and the device code travel only over https, even when the development address
-  // override is http.
   private boolean canSendSecrets() {
-    if (site.isHttps()) {
+    if (site.canSendSecrets()) {
       return true;
     }
     Mcbi.LOGGER.warn(
-        "Not sending the MCBI token or sign-in code to {}: it is not an https address",
+        "Not sending the MCBI token or sign-in code to {}: it is neither https nor this computer",
         site.address());
     return false;
   }

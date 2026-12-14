@@ -1,6 +1,8 @@
 package ai.mcbi.net;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
 import org.junit.jupiter.api.Test;
@@ -25,5 +27,31 @@ class SiteTest {
     } finally {
       System.clearProperty(Site.ADDRESS_PROPERTY);
     }
+  }
+
+  @Test
+  void secretsGoOverHttps() {
+    assertTrue(site("https://mcbi.ai").canSendSecrets());
+    assertTrue(site("https://staging.example.com").canSendSecrets());
+  }
+
+  @Test
+  void secretsGoOverHttpOnlyToThisComputer() {
+    assertTrue(site("http://localhost:3000").canSendSecrets());
+    assertTrue(site("http://127.0.0.1:3000").canSendSecrets());
+    assertTrue(site("http://[::1]:3000").canSendSecrets());
+  }
+
+  @Test
+  void secretsNeverGoOverHttpToAnotherHost() {
+    assertFalse(site("http://localhost.example.com").canSendSecrets());
+    assertFalse(site("http://localhost.example.com:3000").canSendSecrets());
+    assertFalse(site("http://127.0.0.1.example.com").canSendSecrets());
+    assertFalse(site("http://127.0.0.2:3000").canSendSecrets());
+    assertFalse(site("http://mcbi.ai").canSendSecrets());
+  }
+
+  private static Site site(String address) {
+    return new Site(URI.create(address), USER_AGENT);
   }
 }

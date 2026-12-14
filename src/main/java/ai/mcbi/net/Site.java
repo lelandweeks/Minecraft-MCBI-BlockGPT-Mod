@@ -18,6 +18,9 @@ public record Site(URI address, String userAgent) {
   private static final String ANSWER_PATH = "/blockgpt/a/";
   private static final Set<String> WEB_SCHEMES = Set.of("http", "https");
 
+  // This computer, as URI.getHost gives it: an IPv6 address keeps its brackets. Matched exactly.
+  private static final Set<String> LOCAL_HOSTS = Set.of("localhost", "127.0.0.1", "[::1]");
+
   // The characters encodeURIComponent leaves as they are.
   private static final String UNRESERVED =
       "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.!~*'()";
@@ -39,7 +42,12 @@ public record Site(URI address, String userAgent) {
         address.get(),
         ADDRESS,
         ADDRESS_PROPERTY);
-    return new Site(address.get(), userAgent);
+    final var site = new Site(address.get(), userAgent);
+    if (site.canSendSecrets() && !site.isHttps()) {
+      Mcbi.LOGGER.info(
+          "Signing in over http to {}, since it is this computer", address.get().getHost());
+    }
+    return site;
   }
 
   public URI oracleUri() {
@@ -51,7 +59,13 @@ public record Site(URI address, String userAgent) {
     return address.resolve(MOD_PATH + endpoint);
   }
 
-  public boolean isHttps() {
+  // The account token and the sign-in code go only over https, or over http to this computer
+  // when the development override points there.
+  public boolean canSendSecrets() {
+    return isHttps() || LOCAL_HOSTS.contains(address.getHost());
+  }
+
+  private boolean isHttps() {
     return address.getScheme().equals("https");
   }
 
