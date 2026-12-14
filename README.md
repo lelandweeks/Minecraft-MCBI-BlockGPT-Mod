@@ -103,7 +103,9 @@ anywhere else.
 ## Settings
 
 Type `/mcbi settings`, or press the key you set for "Open the MCBI BlockGPT settings" in Key Binds,
-to open the settings screen. It holds every setting the mod has:
+to open the settings screen. With [Mod Menu](https://modrinth.com/mod/modmenu) installed, its
+Configure button opens it too; the mod works without Mod Menu. The screen holds every setting the
+mod has:
 
 - Your world: "Remember this world" turns the journal on or off. Inside a world, while the journal
   is on, the screen also shows how many structures, deaths and portal trips it holds for it.
