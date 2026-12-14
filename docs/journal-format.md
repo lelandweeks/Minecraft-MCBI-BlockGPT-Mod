@@ -180,6 +180,21 @@ setting takes its default when the game starts. The settings screen opens with t
 instead, and Done replaces the broken file. The structure stack's settings do not change what the
 journal records.
 
+## Account
+
+`config/mcbi-account.json` in the game's config folder holds the MCBI account. The mod writes it;
+it is not meant to be edited by hand.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `accounts_required` | boolean | mcbi.ai's last answer to whether the world features need an account. When it is missing, they do not. |
+| `token` | string | The secret that signs the mod in. Present only while signed in. |
+| `handle` | string | The account's handle on mcbi.ai. Present exactly when `token` is. |
+
+A missing file means signed out. When the file is not a JSON object, a field has the wrong type, or
+only one of `token` and `handle` is present, the mod treats the player as signed out with no saved
+answer, and logs a warning.
+
 ## Example
 
 Two lines of `events.jsonl`:
