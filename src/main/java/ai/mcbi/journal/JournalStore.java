@@ -196,9 +196,17 @@ public final class JournalStore {
     return text.isEmpty() ? List.of() : text.lines().toList();
   }
 
+  // Events that still fail to write are dropped, so they never reach the next journal opened.
   private void closeOpenJournal() {
     write();
     writeState();
+    if (!unwritten.isEmpty()) {
+      Mcbi.LOGGER.warn(
+          "Dropping {} journal events that could not be saved to {}",
+          unwritten.size(),
+          open.orElseThrow().folder());
+      unwritten.clear();
+    }
     open = Optional.empty();
     containerPlaces = List.of();
     closedStatus = new JournalStatus.NotOpen();
