@@ -140,6 +140,8 @@ mod has:
   it.
 - Structure stack: "Show the stack" and "Corner".
 - Controls: "Keys" opens the game's Key Binds screen.
+- Account, shown only while mcbi.ai requires an account or you are signed in: "MCBI account"
+  signs you in or out at once, without Done.
 
 Done saves your changes to `config/mcbi.json` and applies them at once. If the file cannot be
 written, a notice in the top right corner of the screen says so, and the changes last until the
