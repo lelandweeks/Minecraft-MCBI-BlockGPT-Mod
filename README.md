@@ -37,7 +37,8 @@ wait.
 The mod sends nothing until you type `/mcbi`. Then it sends the question you typed to
 `https://mcbi.ai/api/oracle` and nothing else: no account, no player name, no world or game data,
 no telemetry. The request names the mod and its version in its `User-Agent`. The mod closes the
-connection once the first paragraph has arrived.
+connection once the first paragraph has arrived, or once BlockGPT asks for an answer from your
+journal.
 
 mcbi.ai keeps the questions it is asked, with their answers, for 90 days, and nothing about who
 asked them. Answers are written by AI and can be wrong.
@@ -59,6 +60,24 @@ world you are in and where its folder is. The file format is in
 [docs/journal-format.md](docs/journal-format.md).
 
 To turn the journal off, set `"journal_enabled": false` in `config/mcbi.json` and restart the game.
+
+## World answers
+
+These answer from the journal of the world you are in, in chat. They read only what the journal
+recorded, so they know only chunks loaded while the mod was installed.
+
+- `/mcbi structures` lists the kinds of structure found in your dimension, nearest first: how many
+  of each, and where the nearest one is and how far. Distance is measured along the ground to the
+  nearest point of the structure. When you are in it, above it or below it, the answer says so.
+  Structures are recorded only in single-player worlds.
+- `/mcbi death` shows where and how long ago you last died, and in single-player what killed you.
+
+Type the word alone. With more words after it, or with capital letters, it is a question for
+BlockGPT.
+
+The mod can also run these answers, and find the nearest structure of one kind, when BlockGPT
+asks for one instead of writing text. mcbi.ai does not ask yet. If BlockGPT asks for an answer
+this version does not know, the mod tells you to update it.
 
 ## Structure stack
 

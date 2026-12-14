@@ -97,6 +97,17 @@ public final class JournalStore {
     thread.execute(() -> reply.accept(status()));
   }
 
+  // Both replies run on the journal thread, which alone may touch the journal.
+  public void read(Consumer<Journal> whenOpen, Consumer<JournalStatus> whenClosed) {
+    thread.execute(() -> {
+      if (open.isPresent()) {
+        whenOpen.accept(open.get().journal());
+      } else {
+        whenClosed.accept(closedStatus);
+      }
+    });
+  }
+
   // Blocks until the last save is written, or SHUTDOWN_WAIT has passed.
   public void shutdown() {
     close();

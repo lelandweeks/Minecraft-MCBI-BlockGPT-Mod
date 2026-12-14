@@ -41,6 +41,30 @@ class StructureNamesTest {
         lineFor("othermod:dungeons/big_keep"));
   }
 
+  @Test
+  void mapsAStructureIdToItsSeedMapGroup() {
+    assertEquals(new StructureKind("village", "Village"), NAMES.kindOf("minecraft:village_snowy"));
+    assertEquals(
+        new StructureKind("ruined-portal", "Ruined Portal"),
+        NAMES.kindOf("minecraft:ruined_portal_nether"));
+    assertEquals(new StructureKind("end-city", "End City"), NAMES.kindOf("minecraft:end_city"));
+  }
+
+  @Test
+  void aStructureIdInNoGroupIsItsOwnKind() {
+    assertEquals(
+        new StructureKind("othermod:dungeons/big_keep", "Dungeons Big Keep"),
+        NAMES.kindOf("othermod:dungeons/big_keep"));
+  }
+
+  @Test
+  void findsAGroupByItsKeyOnly() {
+    assertEquals(
+        Optional.of(new StructureKind("end-ship", "End Ship")), NAMES.groupByKey("end-ship"));
+    assertEquals(Optional.empty(), NAMES.groupByKey("Village"));
+    assertEquals(Optional.empty(), NAMES.groupByKey("minecraft:village_plains"));
+  }
+
   private static StructureLine lineFor(String id) {
     return NAMES.lineFor(new FoundStructure(id, false));
   }

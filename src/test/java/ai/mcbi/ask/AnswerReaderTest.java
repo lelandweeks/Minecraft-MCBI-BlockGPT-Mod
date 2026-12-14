@@ -134,6 +134,77 @@ class AnswerReaderTest {
         AnswerReader.read(stream("{\"type\":\"text\",\"text\":7}")));
   }
 
+  @Test
+  void eachWorldActionIsRead() throws IOException {
+    assertEquals(
+        acted(new WorldAction.NearestStructure("village")),
+        AnswerReader.read(
+            stream(
+                answerId("Ab3-x_9"), action("nearest_structure", "{\"structure\":\"village\"}"))));
+    assertEquals(
+        acted(new WorldAction.ListStructures()),
+        AnswerReader.read(stream(answerId("Ab3-x_9"), action("list_structures", "{}"))));
+    assertEquals(
+        acted(new WorldAction.LastDeath()),
+        AnswerReader.read(stream(answerId("Ab3-x_9"), action("last_death", "{}"))));
+    assertEquals(
+        acted(new WorldAction.JournalSummary()),
+        AnswerReader.read(stream(answerId("Ab3-x_9"), action("journal_summary", "{}"))));
+  }
+
+  @Test
+  void aWorldActionEndsTheAnswerWithoutReadingFurther() throws IOException {
+    final BufferedReader stream =
+        stream(action("last_death", "{}"), text("Yes."), "{\"type\":\"done\"}");
+
+    assertEquals(acted(new WorldAction.LastDeath()), AnswerReader.read(stream));
+    assertEquals(text("Yes."), stream.readLine());
+  }
+
+  @Test
+  void anUnknownWorldActionIsUnsupported() throws IOException {
+    assertEquals(
+        acted(new WorldAction.Unsupported("plan_enchants")),
+        AnswerReader.read(stream(answerId("Ab3-x_9"), action("plan_enchants", "{}"))));
+    assertEquals(
+        acted(new WorldAction.Unsupported("")),
+        AnswerReader.read(stream("{\"type\":\"world_action\",\"args\":{}}")));
+  }
+
+  @Test
+  void aWorldActionWithAMalformedNameIsUnsupported() throws IOException {
+    for (String name : new String[] {"Last_Death", "a".repeat(33), "last death\\n"}) {
+      assertEquals(
+          acted(new WorldAction.Unsupported("")),
+          AnswerReader.read(stream(action(name, "{}"))),
+          name);
+    }
+  }
+
+  @Test
+  void aWorldActionWithMissingOrWrongArgsIsUnsupported() throws IOException {
+    for (String args :
+        new String[] {
+          "{}", "{\"structure\":7}", "[]", "\"village\"", "{\"structure\":\"Village Plains\"}"
+        }) {
+      assertEquals(
+          acted(new WorldAction.Unsupported("nearest_structure")),
+          AnswerReader.read(stream(action("nearest_structure", args))),
+          args);
+    }
+    assertEquals(
+        acted(new WorldAction.Unsupported("last_death")),
+        AnswerReader.read(stream("{\"type\":\"world_action\",\"action\":\"last_death\"}")));
+  }
+
+  private static AskOutcome acted(WorldAction action) {
+    return new AskOutcome.Acted(action);
+  }
+
+  private static String action(String name, String args) {
+    return "{\"type\":\"world_action\",\"action\":\"" + name + "\",\"args\":" + args + "}";
+  }
+
   private static AskOutcome answered(String paragraph) {
     return new AskOutcome.Answered(paragraph, Optional.empty());
   }

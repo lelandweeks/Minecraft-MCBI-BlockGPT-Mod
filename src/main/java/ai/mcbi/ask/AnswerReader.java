@@ -5,7 +5,8 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.util.Optional;
 
-// Stops at the first paragraph so the caller can close the connection before the rest is sent.
+// Stops at the first paragraph or a world action, so the caller can close the connection before
+// the rest is sent.
 public final class AnswerReader {
   private final StringBuilder text = new StringBuilder();
   private Optional<String> answerId = Optional.empty();
@@ -37,6 +38,7 @@ public final class AnswerReader {
       case AnswerEvent.Text piece -> append(piece.text());
       case AnswerEvent.End _ -> Optional.of(ended());
       case AnswerEvent.Error error -> Optional.of(failed(error.code()));
+      case AnswerEvent.Action action -> Optional.of(new AskOutcome.Acted(action.action()));
       case AnswerEvent.Other _ -> Optional.empty();
     };
   }

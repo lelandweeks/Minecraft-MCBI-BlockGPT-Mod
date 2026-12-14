@@ -1,6 +1,7 @@
 package ai.mcbi;
 
 import ai.mcbi.access.FeatureAccess;
+import ai.mcbi.answers.WorldAnswers;
 import ai.mcbi.ask.AskCommand;
 import ai.mcbi.ask.OracleClient;
 import ai.mcbi.config.Config;
@@ -31,9 +32,15 @@ public final class McbiClient implements ClientModInitializer {
     final Optional<JournalStore> journal =
         config.isJournalEnabled() ? Optional.of(new JournalStore(items)) : Optional.empty();
     journal.ifPresent(store -> new JournalRecorder(store, items, gameJournalFolder()).register());
-    new McbiCommand(new AskCommand(new OracleClient(site), site), new JournalCommand(journal))
+    final StructureNames names = StructureNames.load();
+    final var journalCommand = new JournalCommand(journal);
+    final var worldAnswers = new WorldAnswers(journal, names, access, journalCommand);
+    new McbiCommand(
+            new AskCommand(new OracleClient(site), site, worldAnswers::run),
+            journalCommand,
+            worldAnswers)
         .register();
-    new StructureStack(config, configPath, StructureNames.load(), access).register();
+    new StructureStack(config, configPath, names, access).register();
   }
 
   private static Path gameJournalFolder() {
