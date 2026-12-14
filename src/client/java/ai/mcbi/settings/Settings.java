@@ -5,17 +5,23 @@ import ai.mcbi.config.ConfigState;
 import ai.mcbi.journal.JournalStatus;
 import ai.mcbi.journal.JournalStore;
 import com.mojang.blaze3d.platform.InputConstants;
+import java.time.Duration;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 // Opens the settings screen from /mcbi settings, its key and Mod Menu. Client thread only.
 public final class Settings {
+  // Chosen: twice the game's usual 5 s, since the message runs to several lines.
+  private static final Duration SAVE_FAILED_TOAST_TIME = Duration.ofSeconds(10);
+  private static final SystemToast.SystemToastId SAVE_FAILED_TOAST =
+      new SystemToast.SystemToastId(SAVE_FAILED_TOAST_TIME.toMillis());
+
   // Mod Menu builds its entrypoint itself, so it reaches the screen through the instance
   // registered at startup.
   private static Optional<Settings> registered = Optional.empty();
@@ -79,15 +85,14 @@ public final class Settings {
             : WorldCountsLine.describeOnServer(recording.counts()));
   }
 
+  // A toast, not chat, since the screen may have been opened from the title screen.
   private void save(Config changed) {
     if (!config.change(changed)) {
-      say(
-          Minecraft.getInstance(),
-          Component.translatable("mcbi.settings.save_failed").withStyle(ChatFormatting.RED));
+      SystemToast.addOrUpdate(
+          Minecraft.getInstance().gui.toastManager(),
+          SAVE_FAILED_TOAST,
+          Component.translatable("mcbi.settings.save_failed.title"),
+          Component.translatable("mcbi.settings.save_failed"));
     }
-  }
-
-  private static void say(Minecraft minecraft, Component message) {
-    minecraft.gui.hud.getChat().addClientSystemMessage(message);
   }
 }

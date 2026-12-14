@@ -118,8 +118,9 @@ mod has:
 - Structure stack: "Show the stack" and "Corner".
 - Controls: "Keys" opens the game's Key Binds screen.
 
-Done saves your changes to `config/mcbi.json` and applies them at once. Cancel and Escape change
-nothing. You can also edit `config/mcbi.json` by hand; the mod reads it when the game starts, or
+Done saves your changes to `config/mcbi.json` and applies them at once. If the file cannot be
+written, a notice in the top right corner of the screen says so, and the changes last until the
+game closes. Cancel and Escape change nothing. You can also edit `config/mcbi.json` by hand; the mod reads it when the game starts, or
 when you open the settings and press Done. The format is in
 [docs/journal-format.md](docs/journal-format.md).
 

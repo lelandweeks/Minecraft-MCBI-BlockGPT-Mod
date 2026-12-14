@@ -101,6 +101,7 @@
   "mcbi.settings.keys": "Keys",
   "mcbi.settings.keys.description": "Set keys for the stack and for this screen. None are set at first.",
   "mcbi.settings.keys.button": "Key binds…",
+  "mcbi.settings.save_failed.title": "Settings not saved",
   "mcbi.settings.save_failed": "The settings could not be saved to config/mcbi.json, so they last only until the game closes. Check that the config folder can be written to.",
   "key.category.mcbi.mcbi": "MCBI BlockGPT",
   "key.mcbi.toggle_structure_stack": "Show or hide the structure stack",
