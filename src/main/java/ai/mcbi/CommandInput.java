@@ -6,12 +6,15 @@ public sealed interface CommandInput {
   String JOURNAL = "journal";
   String STRUCTURES = "structures";
   String DEATH = "death";
+  String PLACES = "places";
 
   record ShowJournal() implements CommandInput {}
 
   record ShowStructures() implements CommandInput {}
 
   record ShowDeath() implements CommandInput {}
+
+  record ShowPlaces() implements CommandInput {}
 
   record Ask(String question) implements CommandInput {}
 
@@ -21,6 +24,7 @@ public sealed interface CommandInput {
       case JOURNAL -> new ShowJournal();
       case STRUCTURES -> new ShowStructures();
       case DEATH -> new ShowDeath();
+      case PLACES -> new ShowPlaces();
       default -> new Ask(text);
     };
   }

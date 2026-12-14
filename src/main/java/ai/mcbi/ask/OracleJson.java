@@ -85,6 +85,7 @@ public final class OracleJson {
       case "list_structures" -> Optional.of(new WorldAction.ListStructures());
       case "last_death" -> Optional.of(new WorldAction.LastDeath());
       case "journal_summary" -> Optional.of(new WorldAction.JournalSummary());
+      case "favorite_places" -> Optional.of(new WorldAction.FavoritePlaces());
       default -> Optional.empty();
     };
   }

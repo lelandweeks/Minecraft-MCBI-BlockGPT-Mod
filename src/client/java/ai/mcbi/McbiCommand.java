@@ -40,6 +40,7 @@ public final class McbiCommand {
       case CommandInput.ShowJournal showJournal -> succeed(journal::show);
       case CommandInput.ShowStructures showStructures -> succeed(worldAnswers::showStructures);
       case CommandInput.ShowDeath showDeath -> succeed(worldAnswers::showDeath);
+      case CommandInput.ShowPlaces showPlaces -> succeed(worldAnswers::showPlaces);
       case CommandInput.Ask question -> ask.ask(source, question.question());
     };
   }

@@ -11,6 +11,8 @@ public sealed interface WorldAction {
 
   record JournalSummary() implements WorldAction {}
 
+  record FavoritePlaces() implements WorldAction {}
+
   // An action this version does not know, or one sent without the args it needs.
   record Unsupported(String name) implements WorldAction {}
 }
