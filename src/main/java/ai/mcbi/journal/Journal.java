@@ -15,6 +15,7 @@ public final class Journal {
   private final List<Death> deaths = new ArrayList<>();
   private final List<PortalTrip> portalTrips = new ArrayList<>();
   private final List<ContainerContents> containers = new ArrayList<>();
+  private final Map<ChunkPosition, Integer> secondsByChunk = new LinkedHashMap<>();
   private Optional<EnderChestContents> enderChest = Optional.empty();
 
   // False when the event changes nothing, so it is left out of the log.
@@ -30,6 +31,7 @@ public final class Journal {
       case ContainerGone gone ->
           containers.removeIf(existing -> !Collections.disjoint(existing.places(), gone.places()));
       case EnderChestContents contents -> putEnderChest(contents);
+      case ChunkTime time -> addSeconds(time.chunkSeconds());
     };
   }
 
@@ -51,6 +53,13 @@ public final class Journal {
 
   public List<ContainerContents> containers() {
     return List.copyOf(containers);
+  }
+
+  // The total seconds spent in each chunk.
+  public List<ChunkSeconds> chunkSeconds() {
+    return secondsByChunk.entrySet().stream()
+        .map(entry -> new ChunkSeconds(entry.getKey(), entry.getValue()))
+        .toList();
   }
 
   // The places of each container record, for checking whether their blocks are still there.
@@ -75,12 +84,39 @@ public final class Journal {
         containers.size());
   }
 
-  // A structure keeps the time it was first seen.
+  // Called directly only when reading state.json's chunk_seconds; log lines go through apply.
+  boolean addSeconds(List<ChunkSeconds> chunks) {
+    for (ChunkSeconds chunk : chunks) {
+      secondsByChunk.merge(chunk.chunk(), chunk.seconds(), Integer::sum);
+    }
+    return !chunks.isEmpty();
+  }
+
+  // A structure keeps the time it was first seen. An End City recorded without ship information
+  // takes it from the next sighting that has it.
   private boolean addStructure(StructureSighting sighting) {
     final var key =
         new StructureKey(
             sighting.id(), sighting.dimension(), sighting.startChunkX(), sighting.startChunkZ());
-    return structures.putIfAbsent(key, sighting) == null;
+    final StructureSighting recorded = structures.get(key);
+    if (recorded == null) {
+      structures.put(key, sighting);
+      return true;
+    }
+    if (recorded.hasShip().isPresent() || sighting.hasShip().isEmpty()) {
+      return false;
+    }
+    structures.put(
+        key,
+        new StructureSighting(
+            recorded.time(),
+            sighting.id(),
+            sighting.dimension(),
+            sighting.startChunkX(),
+            sighting.startChunkZ(),
+            sighting.box(),
+            sighting.hasShip()));
+    return true;
   }
 
   // A record replaces every earlier record sharing one of its places, so a chest that was joined or

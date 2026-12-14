@@ -1,5 +1,7 @@
 package ai.mcbi.journal;
 
+import ai.mcbi.config.Config;
+import ai.mcbi.config.ConfigState;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
@@ -50,6 +52,7 @@ import net.minecraft.world.level.block.Portal;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -72,10 +75,13 @@ public final class JournalRecorder {
   private final ItemFormat items;
   // The game folder's journal folder, which holds one folder per server or Realm.
   private final Path gameJournalFolder;
+  private final ConfigState config;
 
   // Everything below is read and written on the client thread only.
   private final NewChunks newChunks = new NewChunks();
+  private final ChunkTimer chunkTimer = new ChunkTimer();
   private boolean isRecording;
+  private boolean isJournalEnabled;
   private Optional<LocalPlayer> trackedPlayer = Optional.empty();
   // The place a nether portal trip left from, until the new dimension has loaded.
   private Optional<Place> tripStart = Optional.empty();
@@ -83,16 +89,23 @@ public final class JournalRecorder {
   private Optional<Screen> watchedScreen = Optional.empty();
   private long lastContainerCheckNanos = System.nanoTime();
 
-  public JournalRecorder(JournalStore store, ItemFormat items, Path gameJournalFolder) {
+  public JournalRecorder(
+      JournalStore store, ItemFormat items, Path gameJournalFolder, ConfigState config) {
     this.store = store;
     this.items = items;
     this.gameJournalFolder = gameJournalFolder;
+    this.config = config;
+    this.isJournalEnabled = config.current().isJournalEnabled();
   }
 
   public void register() {
+    config.listen(this::configChanged);
     ClientPlayConnectionEvents.JOIN.register((connection, sender, minecraft) -> join(minecraft));
     ClientPlayConnectionEvents.DISCONNECT.register((connection, minecraft) -> leave());
-    ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> store.shutdown());
+    ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> {
+      recordRemainingTime();
+      store.shutdown();
+    });
     ClientTickEvents.END_CLIENT_TICK.register(this::tick);
     ClientChunkEvents.CHUNK_LOAD.register(this::chunkLoaded);
     UseBlockCallback.EVENT.register(this::useBlock);
@@ -104,20 +117,69 @@ public final class JournalRecorder {
         (minecraft, screen, width, height) -> screenOpened(minecraft, screen));
   }
 
+  // A proxy switching servers sends JOIN without DISCONNECT; the time counted so far is recorded
+  // before the timer restarts.
   private void join(Minecraft minecraft) {
+    recordRemainingTime();
     forgetWorld();
-    final Optional<Path> folder = journalFolder(minecraft);
+    final Optional<Path> folder = isJournalEnabled ? journalFolder(minecraft) : Optional.empty();
     isRecording = folder.isPresent();
     folder.ifPresentOrElse(store::open, store::close);
   }
 
   private void leave() {
+    recordRemainingTime();
     forgetWorld();
     isRecording = false;
     store.close();
   }
 
+  private void configChanged(Config changed) {
+    if (changed.isJournalEnabled() == isJournalEnabled) {
+      return;
+    }
+    isJournalEnabled = changed.isJournalEnabled();
+    final Minecraft minecraft = Minecraft.getInstance();
+    if (!isJournalEnabled) {
+      leave();
+      return;
+    }
+    if (minecraft.getConnection() != null) {
+      join(minecraft);
+      recordHeldChunks(minecraft);
+    }
+  }
+
+  // Chunks the client loaded while the journal was off do not load again, so each one it still
+  // holds is recorded as if it had just loaded.
+  private void recordHeldChunks(Minecraft minecraft) {
+    final ClientLevel level = minecraft.level;
+    final LocalPlayer player = minecraft.player;
+    if (level == null || player == null) {
+      return;
+    }
+    final var center =
+        new ChunkPosition(
+            id(level.dimension()), player.chunkPosition().x(), player.chunkPosition().z());
+    for (ChunkPosition position :
+        HeldChunks.around(center, minecraft.options.getEffectiveRenderDistance())) {
+      final LevelChunk chunk =
+          level.getChunkSource().getChunk(position.x(), position.z(), ChunkStatus.FULL, false);
+      if (chunk != null) {
+        chunkLoaded(level, chunk);
+      }
+    }
+  }
+
+  private void recordRemainingTime() {
+    final List<ChunkSeconds> remaining = chunkTimer.stop();
+    if (!remaining.isEmpty()) {
+      store.record(new ChunkTime(Instant.now(), remaining));
+    }
+  }
+
   private void forgetWorld() {
+    chunkTimer.start(System.nanoTime());
     trackedPlayer = Optional.empty();
     newChunks.clear();
     tripStart = Optional.empty();
@@ -145,7 +207,11 @@ public final class JournalRecorder {
   private void tick(Minecraft minecraft) {
     final LocalPlayer player = minecraft.player;
     final ClientPacketListener connection = minecraft.getConnection();
-    if (!isRecording || player == null || connection == null) {
+    if (!isRecording) {
+      return;
+    }
+    if (player == null || connection == null) {
+      recordDueTime(chunkTimer.skip(System.nanoTime()));
       return;
     }
     // The game makes a new player object on every respawn and dimension change.
@@ -155,8 +221,10 @@ public final class JournalRecorder {
     trackedPlayer = Optional.of(player);
     // False until the player is placed in the new level and the chunks around them have arrived.
     if (!connection.hasClientLoaded()) {
+      recordDueTime(chunkTimer.skip(System.nanoTime()));
       return;
     }
+    countTime(minecraft, player);
     if (tripStart.isPresent()) {
       store.record(
           new PortalTrip(
@@ -167,6 +235,26 @@ public final class JournalRecorder {
     }
     lookUpStructures(minecraft);
     checkContainers(player);
+  }
+
+  // isPaused is true only while a single-player game not open to LAN shows a pausing screen or
+  // overlay.
+  private void countTime(Minecraft minecraft, LocalPlayer player) {
+    final long now = System.nanoTime();
+    if (minecraft.isPaused()) {
+      recordDueTime(chunkTimer.skip(now));
+      return;
+    }
+    final ChunkPosition chunk =
+        new ChunkPosition(
+            id(player.level().dimension()), player.chunkPosition().x(), player.chunkPosition().z());
+    recordDueTime(chunkTimer.count(chunk, now));
+  }
+
+  private void recordDueTime(Optional<List<ChunkSeconds>> due) {
+    if (due.isPresent()) {
+      store.record(new ChunkTime(Instant.now(), due.get()));
+    }
   }
 
   private void playerReplaced(LocalPlayer oldPlayer, LocalPlayer newPlayer) {
@@ -307,7 +395,8 @@ public final class JournalRecorder {
   }
 
   private void screenOpened(Minecraft minecraft, Screen screen) {
-    if (!(screen instanceof AbstractContainerScreen<?> containerScreen)
+    if (!isRecording
+        || !(screen instanceof AbstractContainerScreen<?> containerScreen)
         || !isTyped(containerScreen)
         || watchedScreen.equals(Optional.of(screen))) {
       return;

@@ -1,32 +1,36 @@
 package ai.mcbi.journal;
 
-import com.mojang.brigadier.Command;
-import java.util.Optional;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import ai.mcbi.config.ConfigState;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.network.chat.Component;
 
 public final class JournalCommand {
-  // Empty when journal_enabled is false.
-  private final Optional<JournalStore> store;
+  private final JournalStore store;
+  private final ConfigState config;
 
-  public JournalCommand(Optional<JournalStore> store) {
+  public JournalCommand(JournalStore store, ConfigState config) {
     this.store = store;
+    this.config = config;
   }
 
-  public int show(FabricClientCommandSource source) {
-    if (store.isEmpty()) {
-      source.sendFeedback(Component.translatable("mcbi.journal.off"));
-      return Command.SINGLE_SUCCESS;
-    }
+  // Client thread only.
+  public void show() {
     final Minecraft minecraft = Minecraft.getInstance();
-    store.get().status(status -> minecraft.execute(() -> showStatus(minecraft, status)));
-    return Command.SINGLE_SUCCESS;
+    if (!config.current().isJournalEnabled()) {
+      minecraft
+          .gui
+          .hud
+          .getChat()
+          .addClientSystemMessage(Component.translatable("mcbi.journal.off"));
+      return;
+    }
+    store.status(status -> minecraft.execute(() -> showStatus(minecraft, status)));
   }
 
-  private static void showStatus(Minecraft minecraft, JournalStatus status) {
+  // Client thread only.
+  public static void showStatus(Minecraft minecraft, JournalStatus status) {
     final ChatComponent chat = minecraft.gui.hud.getChat();
     switch (status) {
       case JournalStatus.NotOpen notOpen ->

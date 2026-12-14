@@ -37,7 +37,8 @@ wait.
 The mod sends nothing until you type `/mcbi`. Then it sends the question you typed to
 `https://mcbi.ai/api/oracle` and nothing else: no account, no player name, no world or game data,
 no telemetry. The request names the mod and its version in its `User-Agent`. The mod closes the
-connection once the first paragraph has arrived.
+connection once the first paragraph has arrived, or once BlockGPT asks for an answer from your
+journal.
 
 mcbi.ai keeps the questions it is asked, with their answers, for 90 days, and nothing about who
 asked them. Answers are written by AI and can be wrong.
@@ -52,31 +53,78 @@ inside your game folder. It records:
 - structures that reach those chunks, in single-player only
 - where and when you die, and in single-player what killed you
 - where you leave and arrive when you go through a nether portal
+- how long you spend in each chunk, not counting time paused in single-player
 - what is inside each container you open, including shulker boxes inside it, and your ender chest
 
 Nothing in the journal leaves your computer. Type `/mcbi journal` to see what it holds for the
 world you are in and where its folder is. The file format is in
 [docs/journal-format.md](docs/journal-format.md).
 
-To turn the journal off, set `"journal_enabled": false` in `config/mcbi.json` and restart the game.
+To turn the journal off, open the settings with `/mcbi settings`, set "Remember your worlds" to
+Off and press Done. The journal closes at once, and turning it back on starts recording in the
+world you are in, including the chunks already loaded around you.
+
+## World answers
+
+These answer from the journal of the world you are in, in chat. They read only what the journal
+recorded, so they know only chunks loaded while the mod was installed.
+
+- `/mcbi structures` lists the kinds of structure found in your dimension, nearest first: how many
+  of each, and where the nearest one is and how far. The position and distance are the ones the
+  game's `/locate` command shows: the corner of the chunk the structure starts in (for buried
+  treasure, 9 blocks in from it on x and z, as `/locate` does), and the distance along the ground
+  to it, rounded down. When you are in it, above it or below it, the answer says so. End Cities
+  with a ship are listed as "End City with Ship", apart from other End Cities. An End City
+  recorded by an earlier version of the mod counts as an End City until you next load a chunk it
+  reaches, when the mod records whether it has a ship. Structures are recorded only in
+  single-player worlds.
+- `/mcbi death` shows where and how long ago you last died, and in single-player what killed you.
+- `/mcbi places` lists up to five places where you spend the most time, with the time you spent
+  there, how many recorded containers stand there, and how far away they are when you are in the
+  same dimension. A chunk counts once you have spent 10 minutes in it, and chunks that touch form
+  one place. Time is counted only since the version of the mod that added this command.
+
+Type the word alone. With more words after it, or with capital letters, it is a question for
+BlockGPT.
+
+The mod can also run these answers, and find the nearest structure of one kind, when BlockGPT
+asks for one instead of writing text. mcbi.ai does not ask yet. If BlockGPT asks for an answer
+this version does not know, the mod tells you to update it.
 
 ## Structure stack
 
-In single-player, the lower-left corner of the screen lists every structure with a piece in the
-chunk you are standing in: the item icon mcbi.ai's seed map uses for it, then its name. The list
-moves up while chat is open.
+In single-player, the structure stack lists every structure with a piece in the chunk you are
+standing in: the item icon mcbi.ai's seed map uses for it, then its name. It sits in the corner of
+the screen chosen in the settings, the lower left until you choose another. An End City with a
+ship shows as "End City with Ship" wherever you stand in it. In a lower corner, the list moves up
+while chat is open.
 
-To turn the stack on or off with a key, set one for "Show or hide the structure stack" in Options,
-Controls, Key Binds. The mod sets no key for it. Pressing the key saves your choice in
-`config/mcbi.json` as `"structure_stack_shown"`, which you can also set to `true` or `false` there
-before starting the game.
+To show or hide the stack, or move it to another corner, open the settings with `/mcbi settings`.
+To turn it on or off with a key, set one for "Show or hide the structure stack" in Options,
+Controls, Key Binds. The mod sets no key for it.
 
 The structure stack reads the structures from the world running on your computer, never from the
 seed. On a server there is no such world, so it shows nothing there. It sends nothing to mcbi.ai or
 anywhere else.
 
-To move it to another corner, set `"structure_stack_corner"` in `config/mcbi.json` to `lower_left`,
-`lower_right`, `upper_left` or `upper_right`, and restart the game.
+## Settings
+
+Type `/mcbi settings`, or press the key you set for "Open the MCBI BlockGPT settings" in Key Binds,
+to open the settings screen. With [Mod Menu](https://modrinth.com/mod/modmenu) installed, its
+Configure button opens it too; the mod works without Mod Menu. The screen holds every setting the
+mod has:
+
+- Your world: "Remember your worlds" turns the journal on or off. Inside a world, while the
+  journal is on, the screen also shows how many structures, deaths and portal trips it holds for
+  it.
+- Structure stack: "Show the stack" and "Corner".
+- Controls: "Keys" opens the game's Key Binds screen.
+
+Done saves your changes to `config/mcbi.json` and applies them at once. If the file cannot be
+written, a notice in the top right corner of the screen says so, and the changes last until the
+game closes. Cancel and Escape change nothing. You can also edit `config/mcbi.json` by hand; the mod reads it when the game starts, or
+when you open the settings and press Done. The format is in
+[docs/journal-format.md](docs/journal-format.md).
 
 ## FAQ
 

@@ -10,6 +10,7 @@ public sealed interface JournalEvent
         PortalTrip,
         ContainerContents,
         ContainerGone,
-        EnderChestContents {
+        EnderChestContents,
+        ChunkTime {
   Instant time();
 }

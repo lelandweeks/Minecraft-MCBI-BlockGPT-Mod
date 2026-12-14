@@ -14,6 +14,11 @@ public final class OracleJson {
   private static final Pattern ANSWER_ID =
       Pattern.compile("[A-Za-z0-9_-]{1," + ANSWER_ID_MAX_CHARS + "}");
 
+  // Chosen: about twice the longest action name or group key known, nearest_structure at 17.
+  private static final int ACTION_KEY_MAX_CHARS = 32;
+  private static final Pattern ACTION_KEY =
+      Pattern.compile("[a-z0-9_-]{1," + ACTION_KEY_MAX_CHARS + "}");
+
   private OracleJson() {}
 
   // Empty when the line is not an event; an event of an unknown type is Other.
@@ -29,6 +34,7 @@ public final class OracleJson {
       case "answered", "done" -> Optional.of(new AnswerEvent.End());
       case "error" ->
           Optional.of(new AnswerEvent.Error(stringField(object.get(), "error").orElse("")));
+      case "world_action" -> Optional.of(new AnswerEvent.Action(worldAction(object.get())));
       default -> Optional.of(new AnswerEvent.Other());
     };
   }
@@ -44,6 +50,44 @@ public final class OracleJson {
     }
     Mcbi.LOGGER.warn("The answer stream sent a malformed answer id; linking by question instead");
     return new AnswerEvent.Other();
+  }
+
+  // Args must be an object even for actions that take none.
+  private static WorldAction worldAction(JsonObject line) {
+    final Optional<String> name = stringField(line, "action").filter(OracleJson::isActionKey);
+    if (name.isEmpty()) {
+      Mcbi.LOGGER.warn("The answer stream sent a world action with a malformed name");
+      return new WorldAction.Unsupported("");
+    }
+    final JsonElement args = line.get("args");
+    if (args == null || !args.isJsonObject()) {
+      return unsupported(name.get());
+    }
+    return knownAction(name.get(), args.getAsJsonObject()).orElseGet(() -> unsupported(name.get()));
+  }
+
+  private static WorldAction unsupported(String name) {
+    Mcbi.LOGGER.warn(
+        "The answer stream asked for world action \"{}\", which this mod cannot run", name);
+    return new WorldAction.Unsupported(name);
+  }
+
+  private static boolean isActionKey(String text) {
+    return ACTION_KEY.matcher(text).matches();
+  }
+
+  private static Optional<WorldAction> knownAction(String name, JsonObject args) {
+    return switch (name) {
+      case "nearest_structure" ->
+          stringField(args, "structure")
+              .filter(OracleJson::isActionKey)
+              .map(WorldAction.NearestStructure::new);
+      case "list_structures" -> Optional.of(new WorldAction.ListStructures());
+      case "last_death" -> Optional.of(new WorldAction.LastDeath());
+      case "journal_summary" -> Optional.of(new WorldAction.JournalSummary());
+      case "favorite_places" -> Optional.of(new WorldAction.FavoritePlaces());
+      default -> Optional.empty();
+    };
   }
 
   private static Optional<JsonObject> parseObject(String text) {

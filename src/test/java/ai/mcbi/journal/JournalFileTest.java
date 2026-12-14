@@ -2,6 +2,7 @@ package ai.mcbi.journal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
 import java.time.Instant;
@@ -13,7 +14,9 @@ import org.junit.jupiter.api.Test;
 class JournalFileTest {
   private static final String OVERWORLD = "minecraft:overworld";
   private static final String NETHER = "minecraft:the_nether";
+  private static final String END = "minecraft:the_end";
   private static final Instant TIME = Instant.parse("2026-12-13T10:15:30Z");
+  private static final Instant LATER = Instant.parse("2026-12-13T11:15:30Z");
   private static final int DATA_VERSION = 200;
   private static final int OLDER_DATA_VERSION = 100;
   private static final ItemVersions ITEMS = new MarkingItemVersions();
@@ -78,10 +81,178 @@ class JournalFileTest {
   void eventFromANewerSchemaStopsTheRead() {
     final String line =
         JournalFile.eventLine(sampleEvents().getFirst(), DATA_VERSION)
-            .replace("\"schema_version\":2", "\"schema_version\":3");
+            .replace("\"schema_version\":4", "\"schema_version\":5");
 
     assertInstanceOf(
         JournalRead.TooNew.class, JournalFile.read(Optional.empty(), List.of(line), ITEMS));
+  }
+
+  @Test
+  void stateRebuiltFromTheLogHasTheSameChunkTotals() {
+    final List<JournalEvent> events = sampleEvents();
+    final String state = JournalFile.state(applied(events), events.size(), DATA_VERSION);
+
+    final Journal fromState = loaded(JournalFile.read(Optional.of(state), lines(events), ITEMS));
+    final Journal fromLog = loaded(JournalFile.read(Optional.empty(), lines(events), ITEMS));
+
+    assertEquals(
+        List.of(
+            new ChunkSeconds(new ChunkPosition(OVERWORLD, -3, 7), 140),
+            new ChunkSeconds(new ChunkPosition(NETHER, 0, 0), 30)),
+        fromLog.chunkSeconds());
+    assertEquals(fromLog.chunkSeconds(), fromState.chunkSeconds());
+  }
+
+  @Test
+  void aSchemaVersion2JournalReadsWithNoTimeRecorded() {
+    final List<JournalEvent> version2Events = version2Events();
+    final List<String> version2Lines =
+        lines(version2Events).stream()
+            .map(line -> line.replace("\"schema_version\":4", "\"schema_version\":2"))
+            .toList();
+    final String version2State =
+        JournalFile.state(applied(version2Events.subList(0, 3)), 3, DATA_VERSION)
+            .replace("\"schema_version\": 4", "\"schema_version\": 2")
+            .replace("\"chunk_seconds\": []", "\"chunk_seconds_unused\": []");
+
+    final JournalRead read = JournalFile.read(Optional.of(version2State), version2Lines, ITEMS);
+
+    assertSameJournal(applied(version2Events), loaded(read));
+    assertEquals(3, ((JournalRead.Loaded) read).eventCount());
+  }
+
+  @Test
+  void aSchemaVersion2LogContinuedAtVersion4KeepsEverything() {
+    final List<JournalEvent> older = version2Events();
+    final List<JournalEvent> newer =
+        sampleEvents().stream()
+            .filter(event -> event instanceof ChunkTime || isEndCityWithShipInformation(event))
+            .toList();
+    final List<String> lines = new ArrayList<>();
+    for (String line : lines(older)) {
+      lines.add(line.replace("\"schema_version\":4", "\"schema_version\":2"));
+    }
+    lines.addAll(lines(newer));
+    final List<JournalEvent> events = new ArrayList<>(older);
+    events.addAll(newer);
+
+    final Journal read = loaded(JournalFile.read(Optional.empty(), lines, ITEMS));
+    final String state = JournalFile.state(read, lines.size(), DATA_VERSION);
+
+    assertSameJournal(applied(events), read);
+    assertSameJournal(applied(events), loaded(JournalFile.read(Optional.of(state), lines, ITEMS)));
+  }
+
+  @Test
+  void chunkTimeInASchemaVersion2LineMakesTheJournalUnreadable() {
+    final String line =
+        JournalFile.eventLine(sampleEvents().getLast(), DATA_VERSION)
+            .replace("\"schema_version\":4", "\"schema_version\":2");
+
+    assertInstanceOf(
+        JournalRead.Unreadable.class, JournalFile.read(Optional.empty(), List.of(line), ITEMS));
+  }
+
+  @Test
+  void whetherAnEndCityHasAShipIsWrittenAndReadBack() {
+    final StructureSighting ship = endCity(5, Optional.of(true));
+    final StructureSighting city = endCity(9, Optional.of(false));
+    final List<JournalEvent> events = List.of(ship, city);
+
+    final String shipLine = JournalFile.eventLine(ship, DATA_VERSION);
+    final Journal fromLog = loaded(JournalFile.read(Optional.empty(), lines(events), ITEMS));
+    final String state = JournalFile.state(fromLog, events.size(), DATA_VERSION);
+    final Journal fromState = loaded(JournalFile.read(Optional.of(state), List.of(), ITEMS));
+
+    assertTrue(shipLine.contains("\"has_ship\":true"), shipLine);
+    assertEquals(List.of(ship, city), fromLog.structures());
+    assertEquals(List.of(ship, city), fromState.structures());
+  }
+
+  @Test
+  void anEndCityFromASchemaVersion3JournalHasNoShipInformation() {
+    final StructureSighting city = endCity(5, Optional.empty());
+    final String line =
+        JournalFile.eventLine(city, DATA_VERSION)
+            .replace("\"schema_version\":4", "\"schema_version\":3");
+    final String state =
+        JournalFile.state(applied(List.of(city)), 1, DATA_VERSION)
+            .replace("\"schema_version\": 4", "\"schema_version\": 3");
+
+    assertEquals(
+        List.of(city),
+        loaded(JournalFile.read(Optional.empty(), List.of(line), ITEMS)).structures());
+    assertEquals(
+        List.of(city),
+        loaded(JournalFile.read(Optional.of(state), List.of(line), ITEMS)).structures());
+  }
+
+  @Test
+  void anEndCityRecordedAgainWithItsShipKeepsTheTimeItWasFirstSeen() {
+    final StructureSighting withoutShip = endCity(5, Optional.empty());
+    final var withShip =
+        new StructureSighting(
+            LATER,
+            withoutShip.id(),
+            withoutShip.dimension(),
+            withoutShip.startChunkX(),
+            withoutShip.startChunkZ(),
+            withoutShip.box(),
+            Optional.of(true));
+    final List<String> lines =
+        List.of(
+            JournalFile.eventLine(withoutShip, DATA_VERSION)
+                .replace("\"schema_version\":4", "\"schema_version\":3"),
+            JournalFile.eventLine(withShip, DATA_VERSION));
+
+    final Journal read = loaded(JournalFile.read(Optional.empty(), lines, ITEMS));
+
+    assertEquals(List.of(endCity(5, Optional.of(true))), read.structures());
+  }
+
+  @Test
+  void endStructuresAreRecordedInAJournalStartedAtVersion2OrVersion4() {
+    final var overworldChunk = new ChunkLoaded(TIME, OVERWORLD, 0, 0, List.of("minecraft:plains"));
+    final var endChunk = new ChunkLoaded(TIME, END, 63, -18, List.of("minecraft:end_highlands"));
+    final StructureSighting city = endCity(63, Optional.of(true));
+    final String startedAtVersion2 =
+        JournalFile.eventLine(overworldChunk, DATA_VERSION)
+            .replace("\"schema_version\":4", "\"schema_version\":2");
+    final String startedAtVersion4 = JournalFile.eventLine(overworldChunk, DATA_VERSION);
+
+    for (String firstLine : List.of(startedAtVersion2, startedAtVersion4)) {
+      final List<String> lines =
+          List.of(
+              firstLine,
+              JournalFile.eventLine(endChunk, DATA_VERSION),
+              JournalFile.eventLine(city, DATA_VERSION));
+      final Journal fromLog = loaded(JournalFile.read(Optional.empty(), lines, ITEMS));
+      final String state = JournalFile.state(fromLog, lines.size(), DATA_VERSION);
+      final Journal fromState = loaded(JournalFile.read(Optional.of(state), lines, ITEMS));
+
+      assertEquals(List.of(city), fromLog.structures(), firstLine);
+      assertEquals(List.of(city), fromState.structures(), firstLine);
+    }
+  }
+
+  @Test
+  void hasShipInASchemaVersion3LineMakesTheJournalUnreadable() {
+    final String line =
+        JournalFile.eventLine(endCity(5, Optional.of(true)), DATA_VERSION)
+            .replace("\"schema_version\":4", "\"schema_version\":3");
+
+    assertInstanceOf(
+        JournalRead.Unreadable.class, JournalFile.read(Optional.empty(), List.of(line), ITEMS));
+  }
+
+  @Test
+  void hasShipOnAStructureOtherThanAnEndCityMakesTheJournalUnreadable() {
+    final String line =
+        JournalFile.eventLine(endCity(5, Optional.of(true)), DATA_VERSION)
+            .replace("minecraft:end_city", "minecraft:fortress");
+
+    assertInstanceOf(
+        JournalRead.Unreadable.class, JournalFile.read(Optional.empty(), List.of(line), ITEMS));
   }
 
   @Test
@@ -107,7 +278,9 @@ class JournalFileTest {
             OVERWORLD,
             -4,
             6,
-            new BlockBox(-80, 60, 90, -20, 80, 150)),
+            new BlockBox(-80, 60, 90, -20, 80, 150),
+            Optional.empty()),
+        endCity(2, Optional.of(true)),
         new Death(
             TIME,
             new Place(NETHER, 10, 31, -5),
@@ -120,7 +293,37 @@ class JournalFileTest {
         new ContainerContents(
             TIME, List.of(new Place(NETHER, 5, 40, 5)), "minecraft:barrel", List.of(book)),
         new ContainerGone(TIME, List.of(new Place(NETHER, 5, 40, 5))),
-        new EnderChestContents(TIME, List.of(book)));
+        new EnderChestContents(TIME, List.of(book)),
+        new ChunkTime(
+            TIME,
+            List.of(
+                new ChunkSeconds(new ChunkPosition(OVERWORLD, -3, 7), 60),
+                new ChunkSeconds(new ChunkPosition(NETHER, 0, 0), 30))),
+        new ChunkTime(TIME, List.of(new ChunkSeconds(new ChunkPosition(OVERWORLD, -3, 7), 80))));
+  }
+
+  // What a version 2 journal can hold: no chunk time and no ship information.
+  private static List<JournalEvent> version2Events() {
+    return sampleEvents().stream()
+        .filter(event -> !(event instanceof ChunkTime) && !isEndCityWithShipInformation(event))
+        .toList();
+  }
+
+  private static boolean isEndCityWithShipInformation(JournalEvent event) {
+    return event instanceof StructureSighting sighting && sighting.hasShip().isPresent();
+  }
+
+  // startChunk is both chunk coordinates of the city's start.
+  private static StructureSighting endCity(int startChunk, Optional<Boolean> hasShip) {
+    final int corner = startChunk * 16;
+    return new StructureSighting(
+        TIME,
+        "minecraft:end_city",
+        END,
+        startChunk,
+        startChunk,
+        new BlockBox(corner, 40, corner, corner + 40, 120, corner + 40),
+        hasShip);
   }
 
   private static List<String> lines(List<JournalEvent> events) {
@@ -144,6 +347,7 @@ class JournalFileTest {
     assertEquals(expected.portalTrips(), actual.portalTrips());
     assertEquals(expected.containers(), actual.containers());
     assertEquals(expected.enderChest(), actual.enderChest());
+    assertEquals(expected.chunkSeconds(), actual.chunkSeconds());
   }
 
   // Marks each upgraded item with the data version it came from.

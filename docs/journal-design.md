@@ -49,6 +49,7 @@ Ledger does not run in single-player. With Ledger 1.3.26 and Fabric Language Kot
 | Explored chunks | Every chunk the client loads, recorded once. In single-player, structures are looked up for each, at most 32 chunks per tick. | Map mods record the whole render distance, exact as sent. |
 | Deaths | Single-player: place, damage type and killer's entity type from `ServerLivingEntityEvents.AFTER_DEATH` on the integrated server. Multiplayer: the death location the server sends with the respawn. | Exact on both, and more exact than the map mods. |
 | Portal trips | Our own, unchanged. | No studied mod does better. |
+| Time per chunk | The client counts the time the player spends in each chunk, skipping paused single-player time, loading and frozen-game gaps, and logs it at most once a minute and on leaving. Favorite places are worked out from these totals when asked, never stored. | Exact on both. |
 | World identity | One journal per server address, in the game folder. A Realm is keyed by its name, since the client is not told its id. A single-player journal lives in the world's save folder. | Chest Tracker's default. Automatic sub-world detection is inferred, and listening on map mods' channels got Charted players kicked. The 26.4 client is not sent a hashed seed, so the seed cannot tell worlds apart. |
 | Integrations | None. | The Chest Tracker port is unofficial and its upstream archived. Ledger does not run in single-player. |
 
@@ -76,6 +77,7 @@ Ledger does not run in single-player. With Ledger 1.3.26 and Fabric Language Kot
 | `ContainerOrigin.Unplaced` | Removed | A container screen with no fitting click is not recorded. |
 | `ItemReader`, `StoredItem` | Replaced | `ItemFormat` writes items with the game's item codec, and upgrades older ones through the game's data fixer. |
 | `StructureSightings`, deaths, portal trips, chunk biomes | Kept | Exact, or nothing better exists. Chunks and structures now come from every chunk the client loads, tracked by `NewChunks`. Single-player deaths now come from the integrated server, with their cause. |
+| `ChunkTimer` | Added | Counts the time in each chunk on every client tick, skipping paused and loading time and gaps over 5 s, and hands out whole seconds at most once a minute for `JournalRecorder` to record. |
 | Container removal | Added | `RemovedContainers` checks loaded containers once a second; `ContainerRemoval` removes one only when its place is within 8 blocks and open to view, so anti-xray cannot cause a removal. |
 
 ## Storage

@@ -24,15 +24,28 @@ public final class ConfigFile {
       save(path, Config.DEFAULT);
       return Config.DEFAULT;
     }
+    return read(path).orElse(Config.DEFAULT);
+  }
+
+  // Empty when the file is missing, cannot be read or is invalid. Unlike load, never writes it.
+  public static Optional<Config> read(Path path) {
+    if (Files.notExists(path)) {
+      return Optional.empty();
+    }
     try {
-      return parse(Files.readString(path)).orElseGet(() -> warnAndUseDefault(path));
+      final Optional<Config> config = parse(Files.readString(path));
+      if (config.isEmpty()) {
+        warnInvalid(path);
+      }
+      return config;
     } catch (IOException | JsonParseException exception) {
       Mcbi.LOGGER.warn("Could not read {}: {}", path, exception.toString());
-      return Config.DEFAULT;
+      return Optional.empty();
     }
   }
 
-  public static void save(Path path, Config config) {
+  // False when the file could not be written; the reason is logged.
+  public static boolean save(Path path, Config config) {
     final var root = new JsonObject();
     root.addProperty(JOURNAL_ENABLED, config.isJournalEnabled());
     root.addProperty(STRUCTURE_STACK_CORNER, config.structureStackCorner().configName());
@@ -40,8 +53,10 @@ public final class ConfigFile {
     try {
       Files.createDirectories(path.getParent());
       Files.writeString(path, new GsonBuilder().setPrettyPrinting().create().toJson(root));
+      return true;
     } catch (IOException exception) {
       Mcbi.LOGGER.warn("Could not write {}: {}", path, exception.toString());
+      return false;
     }
   }
 
@@ -86,14 +101,13 @@ public final class ConfigFile {
     return isString ? Corner.fromConfigName(value.getAsString()) : Optional.empty();
   }
 
-  private static Config warnAndUseDefault(Path path) {
+  private static void warnInvalid(Path path) {
     Mcbi.LOGGER.warn(
         "{} should be an object whose \"{}\" and \"{}\" are true or false and whose \"{}\" is"
-            + " lower_left, lower_right, upper_left or upper_right; using the defaults",
+            + " lower_left, lower_right, upper_left or upper_right",
         path,
         JOURNAL_ENABLED,
         STRUCTURE_STACK_SHOWN,
         STRUCTURE_STACK_CORNER);
-    return Config.DEFAULT;
   }
 }

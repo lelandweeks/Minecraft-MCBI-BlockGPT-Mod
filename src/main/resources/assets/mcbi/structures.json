@@ -7,9 +7,10 @@
       "apps/web/lib/seed-map/structure-icons.json"
     ]
   },
-  "rule": "Each group's name and structure ids are the seed map's, without the minecraft: namespace. Its icon is the in-game item its seed map texture belongs to. End City and End Ship share end_city: a city whose pieces include the ship is an End Ship.",
+  "rule": "Each group's key, name and structure ids are the seed map's, without the minecraft: namespace. Its icon is the in-game item its seed map texture belongs to. End City and End City with Ship share end_city: a city whose pieces include the ship is an End City with Ship, a name of the mod's own; the seed map calls it End Ship. The end-ship key stays, since mcbi.ai uses it.",
   "groups": [
     {
+      "key": "village",
       "name": "Village",
       "item": "minecraft:bell",
       "texture": "apps/web/public/mc/assets/minecraft/textures/item/bell.png",
@@ -22,6 +23,7 @@
       ]
     },
     {
+      "key": "ancient-city",
       "name": "Ancient City",
       "item": "minecraft:echo_shard",
       "texture": "apps/web/public/mc/assets/minecraft/textures/item/echo_shard.png",
@@ -30,6 +32,7 @@
       ]
     },
     {
+      "key": "stronghold",
       "name": "Stronghold",
       "item": "minecraft:ender_eye",
       "texture": "apps/web/public/mc/assets/minecraft/textures/item/ender_eye.png",
@@ -38,6 +41,7 @@
       ]
     },
     {
+      "key": "woodland-mansion",
       "name": "Woodland Mansion",
       "item": "minecraft:totem_of_undying",
       "texture": "apps/web/public/mc/assets/minecraft/textures/item/totem_of_undying.png",
@@ -46,6 +50,7 @@
       ]
     },
     {
+      "key": "ocean-monument",
       "name": "Ocean Monument",
       "item": "minecraft:prismarine_shard",
       "texture": "apps/web/public/mc/assets/minecraft/textures/item/prismarine_shard.png",
@@ -54,6 +59,7 @@
       ]
     },
     {
+      "key": "pillager-outpost",
       "name": "Pillager Outpost",
       "item": "minecraft:crossbow",
       "texture": "apps/web/public/mc/assets/minecraft/textures/item/crossbow_standby.png",
@@ -62,6 +68,7 @@
       ]
     },
     {
+      "key": "mineshaft",
       "name": "Mineshaft",
       "item": "minecraft:chest_minecart",
       "texture": "apps/web/public/mc/assets/minecraft/textures/item/chest_minecart.png",
@@ -71,6 +78,7 @@
       ]
     },
     {
+      "key": "ruined-portal",
       "name": "Ruined Portal",
       "item": "minecraft:crying_obsidian",
       "texture": "apps/web/public/textures/block/crying_obsidian.png",
@@ -85,6 +93,7 @@
       ]
     },
     {
+      "key": "jungle-temple",
       "name": "Jungle Temple",
       "item": "minecraft:bamboo",
       "texture": "apps/web/public/mc/assets/minecraft/textures/item/bamboo.png",
@@ -93,6 +102,7 @@
       ]
     },
     {
+      "key": "desert-temple",
       "name": "Desert Temple",
       "item": "minecraft:chiseled_sandstone",
       "texture": "apps/web/public/textures/block/chiseled_sandstone.png",
@@ -101,6 +111,7 @@
       ]
     },
     {
+      "key": "witch-hut",
       "name": "Witch Hut",
       "item": "minecraft:cauldron",
       "texture": "apps/web/public/mc/assets/minecraft/textures/item/cauldron.png",
@@ -109,6 +120,7 @@
       ]
     },
     {
+      "key": "buried-treasure",
       "name": "Buried Treasure",
       "item": "minecraft:heart_of_the_sea",
       "texture": "apps/web/public/mc/assets/minecraft/textures/item/heart_of_the_sea.png",
@@ -117,6 +129,7 @@
       ]
     },
     {
+      "key": "shipwreck",
       "name": "Shipwreck",
       "item": "minecraft:oak_boat",
       "texture": "apps/web/public/mc/assets/minecraft/textures/item/oak_boat.png",
@@ -126,6 +139,7 @@
       ]
     },
     {
+      "key": "igloo",
       "name": "Igloo",
       "item": "minecraft:golden_apple",
       "texture": "apps/web/public/mc/assets/minecraft/textures/item/golden_apple.png",
@@ -134,6 +148,7 @@
       ]
     },
     {
+      "key": "ocean-ruins",
       "name": "Ocean Ruins",
       "item": "minecraft:trident",
       "texture": "apps/web/public/mc/assets/minecraft/textures/item/trident.png",
@@ -143,6 +158,7 @@
       ]
     },
     {
+      "key": "trail-ruins",
       "name": "Trail Ruins",
       "item": "minecraft:brush",
       "texture": "apps/web/public/mc/assets/minecraft/textures/item/brush.png",
@@ -151,6 +167,7 @@
       ]
     },
     {
+      "key": "trial-chamber",
       "name": "Trial Chamber",
       "item": "minecraft:trial_key",
       "texture": "apps/web/public/mc/assets/minecraft/textures/item/trial_key.png",
@@ -159,6 +176,7 @@
       ]
     },
     {
+      "key": "abandoned-camp",
       "name": "Abandoned Camp",
       "item": "minecraft:campfire",
       "texture": "apps/web/public/mc/assets/minecraft/textures/item/campfire.png",
@@ -184,6 +202,7 @@
       ]
     },
     {
+      "key": "nether-fortress",
       "name": "Nether Fortress",
       "item": "minecraft:blaze_rod",
       "texture": "apps/web/public/mc/assets/minecraft/textures/item/blaze_rod.png",
@@ -192,6 +211,7 @@
       ]
     },
     {
+      "key": "bastion-remnant",
       "name": "Bastion Remnant",
       "item": "minecraft:piglin_banner_pattern",
       "texture": "apps/web/public/mc/assets/minecraft/textures/item/piglin_banner_pattern.png",
@@ -200,6 +220,7 @@
       ]
     },
     {
+      "key": "nether-fossil",
       "name": "Nether Fossil",
       "item": "minecraft:bone",
       "texture": "apps/web/public/mc/assets/minecraft/textures/item/bone.png",
@@ -208,6 +229,7 @@
       ]
     },
     {
+      "key": "end-city",
       "name": "End City",
       "item": "minecraft:shulker_shell",
       "texture": "apps/web/public/mc/assets/minecraft/textures/item/shulker_shell.png",
@@ -217,7 +239,8 @@
       "ship": false
     },
     {
-      "name": "End Ship",
+      "key": "end-ship",
+      "name": "End City with Ship",
       "item": "minecraft:elytra",
       "texture": "apps/web/public/mc/assets/minecraft/textures/item/elytra.png",
       "ids": [

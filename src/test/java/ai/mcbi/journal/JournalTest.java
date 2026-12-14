@@ -17,6 +17,28 @@ class JournalTest {
   private static final Place RIGHT_HALF = new Place("minecraft:overworld", 2, 64, 2);
 
   @Test
+  void anEndCityWithoutShipInformationTakesItFromItsNextSighting() {
+    final var journal = new Journal();
+    journal.apply(endCity(EARLIER, Optional.empty()));
+
+    assertFalse(journal.apply(endCity(LATER, Optional.empty())));
+    assertTrue(journal.apply(endCity(LATER, Optional.of(true))));
+
+    assertEquals(List.of(endCity(EARLIER, Optional.of(true))), journal.structures());
+  }
+
+  @Test
+  void anEndCityWithShipInformationIsNotRecordedAgain() {
+    final var journal = new Journal();
+    journal.apply(endCity(EARLIER, Optional.of(false)));
+
+    assertFalse(journal.apply(endCity(LATER, Optional.of(true))));
+    assertFalse(journal.apply(endCity(LATER, Optional.empty())));
+
+    assertEquals(List.of(endCity(EARLIER, Optional.of(false))), journal.structures());
+  }
+
+  @Test
   void reopeningAContainerReplacesItsRecord() {
     final var journal = new Journal();
     journal.apply(contents(EARLIER, List.of(LEFT_HALF), "stone"));
@@ -97,5 +119,16 @@ class JournalTest {
 
   private static StoredItem item(String name) {
     return new StoredItem("{\"id\":\"minecraft:" + name + "\",\"count\":1}");
+  }
+
+  private static StructureSighting endCity(Instant time, Optional<Boolean> hasShip) {
+    return new StructureSighting(
+        time,
+        "minecraft:end_city",
+        "minecraft:the_end",
+        5,
+        5,
+        new BlockBox(80, 40, 80, 120, 120, 120),
+        hasShip);
   }
 }
