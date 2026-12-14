@@ -60,9 +60,9 @@ Nothing in the journal leaves your computer. Type `/mcbi journal` to see what it
 world you are in and where its folder is. The file format is in
 [docs/journal-format.md](docs/journal-format.md).
 
-To turn the journal off, open the settings with `/mcbi settings`, set "Remember this world" to Off
-and press Done. The journal closes at once, and turning it back on starts recording in the world
-you are in.
+To turn the journal off, open the settings with `/mcbi settings`, set "Remember your worlds" to
+Off and press Done. The journal closes at once, and turning it back on starts recording in the
+world you are in.
 
 ## World answers
 
@@ -111,8 +111,9 @@ to open the settings screen. With [Mod Menu](https://modrinth.com/mod/modmenu) i
 Configure button opens it too; the mod works without Mod Menu. The screen holds every setting the
 mod has:
 
-- Your world: "Remember this world" turns the journal on or off. Inside a world, while the journal
-  is on, the screen also shows how many structures, deaths and portal trips it holds for it.
+- Your world: "Remember your worlds" turns the journal on or off. Inside a world, while the
+  journal is on, the screen also shows how many structures, deaths and portal trips it holds for
+  it.
 - Structure stack: "Show the stack" and "Corner".
 - Controls: "Keys" opens the game's Key Binds screen.
 

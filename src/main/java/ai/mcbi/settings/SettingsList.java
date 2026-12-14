@@ -12,8 +12,8 @@ public final class SettingsList {
               true,
               List.of(
                   new SettingRow.Value(
-                      "mcbi.settings.journal_enabled",
-                      "mcbi.settings.journal_enabled.description",
+                      "mcbi.settings.remember_your_worlds",
+                      "mcbi.settings.remember_your_worlds.description",
                       config -> onOrOff(config.isJournalEnabled()),
                       config -> config.withJournalEnabled(!config.isJournalEnabled())))),
           new SettingSection(

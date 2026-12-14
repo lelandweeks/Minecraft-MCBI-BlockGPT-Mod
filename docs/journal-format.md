@@ -170,7 +170,7 @@ edits.
 
 | Setting | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `journal_enabled` | boolean | `true` | Whether the mod keeps a journal. "Remember this world" on the settings screen. |
+| `journal_enabled` | boolean | `true` | Whether the mod keeps a journal. "Remember your worlds" on the settings screen. |
 | `structure_stack_corner` | string | `lower_left` | The screen corner the structure stack is drawn in: `lower_left`, `lower_right`, `upper_left` or `upper_right`. "Corner" on the settings screen. |
 | `structure_stack_shown` | boolean | `true` | Whether the structure stack is shown. "Show the stack" on the settings screen; the toggle key also changes it and saves the file. The key has no default; the player sets it in Key Binds. |
 
