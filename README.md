@@ -72,6 +72,10 @@ recorded, so they know only chunks loaded while the mod was installed.
   nearest point of the structure. When you are in it, above it or below it, the answer says so.
   Structures are recorded only in single-player worlds.
 - `/mcbi death` shows where and how long ago you last died, and in single-player what killed you.
+- `/mcbi places` lists up to five places where you spend the most time, with the time you spent
+  there, how many recorded containers stand there, and how far away they are when you are in the
+  same dimension. A chunk counts once you have spent 10 minutes in it, and chunks that touch form
+  one place. Time is counted only since the version of the mod that added this command.
 
 Type the word alone. With more words after it, or with capital letters, it is a question for
 BlockGPT.

@@ -19,7 +19,7 @@ public final class TimeAgo {
     return counted(elapsed.toDays(), "mcbi.time.day", "mcbi.time.days");
   }
 
-  private static ChatText counted(long count, String oneKey, String manyKey) {
+  static ChatText counted(long count, String oneKey, String manyKey) {
     return count == 1
         ? new ChatText.Translated(oneKey)
         : new ChatText.Translated(manyKey, new ChatText.Plain(count));

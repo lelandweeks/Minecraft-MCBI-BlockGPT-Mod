@@ -52,6 +52,7 @@ public final class WorldAnswers {
       case WorldAction.ListStructures list -> showStructures();
       case WorldAction.LastDeath death -> showDeath();
       case WorldAction.JournalSummary summary -> journalCommand.show();
+      case WorldAction.FavoritePlaces places -> showPlaces();
       case WorldAction.Unsupported unsupported -> say(updateTheMod());
     }
   }
@@ -70,6 +71,17 @@ public final class WorldAnswers {
       return;
     }
     answer(journal -> DeathAnswer.describeLastDeath(journal.deaths(), Instant.now()));
+  }
+
+  public void showPlaces() {
+    if (!access.isAllowed()) {
+      say(notAllowed());
+      return;
+    }
+    final Place player = playerPlace();
+    answer(journal ->
+        FavoritePlacesAnswer.describePlaces(
+            FavoritePlaces.findFavorites(journal.chunkSeconds(), journal.containers()), player));
   }
 
   private void showNearest(String groupKey) {

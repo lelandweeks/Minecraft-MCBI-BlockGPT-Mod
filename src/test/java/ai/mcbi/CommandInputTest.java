@@ -33,6 +33,7 @@ class CommandInputTest {
   void eachCommandWordAloneRunsItsCommand() {
     assertEquals(new CommandInput.ShowStructures(), CommandInput.parse("structures"));
     assertEquals(new CommandInput.ShowDeath(), CommandInput.parse(" death "));
+    assertEquals(new CommandInput.ShowPlaces(), CommandInput.parse("places"));
   }
 
   @Test
@@ -40,6 +41,7 @@ class CommandInputTest {
     assertEquals(
         new CommandInput.Ask("structures near me"), CommandInput.parse("structures near me"));
     assertEquals(new CommandInput.Ask("death messages"), CommandInput.parse("death messages"));
+    assertEquals(new CommandInput.Ask("places to build"), CommandInput.parse("places to build"));
   }
 
   @Test

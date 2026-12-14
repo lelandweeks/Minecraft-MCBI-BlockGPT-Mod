@@ -12,6 +12,10 @@ public final class GroundDistance {
     return Math.hypot(xGap, zGap);
   }
 
+  public static double measureBetween(int fromX, int fromZ, int toX, int toZ) {
+    return Math.hypot(toX - fromX, toZ - fromZ);
+  }
+
   public static ChatText describeBlocks(double distance) {
     final long rounded = Math.round(distance);
     return rounded == 1

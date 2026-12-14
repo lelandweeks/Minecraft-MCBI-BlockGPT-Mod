@@ -150,6 +150,9 @@ class AnswerReaderTest {
     assertEquals(
         acted(new WorldAction.JournalSummary()),
         AnswerReader.read(stream(answerId("Ab3-x_9"), action("journal_summary", "{}"))));
+    assertEquals(
+        acted(new WorldAction.FavoritePlaces()),
+        AnswerReader.read(stream(answerId("Ab3-x_9"), action("favorite_places", "{}"))));
   }
 
   @Test
