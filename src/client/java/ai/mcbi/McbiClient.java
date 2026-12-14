@@ -1,7 +1,9 @@
 package ai.mcbi;
 
 import ai.mcbi.access.FeatureAccess;
+import ai.mcbi.account.AccountClient;
 import ai.mcbi.account.AccountFile;
+import ai.mcbi.account.AccountLink;
 import ai.mcbi.account.AccountState;
 import ai.mcbi.answers.WorldAnswers;
 import ai.mcbi.ask.AskCommand;
@@ -37,6 +39,8 @@ public final class McbiClient implements ClientModInitializer {
     final Path accountPath = configFolder.resolve(AccountFile.NAME);
     final var accountState = new AccountState(accountPath, AccountFile.read(accountPath));
     final var access = new FeatureAccess(accountState);
+    final var account = new AccountLink(new AccountClient(site), accountState);
+    account.register();
     final var items = new ItemFormat();
     final var journal = new JournalStore(items);
     new JournalRecorder(journal, items, gameJournalFolder(), config).register();
@@ -50,7 +54,8 @@ public final class McbiClient implements ClientModInitializer {
             new AskCommand(new OracleClient(site), site, worldAnswers::run),
             journalCommand,
             worldAnswers,
-            settings)
+            settings,
+            account)
         .register();
     new StructureStack(config, names, access, keys).register();
   }
