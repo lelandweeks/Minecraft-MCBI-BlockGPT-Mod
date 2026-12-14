@@ -44,7 +44,7 @@ public final class OracleClient {
     this.http = HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build();
   }
 
-  // Blocks until the first paragraph arrives or the question fails.
+  // Blocks until the first paragraph or a world action arrives, or the question fails.
   public AskOutcome ask(String question) {
     final long startedAt = System.nanoTime();
     try {

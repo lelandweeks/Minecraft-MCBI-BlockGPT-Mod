@@ -4,6 +4,7 @@ import ai.mcbi.net.Site;
 import com.mojang.brigadier.Command;
 import java.net.URI;
 import java.time.Duration;
+import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -19,12 +20,15 @@ public final class AskCommand {
 
   private final OracleClient oracle;
   private final Site site;
+  // Runs on the client thread.
+  private final Consumer<WorldAction> worldActions;
   // Read and written on the client thread only.
   private boolean isAsking;
 
-  public AskCommand(OracleClient oracle, Site site) {
+  public AskCommand(OracleClient oracle, Site site, Consumer<WorldAction> worldActions) {
     this.oracle = oracle;
     this.site = site;
+    this.worldActions = worldActions;
   }
 
   public int ask(FabricClientCommandSource source, String question) {
@@ -60,6 +64,7 @@ public final class AskCommand {
         chat.addClientSystemMessage(Component.literal(answered.paragraph()));
         chat.addClientSystemMessage(fullAnswerLink(fullAnswerUri(question, answered)));
       }
+      case AskOutcome.Acted acted -> worldActions.accept(acted.action());
       case AskOutcome.Failed failed ->
           chat.addClientSystemMessage(failureMessage(failed).withStyle(ChatFormatting.RED));
     }

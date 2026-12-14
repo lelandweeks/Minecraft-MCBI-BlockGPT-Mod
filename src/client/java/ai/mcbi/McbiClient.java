@@ -34,8 +34,11 @@ public final class McbiClient implements ClientModInitializer {
     journal.ifPresent(store -> new JournalRecorder(store, items, gameJournalFolder()).register());
     final StructureNames names = StructureNames.load();
     final var journalCommand = new JournalCommand(journal);
-    final var worldAnswers = new WorldAnswers(journal, names, access);
-    new McbiCommand(new AskCommand(new OracleClient(site), site), journalCommand, worldAnswers)
+    final var worldAnswers = new WorldAnswers(journal, names, access, journalCommand);
+    new McbiCommand(
+            new AskCommand(new OracleClient(site), site, worldAnswers::run),
+            journalCommand,
+            worldAnswers)
         .register();
     new StructureStack(config, configPath, names, access).register();
   }

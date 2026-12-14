@@ -37,7 +37,8 @@ wait.
 The mod sends nothing until you type `/mcbi`. Then it sends the question you typed to
 `https://mcbi.ai/api/oracle` and nothing else: no account, no player name, no world or game data,
 no telemetry. The request names the mod and its version in its `User-Agent`. The mod closes the
-connection once the first paragraph has arrived.
+connection once the first paragraph has arrived, or once BlockGPT asks for an answer from your
+journal.
 
 mcbi.ai keeps the questions it is asked, with their answers, for 90 days, and nothing about who
 asked them. Answers are written by AI and can be wrong.
@@ -73,6 +74,10 @@ recorded, so they know only chunks loaded while the mod was installed.
 
 Type the word alone. With more words after it, or with capital letters, it is a question for
 BlockGPT.
+
+The mod can also run these answers, and find the nearest structure of one kind, when BlockGPT
+asks for one instead of writing text. mcbi.ai does not ask yet. If BlockGPT asks for an answer
+this version does not know, the mod tells you to update it.
 
 ## Structure stack
 

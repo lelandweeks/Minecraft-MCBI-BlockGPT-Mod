@@ -1,10 +1,13 @@
 package ai.mcbi.answers;
 
+import ai.mcbi.Mcbi;
 import ai.mcbi.access.FeatureAccess;
+import ai.mcbi.ask.WorldAction;
 import ai.mcbi.journal.Journal;
 import ai.mcbi.journal.JournalCommand;
 import ai.mcbi.journal.JournalStore;
 import ai.mcbi.journal.Place;
+import ai.mcbi.structures.StructureKind;
 import ai.mcbi.structures.StructureNames;
 import java.time.Instant;
 import java.util.List;
@@ -22,11 +25,35 @@ public final class WorldAnswers {
   private final Optional<JournalStore> store;
   private final StructureNames names;
   private final FeatureAccess access;
+  private final JournalCommand journalCommand;
 
-  public WorldAnswers(Optional<JournalStore> store, StructureNames names, FeatureAccess access) {
+  public WorldAnswers(
+      Optional<JournalStore> store,
+      StructureNames names,
+      FeatureAccess access,
+      JournalCommand journalCommand) {
     this.store = store;
     this.names = names;
     this.access = access;
+    this.journalCommand = journalCommand;
+  }
+
+  // The answer arrives after the request, when the player may have left the world.
+  public void run(WorldAction action) {
+    if (Minecraft.getInstance().player == null) {
+      return;
+    }
+    if (!(action instanceof WorldAction.JournalSummary) && !access.isAllowed()) {
+      say(notAllowed());
+      return;
+    }
+    switch (action) {
+      case WorldAction.NearestStructure nearest -> showNearest(nearest.structureGroup());
+      case WorldAction.ListStructures list -> showStructures();
+      case WorldAction.LastDeath death -> showDeath();
+      case WorldAction.JournalSummary summary -> journalCommand.show();
+      case WorldAction.Unsupported unsupported -> say(updateTheMod());
+    }
   }
 
   public void showStructures() {
@@ -43,6 +70,23 @@ public final class WorldAnswers {
       return;
     }
     answer(journal -> DeathAnswer.describeLastDeath(journal.deaths(), Instant.now()));
+  }
+
+  private void showNearest(String groupKey) {
+    final Optional<StructureKind> group = names.groupByKey(groupKey);
+    if (group.isEmpty()) {
+      Mcbi.LOGGER.warn(
+          "BlockGPT asked for the nearest structure of group \"{}\", which this mod does not know",
+          groupKey);
+      say(updateTheMod());
+      return;
+    }
+    if (!canAnswerStructures()) {
+      return;
+    }
+    final Place player = playerPlace();
+    answer(journal ->
+        List.of(StructureAnswers.findNearest(journal.structures(), group.get(), names, player)));
   }
 
   // Structures are recorded only from the world running on this computer.
@@ -87,6 +131,10 @@ public final class WorldAnswers {
 
   private static Component notAllowed() {
     return Component.translatable("mcbi.access.not_allowed").withStyle(ChatFormatting.RED);
+  }
+
+  private static Component updateTheMod() {
+    return Component.translatable("mcbi.answers.update_mod").withStyle(ChatFormatting.RED);
   }
 
   private static void sayAll(List<ChatText> lines) {
