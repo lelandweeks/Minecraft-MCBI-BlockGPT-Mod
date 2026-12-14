@@ -1,0 +1,56 @@
+package ai.mcbi.settings;
+
+import ai.mcbi.config.Corner;
+import java.util.List;
+
+// Every setting the screen shows, in order.
+public final class SettingsList {
+  public static final List<SettingSection> SECTIONS =
+      List.of(
+          new SettingSection(
+              "mcbi.settings.your_world",
+              true,
+              List.of(
+                  new SettingRow.Value(
+                      "mcbi.settings.journal_enabled",
+                      "mcbi.settings.journal_enabled.description",
+                      config -> onOrOff(config.isJournalEnabled()),
+                      config -> config.withJournalEnabled(!config.isJournalEnabled())))),
+          new SettingSection(
+              "mcbi.settings.structure_stack",
+              false,
+              List.of(
+                  new SettingRow.Value(
+                      "mcbi.settings.structure_stack_shown",
+                      "mcbi.settings.structure_stack_shown.description",
+                      config -> shownOrHidden(config.isStructureStackShown()),
+                      config -> config.withStructureStackShown(!config.isStructureStackShown())),
+                  new SettingRow.Value(
+                      "mcbi.settings.structure_stack_corner",
+                      "mcbi.settings.structure_stack_corner.description",
+                      config -> cornerKey(config.structureStackCorner()),
+                      config ->
+                          config.withStructureStackCorner(config.structureStackCorner().next())))),
+          new SettingSection(
+              "mcbi.settings.controls",
+              false,
+              List.of(
+                  new SettingRow.Keys(
+                      "mcbi.settings.keys",
+                      "mcbi.settings.keys.description",
+                      "mcbi.settings.keys.button"))));
+
+  private SettingsList() {}
+
+  private static String onOrOff(boolean isOn) {
+    return isOn ? "mcbi.settings.on" : "mcbi.settings.off";
+  }
+
+  private static String shownOrHidden(boolean isShown) {
+    return isShown ? "mcbi.settings.shown" : "mcbi.settings.hidden";
+  }
+
+  private static String cornerKey(Corner corner) {
+    return "mcbi.settings.corner." + corner.configName();
+  }
+}

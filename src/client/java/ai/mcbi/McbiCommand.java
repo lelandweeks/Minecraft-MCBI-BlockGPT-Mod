@@ -3,6 +3,7 @@ package ai.mcbi;
 import ai.mcbi.answers.WorldAnswers;
 import ai.mcbi.ask.AskCommand;
 import ai.mcbi.journal.JournalCommand;
+import ai.mcbi.settings.Settings;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -18,11 +19,14 @@ public final class McbiCommand {
   private final AskCommand ask;
   private final JournalCommand journal;
   private final WorldAnswers worldAnswers;
+  private final Settings settings;
 
-  public McbiCommand(AskCommand ask, JournalCommand journal, WorldAnswers worldAnswers) {
+  public McbiCommand(
+      AskCommand ask, JournalCommand journal, WorldAnswers worldAnswers, Settings settings) {
     this.ask = ask;
     this.journal = journal;
     this.worldAnswers = worldAnswers;
+    this.settings = settings;
   }
 
   public void register() {
@@ -41,6 +45,7 @@ public final class McbiCommand {
       case CommandInput.ShowStructures showStructures -> succeed(worldAnswers::showStructures);
       case CommandInput.ShowDeath showDeath -> succeed(worldAnswers::showDeath);
       case CommandInput.ShowPlaces showPlaces -> succeed(worldAnswers::showPlaces);
+      case CommandInput.OpenSettings openSettings -> succeed(settings::openFromCommand);
       case CommandInput.Ask question -> ask.ask(source, question.question());
     };
   }

@@ -4,10 +4,10 @@ import java.util.List;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
-final class ChatComponents {
+public final class ChatComponents {
   private ChatComponents() {}
 
-  static MutableComponent toComponent(ChatText text) {
+  public static MutableComponent toComponent(ChatText text) {
     return switch (text) {
       case ChatText.Translated translated ->
           Component.translatable(translated.key(), args(translated.args()));

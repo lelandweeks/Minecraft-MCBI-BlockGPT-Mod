@@ -13,6 +13,7 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -131,8 +132,17 @@ public final class StructureStack implements HudElement {
   }
 
   private void toggle(Minecraft minecraft) {
-    config.change(
-        config.current().withStructureStackShown(!config.current().isStructureStackShown()));
+    final boolean hasSaved =
+        config.change(
+            config.current().withStructureStackShown(!config.current().isStructureStackShown()));
+    if (!hasSaved) {
+      minecraft
+          .gui
+          .hud
+          .getChat()
+          .addClientSystemMessage(
+              Component.translatable("mcbi.settings.save_failed").withStyle(ChatFormatting.RED));
+    }
     final String message =
         config.current().isStructureStackShown()
             ? "mcbi.structure_stack.shown"

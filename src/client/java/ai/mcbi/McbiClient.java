@@ -11,6 +11,7 @@ import ai.mcbi.journal.JournalCommand;
 import ai.mcbi.journal.JournalRecorder;
 import ai.mcbi.journal.JournalStore;
 import ai.mcbi.net.Site;
+import ai.mcbi.settings.Settings;
 import ai.mcbi.structures.StructureNames;
 import ai.mcbi.structures.StructureStack;
 import java.nio.file.Path;
@@ -38,10 +39,13 @@ public final class McbiClient implements ClientModInitializer {
     final StructureNames names = StructureNames.load();
     final var journalCommand = new JournalCommand(journal, config);
     final var worldAnswers = new WorldAnswers(journal, config, names, access, journalCommand);
+    final var settings = new Settings(config, journal, access, keys);
+    settings.register();
     new McbiCommand(
             new AskCommand(new OracleClient(site), site, worldAnswers::run),
             journalCommand,
-            worldAnswers)
+            worldAnswers,
+            settings)
         .register();
     new StructureStack(config, names, access, keys).register();
   }

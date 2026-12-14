@@ -150,17 +150,24 @@ as they are.
 
 ## Settings
 
-`config/mcbi.json` in the game's config folder holds the mod's settings:
+`config/mcbi.json` in the game's config folder holds the mod's settings. The settings screen
+(`/mcbi settings`) reads the file when it opens and writes it on Done, and its changes take effect
+at once. The file is read when the game starts, so edits made by hand while the game runs take
+effect at the next start, or when the settings screen is opened and Done is pressed. Pressing the
+structure stack's toggle key while the game runs writes the settings in use, replacing such
+edits.
 
 | Setting | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `journal_enabled` | boolean | `true` | Whether the mod keeps a journal. Read when the game starts. |
-| `structure_stack_corner` | string | `lower_left` | The screen corner the structure stack is drawn in: `lower_left`, `lower_right`, `upper_left` or `upper_right`. Read when the game starts. |
-| `structure_stack_shown` | boolean | `true` | Whether the structure stack is shown. The toggle key changes it and saves the file. The key has no default; the player sets it in Key Binds. |
+| `journal_enabled` | boolean | `true` | Whether the mod keeps a journal. "Remember this world" on the settings screen. |
+| `structure_stack_corner` | string | `lower_left` | The screen corner the structure stack is drawn in: `lower_left`, `lower_right`, `upper_left` or `upper_right`. "Corner" on the settings screen. |
+| `structure_stack_shown` | boolean | `true` | Whether the structure stack is shown. "Show the stack" on the settings screen; the toggle key also changes it and saves the file. The key has no default; the player sets it in Key Binds. |
 
 The mod writes the file with the defaults when it is missing. A missing setting takes its default.
 When the file is not a JSON object, or a setting has the wrong type or an unknown value, every
-setting takes its default. The structure stack's settings do not change what the journal records.
+setting takes its default when the game starts. The settings screen opens with the settings in use
+instead, and Done replaces the broken file. The structure stack's settings do not change what the
+journal records.
 
 ## Example
 

@@ -4,6 +4,11 @@ import java.util.List;
 
 // Chat text built without Minecraft classes, turned into the game's components on the client.
 public sealed interface ChatText {
+  // oneKey takes no argument; manyKey takes the count.
+  static ChatText counted(long count, String oneKey, String manyKey) {
+    return count == 1 ? new Translated(oneKey) : new Translated(manyKey, new Plain(count));
+  }
+
   // key is in assets/mcbi/lang/en_us.json.
   record Translated(String key, List<ChatText> args) implements ChatText {
     public Translated {
