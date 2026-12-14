@@ -25,7 +25,7 @@
   "mcbi.journal.not_recording": "The mod keeps no journal here, because it cannot tell which world or server this is.",
   "mcbi.journal.unreadable": "The journal for this world could not be read, so nothing is recorded. Move or delete %s to start a new journal.",
   "mcbi.journal.too_new": "The journal for this world comes from a newer version of the mod, so nothing is recorded. Update the mod, or move %s to start a new journal.",
-  "mcbi.access.not_allowed": "This feature is off for now. Try again later.",
+  "mcbi.access.not_allowed": "This needs an MCBI account. Type /mcbi signin to sign in.",
   "mcbi.answers.update_mod": "This version of the mod cannot answer that. Update the mod to get the answer.",
   "mcbi.answers.list_last": "%s and %s",
   "mcbi.answers.list_more": "%s, %s",

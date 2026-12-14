@@ -132,6 +132,10 @@ public final class StructureStack implements HudElement {
   }
 
   private void toggle(Minecraft minecraft) {
+    if (!access.isAllowed()) {
+      minecraft.gui.hud.setOverlayMessage(Component.translatable("mcbi.access.not_allowed"), false);
+      return;
+    }
     final boolean hasSaved =
         config.change(
             config.current().withStructureStackShown(!config.current().isStructureStackShown()));
