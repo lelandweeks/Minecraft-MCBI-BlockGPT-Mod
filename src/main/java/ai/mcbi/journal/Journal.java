@@ -15,6 +15,7 @@ public final class Journal {
   private final List<Death> deaths = new ArrayList<>();
   private final List<PortalTrip> portalTrips = new ArrayList<>();
   private final List<ContainerContents> containers = new ArrayList<>();
+  private final Map<ChunkPosition, Integer> secondsByChunk = new LinkedHashMap<>();
   private Optional<EnderChestContents> enderChest = Optional.empty();
 
   // False when the event changes nothing, so it is left out of the log.
@@ -30,6 +31,7 @@ public final class Journal {
       case ContainerGone gone ->
           containers.removeIf(existing -> !Collections.disjoint(existing.places(), gone.places()));
       case EnderChestContents contents -> putEnderChest(contents);
+      case ChunkTime time -> addSeconds(time.chunkSeconds());
     };
   }
 
@@ -53,6 +55,13 @@ public final class Journal {
     return List.copyOf(containers);
   }
 
+  // The total seconds spent in each chunk.
+  public List<ChunkSeconds> chunkSeconds() {
+    return secondsByChunk.entrySet().stream()
+        .map(entry -> new ChunkSeconds(entry.getKey(), entry.getValue()))
+        .toList();
+  }
+
   // The places of each container record, for checking whether their blocks are still there.
   public List<List<Place>> containerPlaces() {
     return containers.stream().map(ContainerContents::places).toList();
@@ -73,6 +82,14 @@ public final class Journal {
         deaths.size(),
         portalTrips.size(),
         containers.size());
+  }
+
+  // Called directly only when reading state.json's chunk_seconds; log lines go through apply.
+  boolean addSeconds(List<ChunkSeconds> chunks) {
+    for (ChunkSeconds chunk : chunks) {
+      secondsByChunk.merge(chunk.chunk(), chunk.seconds(), Integer::sum);
+    }
+    return !chunks.isEmpty();
   }
 
   // A structure keeps the time it was first seen.

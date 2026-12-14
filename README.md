@@ -53,6 +53,7 @@ inside your game folder. It records:
 - structures that reach those chunks, in single-player only
 - where and when you die, and in single-player what killed you
 - where you leave and arrive when you go through a nether portal
+- how long you spend in each chunk, not counting time paused in single-player
 - what is inside each container you open, including shulker boxes inside it, and your ender chest
 
 Nothing in the journal leaves your computer. Type `/mcbi journal` to see what it holds for the

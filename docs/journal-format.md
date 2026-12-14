@@ -1,6 +1,6 @@
 # Journal format
 
-The mod keeps one journal folder per world. This page describes schema version 2.
+The mod keeps one journal folder per world. This page describes schema version 3.
 
 ## Folders
 
@@ -29,13 +29,18 @@ mid-write and is removed.
 A reader must refuse a line or a state whose `schema_version` is higher than the one it knows. The
 mod does so and leaves both files untouched.
 
+A reader reads every lower version it knows: the mod reads versions 2 and 3, and no released mod
+wrote version 1. Version 3 added `chunk_time` lines and the state's `chunk_seconds`. A version 2
+journal reads as one with no time recorded, and later lines and the state are written at version 3,
+so one `events.jsonl` can hold lines of both versions.
+
 ## Event lines
 
 Every line has these fields, followed by the fields of its type:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `schema_version` | integer | The format version, `2` for this page. |
+| `schema_version` | integer | The format version, `3` for this page. |
 | `data_version` | integer | The game's data version when the line was written, which says which item format its items use. |
 | `type` | string | One of the types below. |
 | `time` | time | When it happened. |
@@ -49,6 +54,7 @@ Every line has these fields, followed by the fields of its type:
 | `container_seen` | `places`, `block`, `items` | The player closes a container whose contents differ from its record. |
 | `container_gone` | `places` | A recorded container's block is seen to be gone. `places` are its record's places. |
 | `ender_chest_seen` | `items` | The player closes their ender chest and its contents differ from its record. |
+| `chunk_time` | `chunk_seconds` | At most once a minute while the player is in the world, and when they leave it, for the time counted since the last such line. Paused single-player time, loading screens, and gaps of more than 5 seconds between game ticks, as when the game freezes or the computer sleeps, do not count. No line is written when no whole second was counted. |
 
 ## State
 
@@ -56,7 +62,7 @@ Every line has these fields, followed by the fields of its type:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `schema_version` | integer | `2`. |
+| `schema_version` | integer | `3`. |
 | `data_version` | integer | The game's data version when it was written. |
 | `event_count` | integer | How many lines of `events.jsonl` it reflects. |
 | `chunks` | list | One `chunk_loaded` object per chunk, from when it first loaded. |
@@ -65,9 +71,11 @@ Every line has these fields, followed by the fields of its type:
 | `portal_trips` | list | Every `portal_trip`. |
 | `containers` | list | The current `container_seen` record of each container. |
 | `ender_chest` | object | The latest `ender_chest_seen` record. Missing until the player opens one. |
+| `chunk_seconds` | list | The total `seconds` spent in each chunk, one chunk time object per chunk. |
 
 Each object in these lists has the same fields as its event line, without `schema_version`,
-`data_version` and `type`.
+`data_version` and `type`, except `chunk_seconds`, whose chunk time objects are described under
+Fields.
 
 ## Fields
 
@@ -84,6 +92,8 @@ Each object in these lists has the same fields as its event line, without `schem
 | `places` | list of place | The container's block, or both halves of a double chest. Never empty. |
 | `block` | string | Block id, such as `minecraft:chest`. |
 | `items` | list of item | What the container held when the player closed it. |
+| `chunk_seconds` | list of chunk time | In a `chunk_time` line, the chunks the player spent time in since the last such line. In the state, the totals. |
+| chunk time | object | `dimension`, chunk `x` and `z`, and `seconds`, a whole number above 0. In a line, the part of a second left in a chunk carries to the next line, and is dropped when the player leaves the world. |
 
 A structure is identified by its id, dimension and start chunk. Structures are read from the
 single-player world on the player's computer and never recorded on a server.
@@ -157,6 +167,6 @@ setting takes its default. The structure stack's settings do not change what the
 Two lines of `events.jsonl`:
 
 ```json
-{"schema_version":2,"data_version":5136,"type":"chunk_loaded","time":"2026-12-13T10:15:30Z","dimension":"minecraft:overworld","x":-3,"z":7,"biomes":["minecraft:plains","minecraft:river"]}
-{"schema_version":2,"data_version":5136,"type":"container_seen","time":"2026-12-13T10:16:02Z","places":[{"dimension":"minecraft:overworld","x":1,"y":64,"z":2},{"dimension":"minecraft:overworld","x":2,"y":64,"z":2}],"block":"minecraft:chest","items":[{"id":"minecraft:cobblestone","count":64}]}
+{"schema_version":3,"data_version":5136,"type":"chunk_loaded","time":"2026-12-13T10:15:30Z","dimension":"minecraft:overworld","x":-3,"z":7,"biomes":["minecraft:plains","minecraft:river"]}
+{"schema_version":3,"data_version":5136,"type":"container_seen","time":"2026-12-13T10:16:02Z","places":[{"dimension":"minecraft:overworld","x":1,"y":64,"z":2},{"dimension":"minecraft:overworld","x":2,"y":64,"z":2}],"block":"minecraft:chest","items":[{"id":"minecraft:cobblestone","count":64}]}
 ```

@@ -19,7 +19,11 @@ import java.util.function.Function;
 // Lines of events.jsonl and the state.json file, described in docs/journal-format.md; change both
 // together.
 public final class JournalFile {
-  public static final int SCHEMA_VERSION = 2;
+  public static final int SCHEMA_VERSION = 3;
+  // No released mod wrote version 1.
+  private static final int OLDEST_SCHEMA_VERSION = 2;
+  // A version 2 journal has no chunk_time events and no chunk_seconds.
+  private static final int CHUNK_TIME_SCHEMA_VERSION = 3;
 
   private static final String CHUNK_LOADED = "chunk_loaded";
   private static final String STRUCTURE_SEEN = "structure_seen";
@@ -28,6 +32,7 @@ public final class JournalFile {
   private static final String CONTAINER_SEEN = "container_seen";
   private static final String CONTAINER_GONE = "container_gone";
   private static final String ENDER_CHEST_SEEN = "ender_chest_seen";
+  private static final String CHUNK_TIME = "chunk_time";
 
   private JournalFile() {}
 
@@ -55,6 +60,7 @@ public final class JournalFile {
     root.add("portal_trips", arrayOf(journal.portalTrips(), JournalFile::portalTrip));
     root.add("containers", arrayOf(journal.containers(), JournalFile::container));
     journal.enderChest().ifPresent(contents -> root.add("ender_chest", enderChest(contents)));
+    root.add("chunk_seconds", arrayOf(journal.chunkSeconds(), JournalFile::chunkSeconds));
     return new GsonBuilder().setPrettyPrinting().create().toJson(root);
   }
 
@@ -83,10 +89,10 @@ public final class JournalFile {
         if (version > SCHEMA_VERSION) {
           return new JournalRead.TooNew(version);
         }
-        if (version < SCHEMA_VERSION) {
+        if (version < OLDEST_SCHEMA_VERSION) {
           return new JournalRead.Unreadable("unknown schema_version " + version);
         }
-        journal.apply(event(line, items));
+        journal.apply(event(line, version, items));
       } catch (JsonParseException exception) {
         return new JournalRead.Unreadable(
             "events.jsonl line " + (i + 1) + ": " + exception.getMessage());
@@ -104,6 +110,7 @@ public final class JournalFile {
       case ContainerContents contents -> CONTAINER_SEEN;
       case ContainerGone gone -> CONTAINER_GONE;
       case EnderChestContents contents -> ENDER_CHEST_SEEN;
+      case ChunkTime time -> CHUNK_TIME;
     };
   }
 
@@ -116,12 +123,16 @@ public final class JournalFile {
       case ContainerContents contents -> container(contents);
       case ContainerGone gone -> containerGone(gone);
       case EnderChestContents contents -> enderChest(contents);
+      case ChunkTime time -> chunkTime(time);
     };
   }
 
-  private static JournalEvent event(JsonObject line, ItemVersions items) {
+  private static JournalEvent event(JsonObject line, int schemaVersion, ItemVersions items) {
     final int dataVersion = integer(line, "data_version");
     final String type = string(line, "type");
+    if (CHUNK_TIME.equals(type) && schemaVersion < CHUNK_TIME_SCHEMA_VERSION) {
+      throw new JsonParseException(CHUNK_TIME + " in a schema_version " + schemaVersion + " line");
+    }
     return switch (type) {
       case CHUNK_LOADED -> readChunk(line);
       case STRUCTURE_SEEN -> readStructure(line);
@@ -130,6 +141,7 @@ public final class JournalFile {
       case CONTAINER_SEEN -> readContainer(line, dataVersion, items);
       case CONTAINER_GONE -> readContainerGone(line);
       case ENDER_CHEST_SEEN -> readEnderChest(line, dataVersion, items);
+      case CHUNK_TIME -> readChunkTime(line);
       default -> throw new JsonParseException("unknown event type " + type);
     };
   }
@@ -141,7 +153,7 @@ public final class JournalFile {
       if (version > SCHEMA_VERSION) {
         return new JournalRead.TooNew(version);
       }
-      if (version < SCHEMA_VERSION) {
+      if (version < OLDEST_SCHEMA_VERSION) {
         return new JournalRead.Unreadable("unknown schema_version " + version);
       }
       final int dataVersion = integer(root, "data_version");
@@ -154,6 +166,9 @@ public final class JournalFile {
           .forEach(journal::apply);
       if (root.has("ender_chest")) {
         journal.apply(readEnderChest(object(root, "ender_chest"), dataVersion, items));
+      }
+      if (version >= CHUNK_TIME_SCHEMA_VERSION) {
+        journal.addSeconds(list(root, "chunk_seconds", JournalFile::readChunkSeconds));
       }
       return new JournalRead.Loaded(journal, integer(root, "event_count"));
     } catch (JsonParseException exception) {
@@ -235,6 +250,21 @@ public final class JournalFile {
   private static JsonObject enderChest(EnderChestContents contents) {
     final var object = timed(contents);
     object.add("items", items(contents.items()));
+    return object;
+  }
+
+  private static JsonObject chunkTime(ChunkTime time) {
+    final JsonObject object = timed(time);
+    object.add("chunk_seconds", arrayOf(time.chunkSeconds(), JournalFile::chunkSeconds));
+    return object;
+  }
+
+  private static JsonObject chunkSeconds(ChunkSeconds chunk) {
+    final JsonObject object = new JsonObject();
+    object.addProperty("dimension", chunk.chunk().dimension());
+    object.addProperty("x", chunk.chunk().x());
+    object.addProperty("z", chunk.chunk().z());
+    object.addProperty("seconds", chunk.seconds());
     return object;
   }
 
@@ -326,6 +356,21 @@ public final class JournalFile {
   private static EnderChestContents readEnderChest(
       JsonObject object, int dataVersion, ItemVersions items) {
     return new EnderChestContents(instant(object, "time"), readItems(object, dataVersion, items));
+  }
+
+  private static ChunkTime readChunkTime(JsonObject object) {
+    return new ChunkTime(
+        instant(object, "time"), list(object, "chunk_seconds", JournalFile::readChunkSeconds));
+  }
+
+  private static ChunkSeconds readChunkSeconds(JsonObject object) {
+    final int seconds = integer(object, "seconds");
+    if (seconds <= 0) {
+      throw new JsonParseException("seconds is not positive");
+    }
+    return new ChunkSeconds(
+        new ChunkPosition(string(object, "dimension"), integer(object, "x"), integer(object, "z")),
+        seconds);
   }
 
   private static List<Place> readPlaces(JsonObject object) {

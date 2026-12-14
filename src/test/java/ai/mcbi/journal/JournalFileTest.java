@@ -78,10 +78,75 @@ class JournalFileTest {
   void eventFromANewerSchemaStopsTheRead() {
     final String line =
         JournalFile.eventLine(sampleEvents().getFirst(), DATA_VERSION)
-            .replace("\"schema_version\":2", "\"schema_version\":3");
+            .replace("\"schema_version\":3", "\"schema_version\":4");
 
     assertInstanceOf(
         JournalRead.TooNew.class, JournalFile.read(Optional.empty(), List.of(line), ITEMS));
+  }
+
+  @Test
+  void stateRebuiltFromTheLogHasTheSameChunkTotals() {
+    final List<JournalEvent> events = sampleEvents();
+    final String state = JournalFile.state(applied(events), events.size(), DATA_VERSION);
+
+    final Journal fromState = loaded(JournalFile.read(Optional.of(state), lines(events), ITEMS));
+    final Journal fromLog = loaded(JournalFile.read(Optional.empty(), lines(events), ITEMS));
+
+    assertEquals(
+        List.of(
+            new ChunkSeconds(new ChunkPosition(OVERWORLD, -3, 7), 140),
+            new ChunkSeconds(new ChunkPosition(NETHER, 0, 0), 30)),
+        fromLog.chunkSeconds());
+    assertEquals(fromLog.chunkSeconds(), fromState.chunkSeconds());
+  }
+
+  @Test
+  void aSchemaVersion2JournalReadsWithNoTimeRecorded() {
+    final List<JournalEvent> version2Events =
+        sampleEvents().stream().filter(event -> !(event instanceof ChunkTime)).toList();
+    final List<String> version2Lines =
+        lines(version2Events).stream()
+            .map(line -> line.replace("\"schema_version\":3", "\"schema_version\":2"))
+            .toList();
+    final String version2State =
+        JournalFile.state(applied(version2Events.subList(0, 3)), 3, DATA_VERSION)
+            .replace("\"schema_version\": 3", "\"schema_version\": 2")
+            .replace("\"chunk_seconds\": []", "\"chunk_seconds_unused\": []");
+
+    final JournalRead read = JournalFile.read(Optional.of(version2State), version2Lines, ITEMS);
+
+    assertSameJournal(applied(version2Events), loaded(read));
+    assertEquals(3, ((JournalRead.Loaded) read).eventCount());
+  }
+
+  @Test
+  void aSchemaVersion2LogContinuedAtVersion3KeepsEverything() {
+    final List<JournalEvent> events = sampleEvents();
+    final List<JournalEvent> older =
+        events.stream().filter(event -> !(event instanceof ChunkTime)).toList();
+    final List<String> lines = new ArrayList<>();
+    for (String line : lines(older)) {
+      lines.add(line.replace("\"schema_version\":3", "\"schema_version\":2"));
+    }
+    events.stream()
+        .filter(event -> event instanceof ChunkTime)
+        .forEach(event -> lines.add(JournalFile.eventLine(event, DATA_VERSION)));
+
+    final Journal read = loaded(JournalFile.read(Optional.empty(), lines, ITEMS));
+    final String state = JournalFile.state(read, lines.size(), DATA_VERSION);
+
+    assertSameJournal(applied(events), read);
+    assertSameJournal(applied(events), loaded(JournalFile.read(Optional.of(state), lines, ITEMS)));
+  }
+
+  @Test
+  void chunkTimeInASchemaVersion2LineMakesTheJournalUnreadable() {
+    final String line =
+        JournalFile.eventLine(sampleEvents().getLast(), DATA_VERSION)
+            .replace("\"schema_version\":3", "\"schema_version\":2");
+
+    assertInstanceOf(
+        JournalRead.Unreadable.class, JournalFile.read(Optional.empty(), List.of(line), ITEMS));
   }
 
   @Test
@@ -120,7 +185,13 @@ class JournalFileTest {
         new ContainerContents(
             TIME, List.of(new Place(NETHER, 5, 40, 5)), "minecraft:barrel", List.of(book)),
         new ContainerGone(TIME, List.of(new Place(NETHER, 5, 40, 5))),
-        new EnderChestContents(TIME, List.of(book)));
+        new EnderChestContents(TIME, List.of(book)),
+        new ChunkTime(
+            TIME,
+            List.of(
+                new ChunkSeconds(new ChunkPosition(OVERWORLD, -3, 7), 60),
+                new ChunkSeconds(new ChunkPosition(NETHER, 0, 0), 30))),
+        new ChunkTime(TIME, List.of(new ChunkSeconds(new ChunkPosition(OVERWORLD, -3, 7), 80))));
   }
 
   private static List<String> lines(List<JournalEvent> events) {
@@ -144,6 +215,7 @@ class JournalFileTest {
     assertEquals(expected.portalTrips(), actual.portalTrips());
     assertEquals(expected.containers(), actual.containers());
     assertEquals(expected.enderChest(), actual.enderChest());
+    assertEquals(expected.chunkSeconds(), actual.chunkSeconds());
   }
 
   // Marks each upgraded item with the data version it came from.
