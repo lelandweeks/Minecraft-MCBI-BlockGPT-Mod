@@ -1,8 +1,6 @@
 package ai.mcbi.journal;
 
-import com.mojang.brigadier.Command;
 import java.util.Optional;
-import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.ChatComponent;
@@ -16,17 +14,22 @@ public final class JournalCommand {
     this.store = store;
   }
 
-  public int show(FabricClientCommandSource source) {
-    if (store.isEmpty()) {
-      source.sendFeedback(Component.translatable("mcbi.journal.off"));
-      return Command.SINGLE_SUCCESS;
-    }
+  // Client thread only.
+  public void show() {
     final Minecraft minecraft = Minecraft.getInstance();
+    if (store.isEmpty()) {
+      minecraft
+          .gui
+          .hud
+          .getChat()
+          .addClientSystemMessage(Component.translatable("mcbi.journal.off"));
+      return;
+    }
     store.get().status(status -> minecraft.execute(() -> showStatus(minecraft, status)));
-    return Command.SINGLE_SUCCESS;
   }
 
-  private static void showStatus(Minecraft minecraft, JournalStatus status) {
+  // Client thread only.
+  public static void showStatus(Minecraft minecraft, JournalStatus status) {
     final ChatComponent chat = minecraft.gui.hud.getChat();
     switch (status) {
       case JournalStatus.NotOpen notOpen ->

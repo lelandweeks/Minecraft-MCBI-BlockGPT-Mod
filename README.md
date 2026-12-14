@@ -60,6 +60,20 @@ world you are in and where its folder is. The file format is in
 
 To turn the journal off, set `"journal_enabled": false` in `config/mcbi.json` and restart the game.
 
+## World answers
+
+These answer from the journal of the world you are in, in chat. They read only what the journal
+recorded, so they know only chunks loaded while the mod was installed.
+
+- `/mcbi structures` lists the kinds of structure found in your dimension, nearest first: how many
+  of each, and where the nearest one is and how far. Distance is measured along the ground to the
+  nearest point of the structure. When you are in it, above it or below it, the answer says so.
+  Structures are recorded only in single-player worlds.
+- `/mcbi death` shows where and how long ago you last died, and in single-player what killed you.
+
+Type the word alone. With more words after it, or with capital letters, it is a question for
+BlockGPT.
+
 ## Structure stack
 
 In single-player, the lower-left corner of the screen lists every structure with a piece in the
