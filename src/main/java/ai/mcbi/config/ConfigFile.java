@@ -14,6 +14,8 @@ import java.util.Optional;
 public final class ConfigFile {
   public static final String NAME = "mcbi.json";
   private static final String JOURNAL_ENABLED = "journal_enabled";
+  private static final String STRUCTURE_STACK_CORNER = "structure_stack_corner";
+  private static final String STRUCTURE_STACK_SHOWN = "structure_stack_shown";
 
   private ConfigFile() {}
 
@@ -30,9 +32,11 @@ public final class ConfigFile {
     }
   }
 
-  private static void save(Path path, Config config) {
+  public static void save(Path path, Config config) {
     final var root = new JsonObject();
     root.addProperty(JOURNAL_ENABLED, config.isJournalEnabled());
+    root.addProperty(STRUCTURE_STACK_CORNER, config.structureStackCorner().configName());
+    root.addProperty(STRUCTURE_STACK_SHOWN, config.isStructureStackShown());
     try {
       Files.createDirectories(path.getParent());
       Files.writeString(path, new GsonBuilder().setPrettyPrinting().create().toJson(root));
@@ -46,24 +50,50 @@ public final class ConfigFile {
     if (!root.isJsonObject()) {
       return Optional.empty();
     }
-    return isJournalEnabled(root.getAsJsonObject()).map(Config::new);
+    final JsonObject settings = root.getAsJsonObject();
+    final Optional<Boolean> isJournalEnabled =
+        booleanSetting(settings, JOURNAL_ENABLED, Config.DEFAULT.isJournalEnabled());
+    final Optional<Corner> structureStackCorner = structureStackCorner(settings);
+    final Optional<Boolean> isStructureStackShown =
+        booleanSetting(settings, STRUCTURE_STACK_SHOWN, Config.DEFAULT.isStructureStackShown());
+    if (isJournalEnabled.isEmpty()
+        || structureStackCorner.isEmpty()
+        || isStructureStackShown.isEmpty()) {
+      return Optional.empty();
+    }
+    return Optional.of(
+        new Config(
+            isJournalEnabled.get(), structureStackCorner.get(), isStructureStackShown.get()));
   }
 
   // A missing setting takes its default; one of the wrong type makes the whole file invalid.
-  private static Optional<Boolean> isJournalEnabled(JsonObject root) {
-    final JsonElement value = root.get(JOURNAL_ENABLED);
+  private static Optional<Boolean> booleanSetting(
+      JsonObject settings, String name, boolean defaultValue) {
+    final JsonElement value = settings.get(name);
     if (value == null) {
-      return Optional.of(Config.DEFAULT.isJournalEnabled());
+      return Optional.of(defaultValue);
     }
     final boolean isBoolean = value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean();
     return isBoolean ? Optional.of(value.getAsBoolean()) : Optional.empty();
   }
 
+  private static Optional<Corner> structureStackCorner(JsonObject settings) {
+    final JsonElement value = settings.get(STRUCTURE_STACK_CORNER);
+    if (value == null) {
+      return Optional.of(Config.DEFAULT.structureStackCorner());
+    }
+    final boolean isString = value.isJsonPrimitive() && value.getAsJsonPrimitive().isString();
+    return isString ? Corner.fromConfigName(value.getAsString()) : Optional.empty();
+  }
+
   private static Config warnAndUseDefault(Path path) {
     Mcbi.LOGGER.warn(
-        "{} should be an object whose \"{}\" is true or false; using the defaults",
+        "{} should be an object whose \"{}\" and \"{}\" are true or false and whose \"{}\" is"
+            + " lower_left, lower_right, upper_left or upper_right; using the defaults",
         path,
-        JOURNAL_ENABLED);
+        JOURNAL_ENABLED,
+        STRUCTURE_STACK_SHOWN,
+        STRUCTURE_STACK_CORNER);
     return Config.DEFAULT;
   }
 }
