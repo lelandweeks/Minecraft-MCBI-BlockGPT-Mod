@@ -5,6 +5,7 @@ import static ai.mcbi.net.JsonFields.stringField;
 import static ai.mcbi.net.JsonFields.wholeNumberField;
 
 import ai.mcbi.Mcbi;
+import ai.mcbi.journal.ChunkPosition;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -24,7 +25,6 @@ import java.util.Optional;
 public final class PlaceNamesFile {
   public static final String NAME = "place_names.json";
   private static final int SCHEMA_VERSION = 1;
-  private static final String DIMENSION_TYPE = "dimension_type";
   private static final String TEMPORARY_SUFFIX = ".tmp";
 
   private PlaceNamesFile() {}
@@ -54,12 +54,12 @@ public final class PlaceNamesFile {
   public static boolean write(Path folder, SavedPlaceNames saved) {
     final var names = new JsonArray();
     saved
-        .namesByPlace()
-        .forEach((place, name) -> {
+        .namesByChunk()
+        .forEach((chunk, name) -> {
           final var object = new JsonObject();
-          object.addProperty(DIMENSION_TYPE, place.dimensionType());
-          object.addProperty("x", place.x());
-          object.addProperty("z", place.z());
+          object.addProperty("dimension", chunk.dimension());
+          object.addProperty("x", chunk.x());
+          object.addProperty("z", chunk.z());
           name.writeTo(object);
           names.add(object);
         });
@@ -92,28 +92,28 @@ public final class PlaceNamesFile {
     if (root.has("last_request") && lastRequest.isEmpty()) {
       return Optional.empty();
     }
-    final Map<PlaceKey, PlaceName> namesByPlace = new HashMap<>();
+    final Map<ChunkPosition, PlaceName> namesByChunk = new HashMap<>();
     for (JsonElement element : names.getAsJsonArray()) {
       final Optional<JsonObject> object =
           element.isJsonObject() ? Optional.of(element.getAsJsonObject()) : Optional.empty();
-      final Optional<PlaceKey> place = object.flatMap(PlaceNamesFile::place);
+      final Optional<ChunkPosition> chunk = object.flatMap(PlaceNamesFile::chunk);
       final Optional<PlaceName> name = object.flatMap(PlaceName::read);
-      if (place.isEmpty() || name.isEmpty()) {
+      if (chunk.isEmpty() || name.isEmpty()) {
         return Optional.empty();
       }
-      namesByPlace.put(place.get(), name.get());
+      namesByChunk.put(chunk.get(), name.get());
     }
-    return Optional.of(new SavedPlaceNames(lastRequest, namesByPlace));
+    return Optional.of(new SavedPlaceNames(lastRequest, namesByChunk));
   }
 
-  private static Optional<PlaceKey> place(JsonObject object) {
-    final Optional<String> dimensionType = stringField(object, DIMENSION_TYPE);
+  private static Optional<ChunkPosition> chunk(JsonObject object) {
+    final Optional<String> dimension = stringField(object, "dimension");
     final Optional<Integer> x = wholeNumberField(object, "x", Integer.MIN_VALUE, Integer.MAX_VALUE);
     final Optional<Integer> z = wholeNumberField(object, "z", Integer.MIN_VALUE, Integer.MAX_VALUE);
-    if (dimensionType.isEmpty() || x.isEmpty() || z.isEmpty()) {
+    if (dimension.isEmpty() || x.isEmpty() || z.isEmpty()) {
       return Optional.empty();
     }
-    return Optional.of(new PlaceKey(dimensionType.get(), x.get(), z.get()));
+    return Optional.of(new ChunkPosition(dimension.get(), x.get(), z.get()));
   }
 
   private static Optional<Instant> time(String text) {

@@ -47,7 +47,7 @@ public final class PlaceNaming {
     if (token.isEmpty()) {
       return open ->
           FavoritePlacesAnswer.describePlaces(
-              favorites(open.journal()), place -> Optional.empty(), player);
+              favorites(open.journal()), SavedPlaceNames.NONE, player);
     }
     final var types =
         new DimensionTypes(
@@ -55,12 +55,8 @@ public final class PlaceNaming {
     return open -> {
       // Runs after the list is on its way to chat.
       store.run(() -> prepareRequest(open, types, token));
-      return describeWithNames(open, types, player);
+      return describeWithNames(open, player);
     };
-  }
-
-  private static List<PlaceKey> keys(List<FavoritePlace> places, DimensionTypes types) {
-    return places.stream().map(types::keyOf).flatMap(Optional::stream).toList();
   }
 
   private static List<FavoritePlace> favorites(Journal journal) {
@@ -68,14 +64,12 @@ public final class PlaceNaming {
   }
 
   // Journal thread.
-  private List<ChatText> describeWithNames(OpenJournal open, DimensionTypes types, Place player) {
+  private List<ChatText> describeWithNames(OpenJournal open, Place player) {
     final List<FavoritePlace> places = favorites(open.journal());
     final SavedPlaceNames saved = PlaceNamesFile.read(open.folder()).orElse(SavedPlaceNames.NONE);
     final List<ChatText> lines =
-        new ArrayList<>(
-            FavoritePlacesAnswer.describePlaces(
-                places, place -> types.keyOf(place).flatMap(saved::nameOf), player));
-    if (!hasSaidWhoNames && saved.hasNameAmong(keys(places, types))) {
+        new ArrayList<>(FavoritePlacesAnswer.describePlaces(places, saved, player));
+    if (!hasSaidWhoNames && saved.hasNameAmong(places)) {
       hasSaidWhoNames = true;
       lines.add(
           new ChatText.Note(new ChatText.Translated("mcbi.answers.favorite_places.suggested")));
@@ -91,10 +85,9 @@ public final class PlaceNaming {
         favorites(open.journal()).stream()
             .filter(place -> types.typeOf(place.dimension()).isPresent())
             .toList();
-    final List<PlaceKey> keys = keys(places, types);
     final Instant now = Instant.now();
     final Optional<SavedPlaceNames> due =
-        PlaceNamesFile.read(open.folder()).filter(saved -> saved.isRequestDue(token, keys, now));
+        PlaceNamesFile.read(open.folder()).filter(saved -> saved.isRequestDue(token, places, now));
     if (due.isEmpty() || !PlaceNamesFile.write(open.folder(), due.get().withRequestAt(now))) {
       return;
     }
@@ -107,7 +100,7 @@ public final class PlaceNaming {
                     open.journal(),
                     structureNames))
             .toList();
-    Minecraft.getInstance().execute(() -> send(new Unnamed(open.folder(), keys, details)));
+    Minecraft.getInstance().execute(() -> send(new Unnamed(open.folder(), places, details)));
   }
 
   // Client thread. Sharing may have been turned off since the list was asked for.
@@ -139,7 +132,7 @@ public final class PlaceNaming {
   }
 
   // The places of one world as the journal held them when the player asked for the list.
-  private record Unnamed(Path folder, List<PlaceKey> places, List<PlaceDetails> details) {}
+  private record Unnamed(Path folder, List<FavoritePlace> places, List<PlaceDetails> details) {}
 
   public record Services(
       JournalStore store,

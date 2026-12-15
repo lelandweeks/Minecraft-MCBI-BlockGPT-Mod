@@ -1,7 +1,5 @@
 package ai.mcbi.places;
 
-import ai.mcbi.answers.FavoritePlace;
-import ai.mcbi.journal.ChunkPosition;
 import java.util.Optional;
 import java.util.Set;
 
@@ -18,10 +16,5 @@ public record DimensionTypes(String playerDimension, String playerDimensionType)
       return Optional.of(playerDimensionType);
     }
     return GAME_DIMENSIONS.contains(dimension) ? Optional.of(dimension) : Optional.empty();
-  }
-
-  public Optional<PlaceKey> keyOf(FavoritePlace place) {
-    final ChunkPosition chunk = place.busiestChunk();
-    return typeOf(chunk.dimension()).map(type -> new PlaceKey(type, chunk.x(), chunk.z()));
   }
 }

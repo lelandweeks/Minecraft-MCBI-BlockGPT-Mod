@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import ai.mcbi.answers.FavoritePlace;
+import ai.mcbi.journal.ChunkPosition;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -12,6 +14,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -20,8 +23,8 @@ class SavedPlaceNamesTest {
   private static final Optional<String> SHARING = Optional.of("token-1");
   private static final PlaceName BASE = new PlaceName("Main base", PlaceKind.BASE);
   private static final PlaceName MINE = new PlaceName("Iron mine", PlaceKind.MINE);
-  private static final PlaceKey FIRST = new PlaceKey("minecraft:overworld", 0, 3);
-  private static final PlaceKey SECOND = new PlaceKey("minecraft:overworld", -10, 3);
+  private static final FavoritePlace FIRST = place("minecraft:overworld", 0);
+  private static final FavoritePlace SECOND = place("minecraft:overworld", -10);
 
   @TempDir Path folder;
 
@@ -37,7 +40,7 @@ class SavedPlaceNamesTest {
 
   @Test
   void noRequestIsDueWhenEveryPlaceHasAName() {
-    final var saved = new SavedPlaceNames(Optional.empty(), Map.of(FIRST, BASE));
+    final var saved = new SavedPlaceNames(Optional.empty(), Map.of(FIRST.busiestChunk(), BASE));
 
     assertFalse(saved.isRequestDue(SHARING, List.of(FIRST), NOW));
     assertTrue(saved.isRequestDue(SHARING, List.of(FIRST, SECOND), NOW));
@@ -60,7 +63,7 @@ class SavedPlaceNamesTest {
 
   @Test
   void aPlaceKeepsTheNameItHas() {
-    final var saved = new SavedPlaceNames(Optional.empty(), Map.of(FIRST, BASE));
+    final var saved = new SavedPlaceNames(Optional.empty(), Map.of(FIRST.busiestChunk(), BASE));
 
     final SavedPlaceNames named =
         saved.withNames(List.of(FIRST, SECOND), List.of(Optional.of(MINE), Optional.of(MINE)));
@@ -73,8 +76,26 @@ class SavedPlaceNamesTest {
   }
 
   @Test
+  void placesAtTheSameChunkOfTwoDimensionsKeepSeparateNames() {
+    final FavoritePlace steves = place("minecraft:steves_world", 0);
+    final FavoritePlace alexs = place("minecraft:alexs_world", 0);
+
+    PlaceNamesFile.write(
+        folder,
+        SavedPlaceNames.NONE
+            .withNames(List.of(steves), List.of(Optional.of(BASE)))
+            .withNames(List.of(alexs), List.of(Optional.of(MINE))));
+
+    final SavedPlaceNames saved = PlaceNamesFile.read(folder).orElseThrow();
+    assertEquals(Optional.of(BASE), saved.nameOf(steves));
+    assertEquals(Optional.of(MINE), saved.nameOf(alexs));
+  }
+
+  @Test
   void namesAndTheLastRequestAreWrittenAndReadBack() {
-    final var saved = new SavedPlaceNames(Optional.of(NOW), Map.of(FIRST, BASE, SECOND, MINE));
+    final var saved =
+        new SavedPlaceNames(
+            Optional.of(NOW), Map.of(FIRST.busiestChunk(), BASE, SECOND.busiestChunk(), MINE));
 
     assertTrue(PlaceNamesFile.write(folder, saved));
 
@@ -96,8 +117,10 @@ class SavedPlaceNamesTest {
             "{\"schema_version\": 2, \"names\": []}",
             "{\"schema_version\": 1}",
             "{\"schema_version\": 1, \"last_request\": \"yesterday\", \"names\": []}",
-            "{\"schema_version\": 1, \"names\": [{\"dimension_type\": \"minecraft:overworld\"}]}",
+            "{\"schema_version\": 1, \"names\": [{\"dimension\": \"minecraft:overworld\"}]}",
             "{\"schema_version\": 1, \"names\": [{\"dimension_type\": \"minecraft:overworld\","
+                + " \"x\": 1, \"z\": 1, \"name\": \"Base\", \"kind\": \"base\"}]}",
+            "{\"schema_version\": 1, \"names\": [{\"dimension\": \"minecraft:overworld\","
                 + " \"x\": 1, \"z\": 1, \"name\": \"§cBase\", \"kind\": \"base\"}]}")) {
       Files.writeString(folder.resolve(PlaceNamesFile.NAME), broken);
 
@@ -119,5 +142,10 @@ class SavedPlaceNamesTest {
     assertFalse(PlaceNamesFile.write(deleted, SavedPlaceNames.NONE));
 
     assertFalse(Files.exists(deleted));
+  }
+
+  private static FavoritePlace place(String dimension, int chunkX) {
+    final var chunk = new ChunkPosition(dimension, chunkX, 3);
+    return new FavoritePlace(chunk, chunkX * 16 + 8, 56, 900, 0, Set.of(chunk));
   }
 }

@@ -6,6 +6,7 @@ import ai.mcbi.journal.ChunkPosition;
 import ai.mcbi.journal.Place;
 import ai.mcbi.places.PlaceKind;
 import ai.mcbi.places.PlaceName;
+import ai.mcbi.places.SavedPlaceNames;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -20,7 +21,7 @@ class FavoritePlacesAnswerTest {
     assertEquals(
         List.of(
             new ChatText.Translated("mcbi.answers.favorite_places.none", new ChatText.Plain(10))),
-        FavoritePlacesAnswer.describePlaces(List.of(), place -> Optional.empty(), PLAYER));
+        FavoritePlacesAnswer.describePlaces(List.of(), SavedPlaceNames.NONE, PLAYER));
   }
 
   @Test
@@ -54,7 +55,7 @@ class FavoritePlacesAnswerTest {
                 new ChatText.Translated("mcbi.duration.minutes", new ChatText.Plain(11)),
                 new ChatText.Translated(
                     "mcbi.answers.favorite_places.containers", new ChatText.Plain(0)))),
-        FavoritePlacesAnswer.describePlaces(places, place -> Optional.empty(), PLAYER));
+        FavoritePlacesAnswer.describePlaces(places, SavedPlaceNames.NONE, PLAYER));
   }
 
   @Test
@@ -63,15 +64,14 @@ class FavoritePlacesAnswerTest {
     final FavoritePlace unnamed = place("minecraft:overworld", 200, 8, 700, 0);
     final FavoritePlace namedElsewhere = place("minecraft:the_nether", 8, 8, 700, 0);
     final var names =
-        Map.of(
-            named, new PlaceName("Main base", PlaceKind.BASE),
-            namedElsewhere, new PlaceName("Portal", PlaceKind.PORTAL));
+        new SavedPlaceNames(
+            Optional.empty(),
+            Map.of(
+                named.busiestChunk(), new PlaceName("Main base", PlaceKind.BASE),
+                namedElsewhere.busiestChunk(), new PlaceName("Portal", PlaceKind.PORTAL)));
 
     final List<ChatText> lines =
-        FavoritePlacesAnswer.describePlaces(
-            List.of(named, unnamed, namedElsewhere),
-            place -> Optional.ofNullable(names.get(place)),
-            PLAYER);
+        FavoritePlacesAnswer.describePlaces(List.of(named, unnamed, namedElsewhere), names, PLAYER);
 
     final var first = (ChatText.Translated) lines.get(1);
     assertEquals("mcbi.answers.favorite_places.named_place", first.key());
@@ -86,6 +86,22 @@ class FavoritePlacesAnswerTest {
     assertEquals(
         "mcbi.answers.favorite_places.named_place_elsewhere",
         ((ChatText.Translated) lines.get(3)).key());
+  }
+
+  @Test
+  void aNameKeptForACustomDimensionShowsWhileThePlayerIsElsewhere() {
+    final FavoritePlace custom = place("minecraft:steves_world", 8, 8, 700, 0);
+    final var names =
+        new SavedPlaceNames(
+            Optional.empty(),
+            Map.of(custom.busiestChunk(), new PlaceName("Main base", PlaceKind.BASE)));
+
+    final var line =
+        (ChatText.Translated)
+            FavoritePlacesAnswer.describePlaces(List.of(custom), names, PLAYER).get(1);
+
+    assertEquals("mcbi.answers.favorite_places.named_place_elsewhere", line.key());
+    assertEquals(new ChatText.Plain("Main base"), line.args().get(1));
   }
 
   // One chunk, the one x and z lie in.
