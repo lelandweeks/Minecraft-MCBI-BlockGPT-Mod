@@ -46,7 +46,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - Pure logic, such as reading the streamed answer and cutting the first paragraph, lives in plain Java classes with no Minecraft imports.
 
 ## Network and privacy
-- Send requests only to mcbi.ai. The address lives in one constant. A JVM system property may override it for local development, and the override is logged at startup.
+- Send requests only to mcbi.ai. The address lives in one constant. A JVM system property may override it for local development, and the override is logged at startup. To use it: `JAVA_TOOL_OPTIONS="-Dmcbi.address=http://localhost:3000" ./gradlew runClient`.
 - Never make a web request on the client or server thread. Every request has a timeout.
 - One question at a time per player. A second `/mcbi` while one is in flight says so in chat and sends nothing.
 - Close the connection once the first paragraph has arrived, so mcbi.ai stops writing the rest.

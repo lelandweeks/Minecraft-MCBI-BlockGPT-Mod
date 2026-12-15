@@ -72,8 +72,6 @@ You need Java 25.
 ./gradlew spotlessApply
 ```
 
-To use a local copy of mcbi.ai, start the game with `-Dmcbi.address=http://localhost:3000`.
-
 ## License
 
 MIT
