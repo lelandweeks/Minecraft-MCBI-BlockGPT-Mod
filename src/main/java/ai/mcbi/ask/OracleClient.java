@@ -1,6 +1,7 @@
 package ai.mcbi.ask;
 
 import ai.mcbi.Mcbi;
+import ai.mcbi.net.ExceptionText;
 import ai.mcbi.net.RetryAfter;
 import ai.mcbi.net.Site;
 import com.google.gson.JsonObject;
@@ -57,7 +58,8 @@ public final class OracleClient {
         return readAnswer(body, ANSWER_TIMEOUT.minusNanos(System.nanoTime() - startedAt));
       }
     } catch (IOException exception) {
-      Mcbi.LOGGER.warn("Could not get an answer from mcbi.ai: {}", exception.toString());
+      Mcbi.LOGGER.warn(
+          "Could not get an answer from mcbi.ai: {}", ExceptionText.describe(exception));
       return new AskOutcome.Failed(Failure.forException(exception));
     } catch (InterruptedException exception) {
       Thread.currentThread().interrupt();

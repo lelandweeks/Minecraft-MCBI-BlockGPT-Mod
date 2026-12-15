@@ -1,6 +1,7 @@
 package ai.mcbi.account;
 
 import ai.mcbi.Mcbi;
+import ai.mcbi.net.ExceptionText;
 import ai.mcbi.net.RetryAfter;
 import ai.mcbi.net.Site;
 import com.google.gson.JsonObject;
@@ -149,7 +150,7 @@ public final class AccountClient {
     return uri.getScheme().equals("https") ? HTTPS_PORT : HTTP_PORT;
   }
 
-  // Logs the endpoint and the exception's kind only: neither the request nor the body.
+  // Never logs the request or the reply, which can hold the token.
   private Reply send(String endpoint, HttpRequest.Builder request) {
     final CompletableFuture<HttpResponse<String>> response =
         http.sendAsync(
@@ -169,7 +170,7 @@ public final class AccountClient {
       Mcbi.LOGGER.warn(
           "Could not reach mcbi.ai's /api/mod/{}: {}",
           endpoint,
-          exception.getCause().getClass().getSimpleName());
+          ExceptionText.describe(exception.getCause()));
       return new Reply.Unanswered(failureFor(exception.getCause()));
     } catch (InterruptedException exception) {
       response.cancel(true);
