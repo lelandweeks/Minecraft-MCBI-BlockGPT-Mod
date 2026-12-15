@@ -70,7 +70,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - JUnit. The build fails when a test fails.
 
 ## Versioning and release
-- Mod version is semantic version plus Minecraft version: `0.1.0+26.4`.
+- Mod version is semantic version plus Minecraft version: `0.2.0+26.4`.
 - The Modrinth page states that the mod sends the typed question to mcbi.ai, and carries the AI-generated content disclosure.
 
 ## Scratch files

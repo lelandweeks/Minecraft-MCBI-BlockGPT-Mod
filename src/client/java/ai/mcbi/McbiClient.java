@@ -15,6 +15,7 @@ import ai.mcbi.journal.JournalCommand;
 import ai.mcbi.journal.JournalRecorder;
 import ai.mcbi.journal.JournalStore;
 import ai.mcbi.net.Site;
+import ai.mcbi.net.UserAgent;
 import ai.mcbi.settings.Settings;
 import ai.mcbi.structures.StructureNames;
 import ai.mcbi.structures.StructureStack;
@@ -25,14 +26,12 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
 
 public final class McbiClient implements ClientModInitializer {
-  private static final String SOURCE_URL =
-      "https://github.com/lelandweeks/Minecraft-MCBI-BlockGPT-Mod";
   private static final Identifier KEY_CATEGORY =
       Identifier.fromNamespaceAndPath(Mcbi.MOD_ID, "mcbi");
 
   @Override
   public void onInitializeClient() {
-    final Site site = Site.fromSystemProperty(userAgent());
+    final Site site = Site.fromSystemProperty(UserAgent.forVersion(modVersion()));
     final Path configFolder = FabricLoader.getInstance().getConfigDir();
     final Path configPath = configFolder.resolve(ConfigFile.NAME);
     final var config = new ConfigState(configPath, ConfigFile.load(configPath));
@@ -65,14 +64,12 @@ public final class McbiClient implements ClientModInitializer {
     return FabricLoader.getInstance().getGameDir().resolve("mcbi").resolve("journal");
   }
 
-  private static String userAgent() {
-    final String version =
-        FabricLoader.getInstance()
-            .getModContainer(Mcbi.MOD_ID)
-            .orElseThrow()
-            .getMetadata()
-            .getVersion()
-            .getFriendlyString();
-    return "MCBI-BlockGPT/" + version + " (Minecraft Fabric mod; +" + SOURCE_URL + ")";
+  private static String modVersion() {
+    return FabricLoader.getInstance()
+        .getModContainer(Mcbi.MOD_ID)
+        .orElseThrow()
+        .getMetadata()
+        .getVersion()
+        .getFriendlyString();
   }
 }

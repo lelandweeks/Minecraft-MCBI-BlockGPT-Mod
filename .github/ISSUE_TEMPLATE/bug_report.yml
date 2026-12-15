@@ -13,8 +13,8 @@ body:
     id: mod-version
     attributes:
       label: Mod version
-      description: The version in the jar's file name, for example mcbi-0.1.0+26.4.jar.
-      placeholder: "0.1.0+26.4"
+      description: The version in the jar's file name, for example mcbi-0.2.0+26.4.jar.
+      placeholder: "0.2.0+26.4"
     validations:
       required: true
   - type: input
