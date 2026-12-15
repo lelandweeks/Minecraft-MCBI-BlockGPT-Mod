@@ -14,7 +14,7 @@ In folder names, letters, digits, `.`, `_` and `-` are kept as they are. Every o
 written as `%` and two hex digits for each of its UTF-8 bytes, so `play.example.com:25566`
 becomes `server_play.example.com%3A25566`.
 
-Each folder holds two files:
+Each folder holds two files, and [`place_names.json`](#place-names) once names were asked for:
 
 | File | Holds |
 | --- | --- |
@@ -158,6 +158,22 @@ The format belongs to the game and changes between game versions. A line's or st
 `data_version` says which version wrote it. When the mod reads items written at an older data
 version, it upgrades them through the game's data fixer. Items from a newer data version are kept
 as they are.
+
+## Place names
+
+`place_names.json` holds the names BlockGPT suggested for the world's favorite places. It is not
+part of the journal: the journal is read and rebuilt without it. The mod writes it when it asks for
+names, which it does only while the player shares world details, and when the answer comes. A
+missing file, or one that does not match this table, holds no names, and the next write replaces it.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `schema_version` | integer | `1`. |
+| `last_request` | time | When the mod last asked mcbi.ai to name places in this world, whether or not an answer came. Missing when it never did. |
+| `names` | list | One object per named place: `dimension` and chunk `x` and `z` of the chunk the place had the most time in, `name`, and `kind`. |
+
+A `name` is 1 to 24 letters, digits, spaces, hyphens and apostrophes, and not only spaces. A `kind` is one of `base`,
+`mine`, `farm`, `storage`, `village`, `portal`, `outpost` and `other`.
 
 ## Settings
 

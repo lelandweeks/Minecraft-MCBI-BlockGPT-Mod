@@ -2,8 +2,15 @@ package ai.mcbi.answers;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import ai.mcbi.journal.ChunkPosition;
 import ai.mcbi.journal.Place;
+import ai.mcbi.places.PlaceKind;
+import ai.mcbi.places.PlaceName;
+import ai.mcbi.places.SavedPlaceNames;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class FavoritePlacesAnswerTest {
@@ -14,15 +21,15 @@ class FavoritePlacesAnswerTest {
     assertEquals(
         List.of(
             new ChatText.Translated("mcbi.answers.favorite_places.none", new ChatText.Plain(10))),
-        FavoritePlacesAnswer.describePlaces(List.of(), PLAYER));
+        FavoritePlacesAnswer.describePlaces(List.of(), SavedPlaceNames.NONE, PLAYER));
   }
 
   @Test
   void showsDistanceOnlyForPlacesInThePlayersDimension() {
     final List<FavoritePlace> places =
         List.of(
-            new FavoritePlace("minecraft:overworld", 30, 40, 3900, 1),
-            new FavoritePlace("minecraft:the_nether", 8, 8, 700, 0));
+            place("minecraft:overworld", 30, 40, 3900, 1),
+            place("minecraft:the_nether", 8, 8, 700, 0));
 
     assertEquals(
         List.of(
@@ -48,6 +55,43 @@ class FavoritePlacesAnswerTest {
                 new ChatText.Translated("mcbi.duration.minutes", new ChatText.Plain(11)),
                 new ChatText.Translated(
                     "mcbi.answers.favorite_places.containers", new ChatText.Plain(0)))),
-        FavoritePlacesAnswer.describePlaces(places, PLAYER));
+        FavoritePlacesAnswer.describePlaces(places, SavedPlaceNames.NONE, PLAYER));
+  }
+
+  @Test
+  void aNamedPlaceStartsWithItsNameAndKind() {
+    final FavoritePlace named = place("minecraft:overworld", 8, 8, 700, 0);
+    final FavoritePlace unnamed = place("minecraft:overworld", 200, 8, 700, 0);
+    final FavoritePlace namedElsewhere = place("minecraft:the_nether", 8, 8, 700, 0);
+    final var names =
+        new SavedPlaceNames(
+            Optional.empty(),
+            Map.of(
+                named.busiestChunk(), new PlaceName("Main base", PlaceKind.BASE),
+                namedElsewhere.busiestChunk(), new PlaceName("Portal", PlaceKind.PORTAL)));
+
+    final List<ChatText> lines =
+        FavoritePlacesAnswer.describePlaces(List.of(named, unnamed, namedElsewhere), names, PLAYER);
+
+    final var first = (ChatText.Translated) lines.get(1);
+    assertEquals("mcbi.answers.favorite_places.named_place", first.key());
+    assertEquals(
+        List.of(
+            new ChatText.Plain(1),
+            new ChatText.Plain("Main base"),
+            new ChatText.Translated("mcbi.place_kind.base"),
+            new ChatText.Plain(8)),
+        first.args().subList(0, 4));
+    assertEquals("mcbi.answers.favorite_places.place", ((ChatText.Translated) lines.get(2)).key());
+    assertEquals(
+        "mcbi.answers.favorite_places.named_place_elsewhere",
+        ((ChatText.Translated) lines.get(3)).key());
+  }
+
+  // One chunk, the one x and z lie in.
+  private static FavoritePlace place(
+      String dimension, int x, int z, long seconds, int containerCount) {
+    final var chunk = new ChunkPosition(dimension, x >> 4, z >> 4);
+    return new FavoritePlace(chunk, x, z, seconds, containerCount, Set.of(chunk));
   }
 }

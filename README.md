@@ -61,7 +61,8 @@ inside your game folder. It records:
 - how long you spend in each chunk, not counting time paused in single-player
 - what is inside each container you open, including shulker boxes inside it, and your ender chest
 
-Nothing in the journal leaves your computer. Type `/mcbi journal` to see what it holds for the
+Nothing in the journal leaves your computer unless you turn on
+[sharing world details](#sharing-world-details). Type `/mcbi journal` to see what it holds for the
 world you are in and where its folder is. The file format is in
 [docs/journal-format.md](docs/journal-format.md).
 
@@ -87,7 +88,9 @@ recorded, so they know only chunks loaded while the mod was installed.
 - `/mcbi places` lists up to five places where you spend the most time, with the time you spent
   there, how many recorded containers stand there, and how far away they are when you are in the
   same dimension. A chunk counts once you have spent 10 minutes in it, and chunks that touch form
-  one place. Time is counted only since the version of the mod that added this command.
+  one place. Time is counted only since the version of the mod that added this command. With
+  [sharing](#sharing-world-details) on, a place can also show a name and a kind that BlockGPT
+  suggested, such as "Main base (base)".
 
 Type the word alone. With more words after it, or with capital letters, it is a question for
 BlockGPT.
@@ -137,9 +140,22 @@ With sharing on, each question you ask carries your account token and:
 - the id of the item in your main hand, if there is one
 - your inventory, hotbar, armor and offhand: how many of each item id you carry
 
-A question never holds coordinates, the server's address, or any names, enchantments or other data
-on your items. It does not hold your player name. If mcbi.ai no longer accepts the token, the mod
-signs you out. A question is then asked once more without the token and the details.
+When you list your favorite places, with `/mcbi places` or by asking BlockGPT, the mod can also ask
+`https://mcbi.ai/api/mod/places/names` to name them. It does so when a listed place has no name
+yet, at most once in 24 hours for each world. The names show the next time you list them. That
+request carries your account token and, for each listed place:
+
+- its dimension's id, and how many seconds you spent there. Some servers use a world's name as its
+  dimension id.
+- how many recorded containers of each block id stand there
+- the 20 item ids there are most of in those containers, with how many
+- the ids of its biomes
+- the kinds of structure that reach it, such as `village`
+
+Neither request holds coordinates, the server's address, or any names, enchantments or other data on
+your items. Your player name is never sent, unless a server has put it in a dimension's id. If
+mcbi.ai no longer accepts the token, the mod signs you out. A question is then asked once more
+without the token and the details.
 
 ## Settings
 

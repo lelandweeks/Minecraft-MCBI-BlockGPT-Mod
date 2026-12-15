@@ -9,6 +9,7 @@ import ai.mcbi.journal.Place;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class FavoritePlacesTest {
@@ -23,7 +24,14 @@ class FavoritePlacesTest {
         List.of(seconds(OVERWORLD, 0, 0, TEN_MINUTES), seconds(OVERWORLD, 1, 0, 2000));
 
     assertEquals(
-        List.of(new FavoritePlace(OVERWORLD, 24, 8, 2600, 0)),
+        List.of(
+            new FavoritePlace(
+                chunk(OVERWORLD, 1, 0),
+                24,
+                8,
+                2600,
+                0,
+                Set.of(chunk(OVERWORLD, 0, 0), chunk(OVERWORLD, 1, 0)))),
         FavoritePlaces.findFavorites(chunks, List.of()));
   }
 
@@ -33,7 +41,14 @@ class FavoritePlacesTest {
         List.of(seconds(OVERWORLD, 0, 0, 900), seconds(OVERWORLD, -1, -1, 700));
 
     assertEquals(
-        List.of(new FavoritePlace(OVERWORLD, 8, 8, 1600, 0)),
+        List.of(
+            new FavoritePlace(
+                chunk(OVERWORLD, 0, 0),
+                8,
+                8,
+                1600,
+                0,
+                Set.of(chunk(OVERWORLD, 0, 0), chunk(OVERWORLD, -1, -1)))),
         FavoritePlaces.findFavorites(chunks, List.of()));
   }
 
@@ -51,9 +66,7 @@ class FavoritePlacesTest {
         List.of(seconds(OVERWORLD, 3, 3, 700), seconds(NETHER, 3, 3, 900));
 
     assertEquals(
-        List.of(
-            new FavoritePlace(NETHER, 56, 56, 900, 0),
-            new FavoritePlace(OVERWORLD, 56, 56, 700, 0)),
+        List.of(oneChunk(chunk(NETHER, 3, 3), 900), oneChunk(chunk(OVERWORLD, 3, 3), 700)),
         FavoritePlaces.findFavorites(chunks, List.of()));
   }
 
@@ -66,9 +79,7 @@ class FavoritePlacesTest {
             seconds(OVERWORLD, 2, 0, 900));
 
     assertEquals(
-        List.of(
-            new FavoritePlace(OVERWORLD, 8, 8, 900, 0),
-            new FavoritePlace(OVERWORLD, 40, 8, 900, 0)),
+        List.of(oneChunk(chunk(OVERWORLD, 0, 0), 900), oneChunk(chunk(OVERWORLD, 2, 0), 900)),
         FavoritePlaces.findFavorites(chunks, List.of()));
   }
 
@@ -100,6 +111,15 @@ class FavoritePlacesTest {
             container(new Place(NETHER, 3, 64, 3)));
 
     assertEquals(3, FavoritePlaces.findFavorites(chunks, containers).getFirst().containerCount());
+  }
+
+  private static ChunkPosition chunk(String dimension, int x, int z) {
+    return new ChunkPosition(dimension, x, z);
+  }
+
+  private static FavoritePlace oneChunk(ChunkPosition chunk, long seconds) {
+    return new FavoritePlace(
+        chunk, chunk.x() * 16 + 8, chunk.z() * 16 + 8, seconds, 0, Set.of(chunk));
   }
 
   private static ChunkSeconds seconds(String dimension, int x, int z, int seconds) {

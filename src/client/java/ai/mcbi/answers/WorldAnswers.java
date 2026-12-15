@@ -4,10 +4,11 @@ import ai.mcbi.Mcbi;
 import ai.mcbi.access.FeatureAccess;
 import ai.mcbi.ask.WorldAction;
 import ai.mcbi.config.ConfigState;
-import ai.mcbi.journal.Journal;
 import ai.mcbi.journal.JournalCommand;
 import ai.mcbi.journal.JournalStore;
+import ai.mcbi.journal.OpenJournal;
 import ai.mcbi.journal.Place;
+import ai.mcbi.places.PlaceNaming;
 import ai.mcbi.structures.StructureKind;
 import ai.mcbi.structures.StructureNames;
 import java.time.Instant;
@@ -27,19 +28,24 @@ public final class WorldAnswers {
   private final StructureNames names;
   private final FeatureAccess access;
   private final JournalCommand journalCommand;
+  private final PlaceNaming placeNaming;
 
-  public WorldAnswers(
+  public WorldAnswers(Sources sources) {
+    this.store = sources.store();
+    this.config = sources.config();
+    this.names = sources.names();
+    this.access = sources.access();
+    this.journalCommand = sources.journalCommand();
+    this.placeNaming = sources.placeNaming();
+  }
+
+  public record Sources(
       JournalStore store,
       ConfigState config,
       StructureNames names,
       FeatureAccess access,
-      JournalCommand journalCommand) {
-    this.store = store;
-    this.config = config;
-    this.names = names;
-    this.access = access;
-    this.journalCommand = journalCommand;
-  }
+      JournalCommand journalCommand,
+      PlaceNaming placeNaming) {}
 
   // The answer arrives after the request, when the player may have left the world.
   public void run(WorldAction action) {
@@ -65,7 +71,7 @@ public final class WorldAnswers {
       return;
     }
     final Place player = playerPlace();
-    answer(journal -> StructureAnswers.listKinds(journal.structures(), names, player));
+    answer(open -> StructureAnswers.listKinds(open.journal().structures(), names, player));
   }
 
   public void showDeath() {
@@ -73,7 +79,7 @@ public final class WorldAnswers {
       say(notAllowed());
       return;
     }
-    answer(journal -> DeathAnswer.describeLastDeath(journal.deaths(), Instant.now()));
+    answer(open -> DeathAnswer.describeLastDeath(open.journal().deaths(), Instant.now()));
   }
 
   public void showPlaces() {
@@ -82,9 +88,7 @@ public final class WorldAnswers {
       return;
     }
     final Place player = playerPlace();
-    answer(journal ->
-        FavoritePlacesAnswer.describePlaces(
-            FavoritePlaces.findFavorites(journal.chunkSeconds(), journal.containers()), player));
+    answer(placeNaming.answer(player));
   }
 
   private void showNearest(String groupKey) {
@@ -100,8 +104,9 @@ public final class WorldAnswers {
       return;
     }
     final Place player = playerPlace();
-    answer(journal ->
-        List.of(StructureAnswers.findNearest(journal.structures(), group.get(), names, player)));
+    answer(open ->
+        List.of(
+            StructureAnswers.findNearest(open.journal().structures(), group.get(), names, player)));
   }
 
   // Structures are recorded only from the world running on this computer.
@@ -118,7 +123,7 @@ public final class WorldAnswers {
   }
 
   // lines runs on the journal thread, where it may read the journal.
-  private void answer(Function<Journal, List<ChatText>> lines) {
+  private void answer(Function<OpenJournal, List<ChatText>> lines) {
     if (!config.current().isJournalEnabled()) {
       say(Component.translatable("mcbi.journal.off"));
       return;

@@ -65,6 +65,15 @@ public final class FavoritePlaces {
     return List.copyOf(places.subList(0, Math.min(MAX_PLACES, places.size())));
   }
 
+  // A double chest is one record.
+  public static List<ContainerContents> containersIn(
+      Set<ChunkPosition> chunks, List<ContainerContents> containers) {
+    return containers.stream()
+        .filter(container ->
+            container.places().stream().anyMatch(place -> chunks.contains(chunkOf(place))))
+        .toList();
+  }
+
   // first is already in placed; every chunk this adds to the place is added to placed too.
   private static List<ChunkPosition> collectTouching(
       ChunkPosition first, Map<ChunkPosition, Integer> counting, Set<ChunkPosition> placed) {
@@ -108,24 +117,14 @@ public final class FavoritePlaces {
                     .thenComparing(Comparator.comparingInt(ChunkPosition::x).reversed())
                     .thenComparing(Comparator.comparingInt(ChunkPosition::z).reversed()))
             .orElseThrow();
+    final Set<ChunkPosition> placeChunks = Set.copyOf(chunks);
     return new FavoritePlace(
-        busiest.dimension(),
+        busiest,
         busiest.x() * CHUNK_SIZE + CHUNK_CENTER,
         busiest.z() * CHUNK_SIZE + CHUNK_CENTER,
         seconds,
-        countContainers(Set.copyOf(chunks), containers));
-  }
-
-  // A double chest counts once, by its record.
-  private static int countContainers(
-      Set<ChunkPosition> chunks, List<ContainerContents> containers) {
-    int count = 0;
-    for (ContainerContents container : containers) {
-      if (container.places().stream().anyMatch(place -> chunks.contains(chunkOf(place)))) {
-        count++;
-      }
-    }
-    return count;
+        containersIn(placeChunks, containers).size(),
+        placeChunks);
   }
 
   private static ChunkPosition chunkOf(Place place) {
