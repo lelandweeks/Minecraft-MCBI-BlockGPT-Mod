@@ -12,8 +12,7 @@ come from BlockGPT on [mcbi.ai](https://mcbi.ai).
 3. Put the MCBI BlockGPT jar in your `mods` folder.
 4. Start Minecraft with the Fabric profile.
 
-<!-- Replace with the Modrinth project page once it exists. -->
-[Download from Modrinth](https://modrinth.com/mod/mcbi-blockgpt)
+[Download from GitHub](https://github.com/lelandweeks/Minecraft-MCBI-BlockGPT-Mod/releases)
 
 The mod works in single-player and on any server. The server does not need it.
 
