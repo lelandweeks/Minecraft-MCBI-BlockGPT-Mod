@@ -2,11 +2,23 @@ package ai.mcbi.structures;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import net.minecraft.SharedConstants;
+import net.minecraft.server.Bootstrap;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class StructureNamesTest {
   private static final StructureNames NAMES = StructureNames.load();
+
+  // The game's own data pack, which holds its structure tags, needs both.
+  @BeforeAll
+  static void startGame() {
+    SharedConstants.tryDetectVersion();
+    Bootstrap.bootStrap();
+  }
 
   @Test
   void namesAStructureByItsSeedMapGroup() {
@@ -62,6 +74,34 @@ class StructureNamesTest {
     assertEquals(
         new StructureKind("othermod:dungeons/big_keep", "Dungeons Big Keep"),
         kindOf("othermod:dungeons/big_keep"));
+  }
+
+  @Test
+  void aTagWhoseStructuresAreInOneGroupIsThatGroup() {
+    assertEquals(
+        new StructureKind("village", "Village"), NAMES.kindOfIdOrTag("#minecraft:village"));
+    assertEquals(
+        new StructureKind("buried-treasure", "Buried Treasure"),
+        NAMES.kindOfIdOrTag("#minecraft:on_treasure_maps"));
+  }
+
+  @Test
+  void aTagOfSeveralGroupsOrOneTheGameDoesNotHaveIsNamedByTheTag() {
+    for (String tag :
+        List.of("#minecraft:dolphin_located", "#minecraft:sky_towers", "#othermod:village")) {
+      assertEquals(new StructureKind(tag, tag), NAMES.kindOfIdOrTag(tag));
+    }
+  }
+
+  @Test
+  void aTagInsideATagIsReadToo() {
+    assertEquals(
+        Set.of(
+            "minecraft:ocean_ruin_cold",
+            "minecraft:ocean_ruin_warm",
+            "minecraft:shipwreck",
+            "minecraft:shipwreck_beached"),
+        GameStructureTags.structuresIn("#minecraft:dolphin_located"));
   }
 
   @Test

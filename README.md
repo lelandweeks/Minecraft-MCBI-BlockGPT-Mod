@@ -51,6 +51,8 @@ inside your game folder. It records:
 
 - every chunk loaded around you and the biomes in it
 - structures that reach those chunks, in single-player only
+- the structure and position in the game's answer when you type `/locate structure`
+- in single-player, the structure and position an explorer map you carry points to
 - where and when you die, and in single-player what killed you
 - where you leave and arrive when you go through a nether portal
 - how long you spend in each chunk, not counting time paused in single-player

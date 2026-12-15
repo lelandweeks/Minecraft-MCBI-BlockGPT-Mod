@@ -111,6 +111,23 @@ Fields.
 A seen structure is identified by its id, dimension and start chunk. `structure_seen` is read from
 the single-player world on the player's computer and never written on a server.
 
+A located structure is one the game named with a position. It is never worked out from blocks, and
+it comes from two sources:
+
+- `locate`: the game's answer to `/locate structure`, read from the parts of the message, not its
+  text. For a tag the game answers with the tag and the structure it found; the tag is recorded.
+  The dimension is the one the player is in when the answer arrives. An answer is recorded only
+  when it names what the player's own `/locate structure` asked for, in the dimension they asked in,
+  and they typed no command but `/locate structure` since, because `/execute in` can run `/locate` in another dimension and the answer does not say which.
+- `map`: an explorer map in the player's inventory, in single-player only. The dimension is the one
+  in the world's own map data. A server does not send a map's dimension to the client, so nothing is
+  recorded from maps there. The map's item and its marker must be a pair the game makes, such as a
+  Desert Village Map with the desert village marker. An Abandoned Camp Map is recorded only when its
+  name is one the game gives it, such as Swamp Camp Map, since the name alone tells camps apart.
+  The structure must also start at that position in the world, since a data pack or the upgrade
+  of an older map can put the same item and marker on a map to another structure.
+  Other maps record nothing.
+
 The client looks up the structures reaching each chunk the first time it loads in a session. An
 End City recorded without `has_ship` is recorded again, with it, by the next such lookup that finds
 it. The journal keeps the time the city was first seen. A city with `has_ship` is never recorded

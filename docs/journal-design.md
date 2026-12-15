@@ -34,6 +34,7 @@ Ledger does not run in single-player. With Ledger 1.3.26 and Fabric Language Kot
 | --- | --- | --- |
 | Containers | Exact: the server player's open menu leads to its block entity, with no mixin. | Contents exact. Position inferred from the click and screen type. Plugin menus cannot be placed. |
 | Structures | Exact, from the structure manager. | Not possible. |
+| Located structures | Exact: the answer to `/locate`, and explorer maps with the dimension in the world's map data. | The answer to `/locate` is exact. Maps are not possible: their dimension is never sent to the client. |
 | Biomes, explored chunks | Exact. | Exact as sent. |
 | Deaths | Exact place and cause, from `ServerLivingEntityEvents.AFTER_DEATH`. | Exact place, from the last death location sent with the respawn. No cause. |
 | Portal trips | As multiplayer. `AFTER_PLAYER_CHANGE_LEVEL` does not say what caused the change. | Positions exact. The portal is inferred from the portal effect and the dimension change. |
@@ -45,6 +46,7 @@ Ledger does not run in single-player. With Ledger 1.3.26 and Fabric Language Kot
 | --- | --- | --- |
 | Containers | Our own. Single-player reads the integrated server's open menu. Multiplayer matches the screen to the block clicked within 2 s, only when the screen type fits the block, and records nothing otherwise. From Chest Tracker: the click is forgotten when the player clicks an entity or sends a command, and a container whose block is gone is removed. | Our match is stricter than Chest Tracker's, whose missing checks let commands and plugin menus land on chests (issues #67, #212). Removal checks the block entity with no mixin, and only counts a place within 8 blocks and open to view, so anti-xray cannot cause it (Chest Tracker issue #68). Records without a place could never be updated or removed. |
 | Structures | Our own, from the integrated server, for every chunk the client loads. | No other mod does it. |
+| Located structures | The parts of the `/locate` answer, only when it answers the player's own `/locate structure`. In single-player, also explorer maps whose item and marker are a pair the game makes and whose structure starts at that position in the world. | Exact on both. A marker alone can be put on a map to any structure by a data pack. |
 | Biomes | The biome set of each chunk as the client loads it. | Exact on both. |
 | Explored chunks | Every chunk the client loads, recorded once. In single-player, structures are looked up for each, at most 32 chunks per tick. | Map mods record the whole render distance, exact as sent. |
 | Deaths | Single-player: place, damage type and killer's entity type from `ServerLivingEntityEvents.AFTER_DEATH` on the integrated server. Multiplayer: the death location the server sends with the respawn. | Exact on both, and more exact than the map mods. |
@@ -79,6 +81,8 @@ Ledger does not run in single-player. With Ledger 1.3.26 and Fabric Language Kot
 | `StructureSightings`, deaths, portal trips, chunk biomes | Kept | Exact, or nothing better exists. Chunks and structures now come from every chunk the client loads, tracked by `NewChunks`. Single-player deaths now come from the integrated server, with their cause. |
 | `ChunkTimer` | Added | Counts the time in each chunk on every client tick, skipping paused and loading time and gaps over 5 s, and hands out whole seconds at most once a minute for `JournalRecorder` to record. |
 | Container removal | Added | `RemovedContainers` checks loaded containers once a second; `ContainerRemoval` removes one only when its place is within 8 blocks and open to view, so anti-xray cannot cause a removal. |
+| `LocateAnswer`, `LocateRequests` | Added | Read the parts of the `/locate` answer, and match it to the player's own command. |
+| `CarriedMaps`, `ExplorerMaps` | Added | Read carried explorer maps on the integrated server once a second, and check that the structure starts where the map points. |
 
 ## Storage
 
