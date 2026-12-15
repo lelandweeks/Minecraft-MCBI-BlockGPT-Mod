@@ -123,9 +123,13 @@ an account, you do not need to sign in.
 Type `/mcbi signin`, or press Sign in in the settings. Chat shows a code, a link to approve it on
 mcbi.ai while you are signed in there, and how long the code lasts. Once you approve it, chat says
 "Signed in as" and your handle. If the connection drops while you approve, or mcbi.ai limits how
-often the mod may ask, the mod waits and keeps trying until the code runs out. Type `/mcbi signout`, or press Sign out in the settings, to sign
-out. The mod then asks mcbi.ai to unlink it, and deletes its token on your computer whatever the
-answer.
+often the mod may ask, the mod waits and keeps trying until the code runs out.
+
+Type `/mcbi signout`, or press Sign out in the settings, to sign out. The mod deletes its token from
+`config/mcbi-account.json` at once and asks mcbi.ai to unlink it. If mcbi.ai cannot be reached or
+limits how often the mod may ask, the mod keeps the token in memory and asks up to three times in
+all. If the last try fails, it tells you to unlink the mod on your mcbi.ai account page. Closing the
+game ends the tries.
 
 The token is kept in `config/mcbi-account.json`, with your handle and mcbi.ai's last answer about
 accounts. It is sent only to `https://mcbi.ai/api/mod/`, never logged and never shown. Do not share

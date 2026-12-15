@@ -121,14 +121,16 @@ public final class AccountJson {
     return new AccountCheck.Valid(handle.get());
   }
 
-  // POST /api/mod/unlink. True when mcbi.ai deleted the token, or no longer accepts it because it
-  // was already unlinked on mcbi.ai.
-  public static boolean parseUnlink(int status) {
-    final boolean isUnlinked = status == HTTP_NO_CONTENT || status == HTTP_UNAUTHORIZED;
-    if (!isUnlinked) {
-      Mcbi.LOGGER.warn("mcbi.ai did not unlink the mod: {}", status);
+  // POST /api/mod/unlink.
+  public static UnlinkAnswer parseUnlink(int status, Optional<Duration> retryAfter) {
+    if (status == HTTP_NO_CONTENT || status == HTTP_UNAUTHORIZED) {
+      return new UnlinkAnswer.Unlinked();
     }
-    return isUnlinked;
+    Mcbi.LOGGER.warn("mcbi.ai did not unlink the mod: {}", status);
+    if (status == AccountFailure.HTTP_TOO_MANY_REQUESTS) {
+      return new UnlinkAnswer.TryAgain(retryAfter);
+    }
+    return new UnlinkAnswer.Refused();
   }
 
   static Optional<Boolean> accountsRequired(JsonObject object) {

@@ -27,12 +27,14 @@ public final class AccountLink {
   private final AccountClient client;
   private final AccountState state;
   private final SignInPolling polling;
+  private final Unlinking unlinking;
   private boolean isSigningIn;
 
   public AccountLink(AccountClient client, AccountState state) {
     this.client = client;
     this.state = state;
     this.polling = new SignInPolling(client::collectToken, new SystemWaitClock());
+    this.unlinking = new Unlinking(client::unlink, new SystemWaitClock());
   }
 
   public void register() {
@@ -153,9 +155,9 @@ public final class AccountLink {
     };
   }
 
-  // Runs on the sign-out thread.
+  // Runs on the sign-out thread. The token is kept nowhere else, and goes when the thread ends.
   private void unlink(String token) {
-    if (!client.unlink(token)) {
+    if (!unlinking.run(token)) {
       Minecraft.getInstance()
           .execute(() -> sayError(Component.translatable("mcbi.account.signout.unlink_failed")));
     }

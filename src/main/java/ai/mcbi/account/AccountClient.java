@@ -104,16 +104,16 @@ public final class AccountClient {
     };
   }
 
-  // False unless mcbi.ai answered that it deleted the token.
-  public boolean unlink(String token) {
+  public UnlinkAnswer unlink(String token) {
     if (!canSendSecrets()) {
-      return false;
+      return new UnlinkAnswer.Refused();
     }
     final HttpRequest.Builder request =
         withToken(request(UNLINK), token).POST(HttpRequest.BodyPublishers.noBody());
     return switch (send(UNLINK, request)) {
-      case Reply.Answered answered -> AccountJson.parseUnlink(answered.status());
-      case Reply.Unanswered unanswered -> false;
+      case Reply.Answered answered ->
+          AccountJson.parseUnlink(answered.status(), answered.retryAfter());
+      case Reply.Unanswered unanswered -> new UnlinkAnswer.TryAgain(Optional.empty());
     };
   }
 

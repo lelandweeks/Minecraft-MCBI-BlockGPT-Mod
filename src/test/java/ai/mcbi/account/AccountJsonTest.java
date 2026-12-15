@@ -2,7 +2,6 @@ package ai.mcbi.account;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
 import java.time.Duration;
@@ -153,10 +152,16 @@ class AccountJsonTest {
 
   @Test
   void noContentOrAnUnknownTokenMeansUnlinked() {
-    assertTrue(AccountJson.parseUnlink(204));
-    assertTrue(AccountJson.parseUnlink(401));
-    assertFalse(AccountJson.parseUnlink(200));
-    assertFalse(AccountJson.parseUnlink(503));
+    assertEquals(new UnlinkAnswer.Unlinked(), AccountJson.parseUnlink(204, Optional.empty()));
+    assertEquals(new UnlinkAnswer.Unlinked(), AccountJson.parseUnlink(401, Optional.empty()));
+  }
+
+  @Test
+  void onlyARateLimitOfTheUnlinkIsTriedAgain() {
+    final Optional<Duration> retryAfter = Optional.of(Duration.ofSeconds(30));
+    assertEquals(new UnlinkAnswer.TryAgain(retryAfter), AccountJson.parseUnlink(429, retryAfter));
+    assertEquals(new UnlinkAnswer.Refused(), AccountJson.parseUnlink(200, Optional.empty()));
+    assertEquals(new UnlinkAnswer.Refused(), AccountJson.parseUnlink(503, Optional.empty()));
   }
 
   @Test
