@@ -103,9 +103,6 @@ the screen chosen in the settings, the lower left until you choose another. An E
 ship shows as "End City with Ship" wherever you stand in it. In a lower corner, the list moves up
 while chat is open.
 
-While mcbi.ai requires an MCBI account and you are not signed in, the stack shows nothing, and chat
-says once per game session that it needs an account and how to sign in.
-
 To show or hide the stack, or move it to another corner, open the settings with `/mcbi settings`.
 To turn it on or off with a key, set one for "Show or hide the structure stack" in Options,
 Controls, Key Binds. The mod sets no key for it.
@@ -116,25 +113,14 @@ anywhere else.
 
 ## MCBI account
 
-mcbi.ai can require an MCBI account for the world features: world answers and the structure stack.
-BlockGPT questions, the journal and `/mcbi journal` never need one. While mcbi.ai does not require
-an account, you do not need to sign in.
+mcbi.ai can require an MCBI account for world answers and the structure stack. BlockGPT questions
+and the journal never need one.
 
-Type `/mcbi signin`, or press Sign in in the settings. Chat shows a code, a link to approve it on
-mcbi.ai while you are signed in there, and how long the code lasts. Once you approve it, chat says
-"Signed in as" and your handle. If the connection drops while you approve, or mcbi.ai limits how
-often the mod may ask, the mod waits and keeps trying until the code runs out.
+- `/mcbi signin` shows a code and a link. Approve the code on mcbi.ai to sign in.
+- `/mcbi signout` signs you out and unlinks the mod on mcbi.ai.
 
-Type `/mcbi signout`, or press Sign out in the settings, to sign out. The mod deletes its token from
-`config/mcbi-account.json` at once and asks mcbi.ai to unlink it. If mcbi.ai cannot be reached or
-limits how often the mod may ask, the mod keeps the token in memory and asks up to three times in
-all. If the last try fails, it tells you to unlink the mod on your mcbi.ai account page. Closing the
-game ends the tries.
-
-The token is kept in `config/mcbi-account.json`, with your handle and mcbi.ai's last answer about
-accounts. It is sent only to `https://mcbi.ai/api/mod/`, never logged and never shown. Do not share
-that file: anyone with the token is signed in as you. The mod
-checks it with mcbi.ai when the game starts, and signs you out if mcbi.ai no longer accepts it.
+The settings have a button for both. The mod keeps your sign-in in `config/mcbi-account.json` and
+sends it only to mcbi.ai. Do not share that file: anyone who has it is signed in as you.
 
 ## Settings
 
@@ -166,8 +152,7 @@ When you reach one, the mod says so in chat.
 
 ### Do I need an account?
 
-Not for BlockGPT questions or the journal, and no API key ever. mcbi.ai can require an MCBI account
-for world answers and the structure stack. See [MCBI account](#mcbi-account).
+Not for BlockGPT questions or the journal, and no API key ever. See [MCBI account](#mcbi-account).
 
 ### Does it work on servers?
 
