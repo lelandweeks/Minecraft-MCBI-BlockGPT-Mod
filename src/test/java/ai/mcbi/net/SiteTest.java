@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class SiteTest {
@@ -49,6 +51,24 @@ class SiteTest {
     assertFalse(site("http://127.0.0.1.example.com").canSendSecrets());
     assertFalse(site("http://127.0.0.2:3000").canSendSecrets());
     assertFalse(site("http://mcbi.ai").canSendSecrets());
+  }
+
+  @Test
+  void requestsOverPlainHttpUseHttp11() {
+    assertEquals(Optional.of(HttpClient.Version.HTTP_1_1), requestVersion("http://localhost:3000"));
+    assertEquals(
+        Optional.of(HttpClient.Version.HTTP_1_1), requestVersion("http://staging.example.com"));
+  }
+
+  @Test
+  void requestsOverHttpsLeaveTheVersionToTheClient() {
+    assertEquals(Optional.empty(), requestVersion("https://mcbi.ai"));
+    assertEquals(Optional.empty(), requestVersion("https://localhost:3000"));
+  }
+
+  private static Optional<HttpClient.Version> requestVersion(String address) {
+    final Site site = site(address);
+    return site.request(site.oracleUri()).build().version();
   }
 
   private static Site site(String address) {

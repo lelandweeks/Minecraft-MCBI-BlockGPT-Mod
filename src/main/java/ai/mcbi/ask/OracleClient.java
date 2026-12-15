@@ -69,10 +69,9 @@ public final class OracleClient {
   private HttpRequest request(String question) {
     final var body = new JsonObject();
     body.addProperty("question", question);
-    return HttpRequest.newBuilder(site.oracleUri())
+    return site.request(site.oracleUri())
         .timeout(ANSWER_TIMEOUT)
         .header("Content-Type", "application/json")
-        .header("User-Agent", site.userAgent())
         .POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8))
         .build();
   }

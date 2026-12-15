@@ -3,6 +3,8 @@ package ai.mcbi.net;
 import ai.mcbi.Mcbi;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.Set;
@@ -57,6 +59,13 @@ public record Site(URI address, String userAgent) {
   // endpoint is a path under /api/mod/, such as "settings".
   public URI modUri(String endpoint) {
     return address.resolve(MOD_PATH + endpoint);
+  }
+
+  // Over plain http, HttpClient asks to upgrade to HTTP/2, and some local servers then close the
+  // connection without an answer.
+  public HttpRequest.Builder request(URI uri) {
+    final HttpRequest.Builder request = HttpRequest.newBuilder(uri).header("User-Agent", userAgent);
+    return isHttps() ? request : request.version(HttpClient.Version.HTTP_1_1);
   }
 
   // The account token and the sign-in code go only over https, or over http to this computer

@@ -118,9 +118,7 @@ public final class AccountClient {
   }
 
   private HttpRequest.Builder request(String endpoint) {
-    return HttpRequest.newBuilder(site.modUri(endpoint))
-        .timeout(ANSWER_TIMEOUT)
-        .header("User-Agent", site.userAgent());
+    return site.request(site.modUri(endpoint)).timeout(ANSWER_TIMEOUT);
   }
 
   private static HttpRequest.Builder withToken(HttpRequest.Builder request, String token) {
