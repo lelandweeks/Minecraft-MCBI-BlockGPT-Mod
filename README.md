@@ -69,7 +69,7 @@ world you are in, including the chunks already loaded around you.
 ## World answers
 
 These answer from the journal of the world you are in, in chat. They read only what the journal
-recorded, so they know only chunks loaded while the mod was installed.
+recorded while the mod was installed.
 
 - `/mcbi structures` lists the kinds of structure found in your dimension, nearest first: how many
   of each, and where the nearest one is and how far. The position and distance are the ones the
@@ -78,8 +78,11 @@ recorded, so they know only chunks loaded while the mod was installed.
   to it, rounded down. When you are in it, above it or below it, the answer says so. End Cities
   with a ship are listed as "End City with Ship", apart from other End Cities. An End City
   recorded by an earlier version of the mod counts as an End City until you next load a chunk it
-  reaches, when the mod records whether it has a ship. Structures are recorded only in
-  single-player worlds.
+  reaches, when the mod records whether it has a ship. A structure known from `/locate` or a map
+  has "from /locate" or "from a map" at the end of its line, and is left out once the journal has
+  seen it. On a server the game does not send the mod any structures, so the list there holds only
+  the ones `/locate` named when you typed it. `/locate` does not say whether an End City has a
+  ship, so there every one is listed as an End City.
 - `/mcbi death` shows where and how long ago you last died, and in single-player what killed you.
 - `/mcbi places` lists up to five places where you spend the most time, with the time you spent
   there, how many recorded containers stand there, and how far away they are when you are in the
