@@ -132,6 +132,8 @@
   "mcbi.settings.mcbi_account.signed_in": "Signed in as %s.",
   "mcbi.settings.mcbi_account.signin": "Sign in",
   "mcbi.settings.mcbi_account.signout": "Sign out",
+  "mcbi.settings.share_world_details": "Share with BlockGPT",
+  "mcbi.settings.share_world_details.description": "Lets BlockGPT use your inventory, your biome and how you use your favorite places.",
   "mcbi.settings.save_failed.title": "Settings not saved",
   "mcbi.settings.save_failed": "The settings could not be saved to config/mcbi.json, so they last only until the game closes. Check that the config folder can be written to.",
   "key.category.mcbi.mcbi": "MCBI BlockGPT",

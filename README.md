@@ -122,6 +122,12 @@ and the journal never need one.
 The settings have a button for both. The mod keeps your sign-in in `config/mcbi-account.json` and
 sends it only to mcbi.ai. Do not share that file: anyone who has it is signed in as you.
 
+## Sharing world details
+
+Sharing is off until you turn it on. While you are signed in, set "Share with BlockGPT" to On in the
+settings and press Done. With it off, or while you are signed out, the mod sends nothing about your
+world.
+
 ## Settings
 
 Type `/mcbi settings`, or press the key you set for "Open the MCBI BlockGPT settings" in Key Binds,
@@ -135,7 +141,8 @@ mod has:
 - Structure stack: "Show the stack" and "Corner".
 - Controls: "Keys" opens the game's Key Binds screen.
 - Account, shown only while mcbi.ai requires an account or you are signed in: "MCBI account"
-  signs you in or out at once, without Done.
+  signs you in or out at once, without Done. While you are signed in, "Share with BlockGPT" below
+  it turns [sharing world details](#sharing-world-details) on or off.
 
 Done saves your changes to `config/mcbi.json` and applies them at once. If the file cannot be
 written, a notice in the top right corner of the screen says so, and the changes last until the

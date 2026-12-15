@@ -48,7 +48,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - One question at a time per player. A second `/mcbi` while one is in flight says so in chat and sends nothing.
 - Close the connection once the first paragraph has arrived, so mcbi.ai stops writing the rest.
 - Requests identify the mod and its version in the `User-Agent`.
-- BlockGPT questions send only the question typed. Account requests send only the account token, and only to mcbi.ai's /api/mod/ endpoints. No telemetry and no world data, ever.
+- Without sharing, BlockGPT questions send only the question typed, and account requests send only the account token, and only to mcbi.ai's /api/mod/ endpoints. No telemetry. World details are sent only while the player is signed in and has turned on sharing in settings. Sharing is off until the player turns it on. Every detail that can be sent is listed in the README.
 - The mod makes one request at startup to read the account switch, plus one to check the saved token when the player is signed in.
 - Never write question or answer text to the log.
 

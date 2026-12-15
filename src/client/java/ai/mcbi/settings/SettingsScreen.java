@@ -140,8 +140,10 @@ public final class SettingsScreen extends Screen {
       addSection(built, section, columnWidth, spaceAboveHeading);
       spaceAboveHeading = SPACE_ABOVE_HEADING;
     }
-    if (account.isAccountsRequired() || account.handle().isPresent()) {
-      addSection(built, SettingsList.ACCOUNT, columnWidth, SPACE_ABOVE_HEADING);
+    if (account.handle().isPresent()) {
+      addSection(built, SettingsList.SIGNED_IN_ACCOUNT, columnWidth, SPACE_ABOVE_HEADING);
+    } else if (account.isAccountsRequired()) {
+      addSection(built, SettingsList.SIGNED_OUT_ACCOUNT, columnWidth, SPACE_ABOVE_HEADING);
     }
     return built;
   }
