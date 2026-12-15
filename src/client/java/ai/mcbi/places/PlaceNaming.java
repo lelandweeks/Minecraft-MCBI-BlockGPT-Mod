@@ -10,6 +10,7 @@ import ai.mcbi.journal.Journal;
 import ai.mcbi.journal.JournalStore;
 import ai.mcbi.journal.OpenJournal;
 import ai.mcbi.journal.Place;
+import ai.mcbi.share.PlayerDetails;
 import ai.mcbi.share.WorldSharing;
 import ai.mcbi.structures.StructureNames;
 import java.nio.file.Path;
@@ -46,13 +47,20 @@ public final class PlaceNaming {
     if (token.isEmpty()) {
       return open ->
           FavoritePlacesAnswer.describePlaces(
-              favorites(open.journal()), SavedPlaceNames.NONE, player);
+              favorites(open.journal()), place -> Optional.empty(), player);
     }
+    final var types =
+        new DimensionTypes(
+            player.dimension(), PlayerDetails.dimensionType(Minecraft.getInstance().level));
     return open -> {
       // Runs after the list is on its way to chat.
-      store.run(() -> prepareRequest(open, token));
-      return describeWithNames(open, player);
+      store.run(() -> prepareRequest(open, types, token));
+      return describeWithNames(open, types, player);
     };
+  }
+
+  private static List<PlaceKey> keys(List<FavoritePlace> places, DimensionTypes types) {
+    return places.stream().map(types::keyOf).flatMap(Optional::stream).toList();
   }
 
   private static List<FavoritePlace> favorites(Journal journal) {
@@ -60,12 +68,14 @@ public final class PlaceNaming {
   }
 
   // Journal thread.
-  private List<ChatText> describeWithNames(OpenJournal open, Place player) {
+  private List<ChatText> describeWithNames(OpenJournal open, DimensionTypes types, Place player) {
     final List<FavoritePlace> places = favorites(open.journal());
     final SavedPlaceNames saved = PlaceNamesFile.read(open.folder()).orElse(SavedPlaceNames.NONE);
     final List<ChatText> lines =
-        new ArrayList<>(FavoritePlacesAnswer.describePlaces(places, saved, player));
-    if (!hasSaidWhoNames && saved.hasNameAmong(places)) {
+        new ArrayList<>(
+            FavoritePlacesAnswer.describePlaces(
+                places, place -> types.keyOf(place).flatMap(saved::nameOf), player));
+    if (!hasSaidWhoNames && saved.hasNameAmong(keys(places, types))) {
       hasSaidWhoNames = true;
       lines.add(
           new ChatText.Note(new ChatText.Translated("mcbi.answers.favorite_places.suggested")));
@@ -74,20 +84,30 @@ public final class PlaceNaming {
   }
 
   // Journal thread. Nothing is sent unless the time is saved first, so neither a failed request nor
-  // a file that cannot be written leads to another request the same day.
-  private void prepareRequest(OpenJournal open, Optional<String> token) {
-    final List<FavoritePlace> places = favorites(open.journal());
+  // a file that cannot be written leads to another request the same day. A place whose dimension
+  // type is not known is left out.
+  private void prepareRequest(OpenJournal open, DimensionTypes types, Optional<String> token) {
+    final List<FavoritePlace> places =
+        favorites(open.journal()).stream()
+            .filter(place -> types.typeOf(place.dimension()).isPresent())
+            .toList();
+    final List<PlaceKey> keys = keys(places, types);
     final Instant now = Instant.now();
     final Optional<SavedPlaceNames> due =
-        PlaceNamesFile.read(open.folder()).filter(saved -> saved.isRequestDue(token, places, now));
+        PlaceNamesFile.read(open.folder()).filter(saved -> saved.isRequestDue(token, keys, now));
     if (due.isEmpty() || !PlaceNamesFile.write(open.folder(), due.get().withRequestAt(now))) {
       return;
     }
     final List<PlaceDetails> details =
         places.stream()
-            .map(place -> PlaceDetails.describe(place, open.journal(), structureNames))
+            .map(place ->
+                PlaceDetails.describe(
+                    place,
+                    types.typeOf(place.dimension()).orElseThrow(),
+                    open.journal(),
+                    structureNames))
             .toList();
-    Minecraft.getInstance().execute(() -> send(new Unnamed(open.folder(), places, details)));
+    Minecraft.getInstance().execute(() -> send(new Unnamed(open.folder(), keys, details)));
   }
 
   // Client thread. Sharing may have been turned off since the list was asked for.
@@ -119,7 +139,7 @@ public final class PlaceNaming {
   }
 
   // The places of one world as the journal held them when the player asked for the list.
-  private record Unnamed(Path folder, List<FavoritePlace> places, List<PlaceDetails> details) {}
+  private record Unnamed(Path folder, List<PlaceKey> places, List<PlaceDetails> details) {}
 
   public record Services(
       JournalStore store,

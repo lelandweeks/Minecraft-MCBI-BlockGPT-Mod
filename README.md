@@ -135,11 +135,11 @@ sends your account token and:
 - with each question: your game version, dimension type and biome, the id of the item in your main
   hand, and how many of each item id you carry, armor and offhand included
 - when you list your favorite places, at most once a day for each world, so BlockGPT can name them:
-  each place's dimension id, the time you spent there, how many containers of each kind stand there,
-  the 20 most common items in them with their counts, its biomes and its kinds of structure
+  each place's dimension type, the time you spent there, how many containers of each kind stand
+  there, the 20 most common items in them with their counts, its biomes and its kinds of structure
 
-It never sends coordinates, the server's address, or your items' custom names and enchantments. On
-some servers a dimension id is the world's name.
+It never sends coordinates, a world's name, the server's address, or your items' custom names and
+enchantments.
 
 With sharing on, mcbi.ai saves your question and its answer to your account. It does not keep your
 inventory or the other details.

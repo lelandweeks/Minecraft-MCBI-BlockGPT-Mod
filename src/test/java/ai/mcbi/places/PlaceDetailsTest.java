@@ -30,6 +30,8 @@ import org.junit.jupiter.api.Test;
 class PlaceDetailsTest {
   private static final StructureNames NAMES = StructureNames.load();
   private static final String OVERWORLD = "minecraft:overworld";
+  private static final String BASE_DIMENSION = "minecraft:steves_world";
+  private static final DimensionTypes TYPES = new DimensionTypes(BASE_DIMENSION, OVERWORLD);
   private static final String NETHER = "minecraft:the_nether";
   private static final Instant TIME = Instant.parse("2026-12-13T10:15:30Z");
 
@@ -38,11 +40,13 @@ class PlaceDetailsTest {
   private static final int BASE_BLOCK = BASE_CHUNK * 16;
 
   @Test
-  void theRequestCountsContainersAndItemsAndHoldsNoPosition() throws IOException {
+  void theRequestCountsContainersAndItemsAndHoldsNoPositionOrDimensionId() throws IOException {
     final Journal journal = sampleJournal();
     final List<PlaceDetails> details =
         favorites(journal).stream()
-            .map(place -> PlaceDetails.describe(place, journal, NAMES))
+            .map(place ->
+                PlaceDetails.describe(
+                    place, TYPES.typeOf(place.dimension()).orElseThrow(), journal, NAMES))
             .toList();
 
     try (var server = new RecordingServer("503 Unavailable\n{\"error\": \"unavailable\"}")) {
@@ -72,6 +76,7 @@ class PlaceDetailsTest {
               + "User-Agent: test-agent\r\n\r\n"
               + body,
           request);
+      assertFalse(request.contains("steves_world"), request);
       assertFalse(body.contains("80"), body);
       assertFalse(body.contains("50"), body);
     }
@@ -90,7 +95,7 @@ class PlaceDetailsTest {
             TIME, List.of(new Place(OVERWORLD, 1, 64, 1)), "minecraft:chest", items));
 
     final List<ItemCount> sent =
-        PlaceDetails.describe(favorites(journal).getFirst(), journal, NAMES).items();
+        PlaceDetails.describe(favorites(journal).getFirst(), OVERWORLD, journal, NAMES).items();
 
     assertEquals(20, sent.size());
     assertEquals(new ItemCount("test:item_34", 34), sent.getFirst());
@@ -99,8 +104,8 @@ class PlaceDetailsTest {
 
   private static Journal sampleJournal() {
     final var journal = new Journal();
-    journal.apply(time(OVERWORLD, BASE_CHUNK, 4800));
-    journal.apply(time(OVERWORLD, BASE_CHUNK + 1, 600));
+    journal.apply(time(BASE_DIMENSION, BASE_CHUNK, 4800));
+    journal.apply(time(BASE_DIMENSION, BASE_CHUNK + 1, 600));
     journal.apply(time(NETHER, BASE_CHUNK, 700));
     journal.apply(chunk(BASE_CHUNK, "minecraft:plains"));
     journal.apply(chunk(BASE_CHUNK + 1, "minecraft:forest", "minecraft:plains"));
@@ -135,14 +140,14 @@ class PlaceDetailsTest {
   }
 
   private static ChunkLoaded chunk(int x, String... biomes) {
-    return new ChunkLoaded(TIME, OVERWORLD, x, BASE_CHUNK, List.of(biomes));
+    return new ChunkLoaded(TIME, BASE_DIMENSION, x, BASE_CHUNK, List.of(biomes));
   }
 
   // offset is how many blocks east of the base's corner the container stands.
   private static ContainerContents container(String block, int offset, StoredItem... items) {
     return new ContainerContents(
         TIME,
-        List.of(new Place(OVERWORLD, BASE_BLOCK + offset, 64, BASE_BLOCK)),
+        List.of(new Place(BASE_DIMENSION, BASE_BLOCK + offset, 64, BASE_BLOCK)),
         block,
         Arrays.asList(items));
   }
@@ -155,7 +160,7 @@ class PlaceDetailsTest {
     return new StructureSighting(
         TIME,
         id,
-        OVERWORLD,
+        BASE_DIMENSION,
         minX >> 4,
         BASE_CHUNK,
         new BlockBox(minX, 60, BASE_BLOCK, maxX, 80, BASE_BLOCK + 10),

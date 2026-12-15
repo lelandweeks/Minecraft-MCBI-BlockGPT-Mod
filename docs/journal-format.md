@@ -170,10 +170,14 @@ missing file, or one that does not match this table, holds no names, and the nex
 | --- | --- | --- |
 | `schema_version` | integer | `1`. |
 | `last_request` | time | When the mod last asked mcbi.ai to name places in this world, whether or not an answer came. Missing when it never did. |
-| `names` | list | One object per named place: `dimension` and chunk `x` and `z` of the chunk the place had the most time in, `name`, and `kind`. |
+| `names` | list | One object per named place: `dimension_type`, the id of its dimension's type such as `minecraft:overworld`, chunk `x` and `z` of the chunk the place had the most time in, `name`, and `kind`. |
 
 A `name` is 1 to 24 letters, digits, spaces, hyphens and apostrophes, and not only spaces. A `kind` is one of `base`,
 `mine`, `farm`, `storage`, `village`, `portal`, `outpost` and `other`.
+
+The game tells the client the type of only the dimension the player is in. The Overworld, the Nether
+and the End have types with their own ids. A place in any other dimension is named, and shows its
+name, only when the player lists their places from inside that dimension.
 
 ## Settings
 

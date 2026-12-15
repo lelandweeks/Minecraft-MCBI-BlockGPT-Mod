@@ -2,17 +2,19 @@ package ai.mcbi.answers;
 
 import ai.mcbi.journal.Place;
 import ai.mcbi.places.PlaceName;
-import ai.mcbi.places.SavedPlaceNames;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 
 public final class FavoritePlacesAnswer {
   private FavoritePlacesAnswer() {}
 
   public static List<ChatText> describePlaces(
-      List<FavoritePlace> places, SavedPlaceNames names, Place player) {
+      List<FavoritePlace> places,
+      Function<FavoritePlace, Optional<PlaceName>> names,
+      Place player) {
     if (places.isEmpty()) {
       return List.of(
           new ChatText.Translated(
@@ -23,7 +25,7 @@ public final class FavoritePlacesAnswer {
     lines.add(new ChatText.Translated("mcbi.answers.favorite_places.header"));
     for (int i = 0; i < places.size(); i++) {
       final FavoritePlace place = places.get(i);
-      lines.add(describePlace(i + 1, place, names.nameOf(place), player));
+      lines.add(describePlace(i + 1, place, names.apply(place), player));
     }
     return lines;
   }

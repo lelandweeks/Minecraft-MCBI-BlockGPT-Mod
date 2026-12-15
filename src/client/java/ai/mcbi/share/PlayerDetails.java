@@ -21,11 +21,15 @@ public final class PlayerDetails {
     final Level level = player.level();
     return new WorldDetails(
         SharedConstants.getCurrentVersion().name(),
-        // Not the dimension's own id, which on some servers is the world's name.
-        level.dimensionTypeRegistration().getRegisteredName(),
+        dimensionType(level),
         biome(level, player.blockPosition()),
         ItemCounts.itemId(player.getMainHandItem()),
         ItemCounts.addUp(stacks(player.getInventory())));
+  }
+
+  // Sent in place of the dimension's own id, which on some servers is the world's name.
+  public static String dimensionType(Level level) {
+    return level.dimensionTypeRegistration().getRegisteredName();
   }
 
   // Empty while the player's chunk is loading, when the game answers plains for any place.

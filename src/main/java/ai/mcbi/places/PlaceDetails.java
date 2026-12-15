@@ -28,10 +28,12 @@ import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
-// What is sent about one favorite place so BlockGPT can name it. Never a position. README.md lists
-// every field; change both together.
+// What is sent about one favorite place so BlockGPT can name it. Never a position or
+// the dimension's id, which on some servers is the world's name. README.md lists every field;
+// change
+// both together.
 public record PlaceDetails(
-    String dimension,
+    String dimensionType,
     long seconds,
     SortedMap<String, Integer> containers,
     List<ItemCount> items,
@@ -50,7 +52,8 @@ public record PlaceDetails(
     structures = List.copyOf(structures);
   }
 
-  public static PlaceDetails describe(FavoritePlace place, Journal journal, StructureNames names) {
+  public static PlaceDetails describe(
+      FavoritePlace place, String dimensionType, Journal journal, StructureNames names) {
     final List<ContainerContents> containers =
         FavoritePlaces.containersIn(place.chunks(), journal.containers());
     final SortedMap<String, Integer> containersByBlock = new TreeMap<>();
@@ -58,7 +61,7 @@ public record PlaceDetails(
       containersByBlock.merge(container.blockId(), 1, Integer::sum);
     }
     return new PlaceDetails(
-        place.dimension(),
+        dimensionType,
         place.seconds(),
         containersByBlock,
         mostCommonItems(containers),
@@ -76,7 +79,7 @@ public record PlaceDetails(
     final var groupKeys = new JsonArray();
     structures.forEach(groupKeys::add);
     final var object = new JsonObject();
-    object.addProperty("dimension", dimension);
+    object.addProperty("dimension", dimensionType);
     object.addProperty("seconds", seconds);
     object.add("containers", containerCounts);
     object.add("items", itemCounts);
