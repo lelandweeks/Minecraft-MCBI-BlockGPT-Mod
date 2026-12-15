@@ -1,6 +1,7 @@
 package ai.mcbi.account;
 
 import ai.mcbi.Mcbi;
+import ai.mcbi.net.RetryAfter;
 import ai.mcbi.net.Site;
 import com.google.gson.JsonObject;
 import java.io.IOException;
@@ -87,7 +88,8 @@ public final class AccountClient {
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8));
     return switch (send(TOKEN, request)) {
-      case Reply.Answered answered -> AccountJson.parseToken(answered.status(), answered.body());
+      case Reply.Answered answered ->
+          AccountJson.parseToken(answered.status(), answered.body(), answered.retryAfter());
       case Reply.Unanswered unanswered -> new TokenAnswer.Failed(unanswered.failure());
     };
   }
@@ -159,7 +161,8 @@ public final class AccountClient {
     try {
       final HttpResponse<String> answered =
           response.get(ANSWER_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
-      return new Reply.Answered(answered.statusCode(), answered.body());
+      return new Reply.Answered(
+          answered.statusCode(), answered.body(), RetryAfter.read(answered.headers()));
     } catch (TimeoutException exception) {
       response.cancel(true);
       Mcbi.LOGGER.warn("mcbi.ai's /api/mod/{} took longer than {}", endpoint, ANSWER_TIMEOUT);
@@ -186,7 +189,7 @@ public final class AccountClient {
   }
 
   private sealed interface Reply {
-    record Answered(int status, String body) implements Reply {
+    record Answered(int status, String body, Optional<Duration> retryAfter) implements Reply {
       // A record's own toString would print the body, which can hold the token.
       @Override
       public String toString() {

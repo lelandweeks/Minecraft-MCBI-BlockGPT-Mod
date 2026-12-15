@@ -85,12 +85,16 @@ public final class AccountJson {
   }
 
   // POST /api/mod/token.
-  public static TokenAnswer parseToken(int status, String body) {
+  public static TokenAnswer parseToken(int status, String body, Optional<Duration> retryAfter) {
     if (status == HTTP_OK) {
       return parseObject(body)
           .flatMap(AccountJson::credentials)
           .<TokenAnswer>map(TokenAnswer.Approved::new)
           .orElseGet(AccountJson::unreadableToken);
+    }
+    if (status == AccountFailure.HTTP_TOO_MANY_REQUESTS) {
+      Mcbi.LOGGER.warn("mcbi.ai limited how often the sign-in may ask; asking again later");
+      return new TokenAnswer.RateLimited(retryAfter);
     }
     final Optional<String> error = errorCode(body);
     return switch (error.orElse("")) {

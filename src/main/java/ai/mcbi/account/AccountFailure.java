@@ -15,7 +15,7 @@ public enum AccountFailure {
   TIMED_OUT,
   UNEXPECTED;
 
-  private static final int HTTP_TOO_MANY_REQUESTS = 429;
+  static final int HTTP_TOO_MANY_REQUESTS = 429;
 
   // Error names from mcbi.ai's /api/mod/ endpoints. Rate limits answer 429, as /api/oracle does.
   public static AccountFailure forError(int status, Optional<String> error) {

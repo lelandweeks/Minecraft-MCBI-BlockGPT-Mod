@@ -99,7 +99,7 @@ class AccountJsonTest {
   void readsTheApprovedToken() {
     assertEquals(
         new TokenAnswer.Approved(new Credentials("mt_Zk81-qR", "steve")),
-        AccountJson.parseToken(200, "{\"token\": \"mt_Zk81-qR\", \"handle\": \"steve\"}"));
+        parseToken(200, "{\"token\": \"mt_Zk81-qR\", \"handle\": \"steve\"}"));
   }
 
   @Test
@@ -108,24 +108,28 @@ class AccountJsonTest {
     assertEquals(new TokenAnswer.SlowDown(), token(400, "slow_down"));
     assertEquals(new TokenAnswer.Failed(AccountFailure.EXPIRED), token(400, "expired_token"));
     assertEquals(new TokenAnswer.Failed(AccountFailure.DENIED), token(400, "access_denied"));
-    assertEquals(new TokenAnswer.Failed(AccountFailure.RATE_LIMITED), token(429, "rate-limited"));
     assertEquals(new TokenAnswer.Failed(AccountFailure.UNEXPECTED), token(400, "invalid_grant"));
+  }
+
+  @Test
+  void aRateLimitOfTheTokenEndpointKeepsItsWait() {
+    final Optional<Duration> retryAfter = Optional.of(Duration.ofSeconds(30));
+    assertEquals(
+        new TokenAnswer.RateLimited(retryAfter),
+        AccountJson.parseToken(429, "{\"error\": \"rate-limited\"}", retryAfter));
+    assertEquals(new TokenAnswer.RateLimited(Optional.empty()), parseToken(429, HTML));
   }
 
   @Test
   void aTokenOfAnotherShapeIsUnexpected() {
     final var unexpected = new TokenAnswer.Failed(AccountFailure.UNEXPECTED);
-    assertEquals(unexpected, AccountJson.parseToken(200, "{\"token\": \"mt_Zk81-qR\"}"));
-    assertEquals(
-        unexpected, AccountJson.parseToken(200, "{\"token\": \"\", \"handle\": \"steve\"}"));
-    assertEquals(
-        unexpected, AccountJson.parseToken(200, "{\"token\": \"a b\", \"handle\": \"steve\"}"));
-    assertEquals(
-        unexpected, AccountJson.parseToken(200, "{\"token\": \"ab\", \"handle\": \"a\\nb\"}"));
-    assertEquals(
-        unexpected, AccountJson.parseToken(200, "{\"token\": \"ab\", \"handle\": \"\u00A7cred\"}"));
-    assertEquals(unexpected, AccountJson.parseToken(200, HTML));
-    assertEquals(unexpected, AccountJson.parseToken(400, HTML));
+    assertEquals(unexpected, parseToken(200, "{\"token\": \"mt_Zk81-qR\"}"));
+    assertEquals(unexpected, parseToken(200, "{\"token\": \"\", \"handle\": \"steve\"}"));
+    assertEquals(unexpected, parseToken(200, "{\"token\": \"a b\", \"handle\": \"steve\"}"));
+    assertEquals(unexpected, parseToken(200, "{\"token\": \"ab\", \"handle\": \"a\\nb\"}"));
+    assertEquals(unexpected, parseToken(200, "{\"token\": \"ab\", \"handle\": \"\u00A7cred\"}"));
+    assertEquals(unexpected, parseToken(200, HTML));
+    assertEquals(unexpected, parseToken(400, HTML));
   }
 
   @Test
@@ -163,6 +167,10 @@ class AccountJsonTest {
   }
 
   private static TokenAnswer token(int status, String error) {
-    return AccountJson.parseToken(status, "{\"error\": \"" + error + "\"}");
+    return parseToken(status, "{\"error\": \"" + error + "\"}");
+  }
+
+  private static TokenAnswer parseToken(int status, String body) {
+    return AccountJson.parseToken(status, body, Optional.empty());
   }
 }

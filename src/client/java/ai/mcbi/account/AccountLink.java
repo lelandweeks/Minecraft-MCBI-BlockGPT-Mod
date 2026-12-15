@@ -32,7 +32,7 @@ public final class AccountLink {
   public AccountLink(AccountClient client, AccountState state) {
     this.client = client;
     this.state = state;
-    this.polling = new SignInPolling(client);
+    this.polling = new SignInPolling(client::collectToken, new SystemWaitClock());
   }
 
   public void register() {

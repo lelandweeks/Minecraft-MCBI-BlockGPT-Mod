@@ -122,8 +122,8 @@ an account, you do not need to sign in.
 
 Type `/mcbi signin`, or press Sign in in the settings. Chat shows a code, a link to approve it on
 mcbi.ai while you are signed in there, and how long the code lasts. Once you approve it, chat says
-"Signed in as" and your handle. If the connection drops while you approve, the mod keeps trying
-until the code runs out. Type `/mcbi signout`, or press Sign out in the settings, to sign
+"Signed in as" and your handle. If the connection drops while you approve, or mcbi.ai limits how
+often the mod may ask, the mod waits and keeps trying until the code runs out. Type `/mcbi signout`, or press Sign out in the settings, to sign
 out. The mod then asks mcbi.ai to unlink it, and deletes its token on your computer whatever the
 answer.
 
