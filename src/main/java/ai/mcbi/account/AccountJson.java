@@ -133,6 +133,17 @@ public final class AccountJson {
     return new UnlinkAnswer.Refused();
   }
 
+  public static String errorName(String body) {
+    return loggedName(errorCode(body));
+  }
+
+  // Safe to log: other text in a reply can repeat what the request held.
+  public static String loggedName(Optional<String> error) {
+    return error
+        .filter(name -> LOGGED_ERROR_NAME.matcher(name).matches())
+        .orElse("(no error name)");
+  }
+
   static Optional<Boolean> accountsRequired(JsonObject object) {
     return booleanField(object, ACCOUNTS_REQUIRED);
   }
@@ -192,11 +203,5 @@ public final class AccountJson {
 
   private static Optional<String> errorCode(String body) {
     return parseObject(body).flatMap(object -> stringField(object, ERROR));
-  }
-
-  private static String errorName(String body) {
-    return errorCode(body)
-        .filter(name -> LOGGED_ERROR_NAME.matcher(name).matches())
-        .orElse("(no error name)");
   }
 }

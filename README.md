@@ -38,14 +38,15 @@ When the game starts, the mod asks `https://mcbi.ai/api/mod/settings` whether mc
 MCBI account for the world features. That request carries nothing but the `User-Agent`. Apart from
 that and signing in, the mod sends nothing until you type `/mcbi`. Then it sends the question you
 typed to `https://mcbi.ai/api/oracle` and nothing else: no account, no player name, no world or game
-data, no telemetry. The request names the mod and its version in its `User-Agent`. The mod closes the
-connection once the first paragraph has arrived, or once BlockGPT asks for an answer from your
-journal.
+data, no telemetry. The one exception is [sharing world details](#sharing-world-details), which is
+off until you turn it on. The request names the mod and its version in its `User-Agent`. The mod
+closes the connection once the first paragraph has arrived, or once BlockGPT asks for an answer from
+your journal.
 
 Signing in links the mod to an MCBI account and sends nothing from the game.
 
-mcbi.ai keeps the questions it is asked, with their answers, for 90 days, and nothing about who
-asked them. Answers are written by AI and can be wrong.
+mcbi.ai keeps the questions it is asked, with their answers, for 90 days. Without sharing, a
+question holds nothing about who asked it. Answers are written by AI and can be wrong.
 
 ## World journal
 
@@ -126,7 +127,19 @@ sends it only to mcbi.ai. Do not share that file: anyone who has it is signed in
 
 Sharing is off until you turn it on. While you are signed in, set "Share with BlockGPT" to On in the
 settings and press Done. With it off, or while you are signed out, the mod sends nothing about your
-world.
+world. The setting is kept when you sign out, so sharing starts again when you or anyone else signs
+in.
+
+With sharing on, each question you ask carries your account token and:
+
+- your game version
+- the type of dimension and, once the world around you has loaded, the biome you are in, by id
+- the id of the item in your main hand, if there is one
+- your inventory, hotbar, armor and offhand: how many of each item id you carry
+
+A question never holds coordinates, the server's address, or any names, enchantments or other data
+on your items. It does not hold your player name. If mcbi.ai no longer accepts the token, the mod
+signs you out. A question is then asked once more without the token and the details.
 
 ## Settings
 

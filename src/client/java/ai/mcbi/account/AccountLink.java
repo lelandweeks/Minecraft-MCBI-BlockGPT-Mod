@@ -91,6 +91,11 @@ public final class AccountLink {
     }
   }
 
+  // Signs out after mcbi.ai answered 401 to a request that carried token. Any thread.
+  public void tokenRefused(String token) {
+    Minecraft.getInstance().execute(() -> applyCheck(token, new AccountCheck.TokenInvalid()));
+  }
+
   private void checkAtStartup(Minecraft minecraft) {
     final Optional<String> token = state.credentials().map(Credentials::token);
     Thread.ofVirtual().name("mcbi-account-startup").start(() -> runStartupChecks(minecraft, token));
@@ -108,7 +113,7 @@ public final class AccountLink {
     minecraft.execute(() -> applyCheck(token.get(), check));
   }
 
-  // The player may have signed out, or in again, while the check ran.
+  // The player may have signed out, or in again, while the request ran.
   private void applyCheck(String token, AccountCheck check) {
     if (!state.credentials().map(Credentials::token).equals(Optional.of(token))) {
       return;
