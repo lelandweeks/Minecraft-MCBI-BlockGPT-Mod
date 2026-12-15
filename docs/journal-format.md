@@ -8,7 +8,7 @@ The mod keeps one journal folder per world. This page describes schema version 5
 | --- | --- |
 | Single-player | `mcbi/journal/` inside the world's save folder, so it moves with the world |
 | Server | `mcbi/journal/server_<address>/` in the game folder, the address as it is saved in the server list, lowercased |
-| Realm | `mcbi/journal/realm_<name>/` in the game folder. The game tells the client a Realm's name but not its id, so renaming a Realm starts a new journal. |
+| Realm | `mcbi/journal/realm_<name>/` in the game folder. Renaming a Realm starts a new journal. |
 
 In folder names, letters, digits, `.`, `_` and `-` are kept as they are. Every other character is
 written as `%` and two hex digits for each of its UTF-8 bytes, so `play.example.com:25566`
@@ -26,21 +26,19 @@ Applying every line of `events.jsonl` in order gives the same journal as `state.
 the lines it does not reflect and writes it again. A last line without a line break was cut off
 mid-write and is removed.
 
-A reader must refuse a line or a state whose `schema_version` is higher than the one it knows. The
-mod does so and leaves both files untouched.
+## Versions
 
-A reader reads every lower version it knows: the mod reads versions 2 to 5, and no released
-mod wrote version 1. Later lines and the state are written at version 5, so one `events.jsonl` can
-hold lines of several versions.
+Every line and state names its `schema_version`. A reader must refuse a line or a state whose
+version is higher than the one it knows. The mod does so and leaves both files untouched.
 
-- Version 3 added `chunk_time` lines and the state's `chunk_seconds`. A version 2 journal reads as
-  one with no time recorded.
-- Version 4 added `has_ship` to End Cities. An End City from a version 2 or 3 line or state reads
-  as one without ship information. A `has_ship` in a version 2 or 3 line or state makes the journal
-  invalid.
-- Version 5 added `structure_located` lines and the state's `located_structures`. An older journal
-  reads as one with no structure located. A `structure_located` line of an older version makes the
-  journal invalid.
+The mod reads versions 2 to 5, and writes version 5. One `events.jsonl` can hold lines of several
+versions.
+
+| Version | Adds | In a lower version |
+| --- | --- | --- |
+| 3 | `chunk_time` lines and the state's `chunk_seconds` | No time is recorded. |
+| 4 | `has_ship` on End Cities | Whether an End City has a ship is not known. A `has_ship` makes the journal invalid. |
+| 5 | `structure_located` lines and the state's `located_structures` | No structure is located. A `structure_located` line makes the journal invalid. |
 
 ## Event lines
 
@@ -100,7 +98,7 @@ Fields.
 | `source` | string | Where the game named the structure: `locate` for the answer to `/locate`, `map` for a map. |
 | `start_chunk` | object | `x` and `z` of the chunk the structure starts in. Times 16, they are the block position the game's `/locate` command shows for it; for buried treasure `/locate` adds 9 to both. |
 | `box` | object | `min_x`, `min_y`, `min_z`, `max_x`, `max_y`, `max_z`: the block box around all its pieces, both corners included. |
-| `has_ship` | boolean | On `minecraft:end_city` only: whether one of its pieces is the ship, which makes it an End City with Ship. Missing on an End City recorded before version 4, and on every other structure. |
+| `has_ship` | boolean | On `minecraft:end_city` only: whether one of its pieces is the ship. Missing on an End City recorded before version 4, and on every other structure. |
 | `place`, `from`, `to` | place | A block position: `dimension`, and `x`, `y`, `z` block coordinates. |
 | `places` | list of place | The container's block, or both halves of a double chest. Never empty. |
 | `block` | string | Block id, such as `minecraft:chest`. |
@@ -108,51 +106,42 @@ Fields.
 | `chunk_seconds` | list of chunk time | In a `chunk_time` line, the chunks the player spent time in since the last such line. In the state, the totals. |
 | chunk time | object | `dimension`, chunk `x` and `z`, and `seconds`, a whole number above 0. In a line, the part of a second left in a chunk carries to the next line, and is dropped when the player leaves the world. |
 
-A seen structure is identified by its id, dimension and start chunk. `structure_seen` is read from
-the single-player world on the player's computer and never written on a server.
-
-A located structure is one the game named with a position. It is never worked out from blocks, and
-it comes from two sources:
-
-- `locate`: the game's answer to `/locate structure`, read from the parts of the message, not its
-  text. For a tag the game answers with the tag and the structure it found; the tag is recorded.
-  The dimension is the one the player is in when the answer arrives. An answer is recorded only
-  when it names what the player's own `/locate structure` asked for, in the dimension they asked in,
-  and they typed no command but `/locate structure` since, because `/execute in` can run `/locate` in another dimension and the answer does not say which.
-- `map`: an explorer map in the player's inventory, in single-player only. The dimension is the one
-  in the world's own map data. A server does not send a map's dimension to the client, so nothing is
-  recorded from maps there. The map's item and its marker must be a pair the game makes, such as a
-  Desert Village Map with the desert village marker. An Abandoned Camp Map is recorded only when its
-  name is one the game gives it, such as Swamp Camp Map, since the name alone tells camps apart.
-  The structure must also start at that position in the world, since a data pack or the upgrade
-  of an older map can put the same item and marker on a map to another structure.
-  Other maps record nothing.
+A seen structure is identified by its id, dimension and start chunk. `structure_seen` is written
+only in single-player.
 
 The client looks up the structures reaching each chunk the first time it loads in a session. An
 End City recorded without `has_ship` is recorded again, with it, by the next such lookup that finds
-it. The journal keeps the time the city was first seen. A city with `has_ship` is never recorded
-again.
+it. The journal keeps the time the city was first seen.
 
-A death's place is where the game says the player died, as it reports it for the recovery compass.
-In single-player it comes from the world on the player's computer, with `cause`, the damage type id
-such as `minecraft:fall`, and `killer`, the entity type id of what dealt it such as
-`minecraft:zombie`, missing when nothing did. On a server only the place is known.
+A `structure_located` line has one of two sources:
+
+- `locate`: the game's answer to `/locate structure`. For a tag, the tag is recorded, not the
+  structure found. The dimension is the one the player is in when the answer arrives. An answer is
+  recorded only when it names what the player's own `/locate structure` asked for, in the dimension
+  they asked in, and they typed no command but `/locate structure` since: `/execute in` can run
+  `/locate` in another dimension, and the answer does not say which.
+- `map`: an explorer map in the player's inventory, in single-player only, since a server does not
+  send a map's dimension. The dimension is the map's own. The map's item and marker must be a pair
+  the game makes, such as a Desert Village Map with the desert village marker, and the structure
+  must start at that position in the world. An Abandoned Camp Map must also have a name the game
+  gives it, such as Swamp Camp Map.
+
+A death's place is the one the game reports for the recovery compass. In single-player the line also
+holds `cause`, the damage type id such as `minecraft:fall`, and `killer`, the entity type id of what
+dealt it such as `minecraft:zombie`, missing when nothing did.
+
 A portal trip's `from` is the player's block position just before the trip, and `to` their block
 position once the new dimension has loaded. A trip is recorded when the player, standing in a
 nether portal, moves into or out of the Nether alive.
 
 ## Containers
 
-In single-player the place and block come from the world on the player's computer, which knows
-which block the open container belongs to. On a server the game does not say, so they come from
-the block the player clicked just before the container opened, and only when that container's
-kind of screen is one the block opens: a chest screen for a chest, trapped chest, copper chest or
-barrel, a shulker box screen for a shulker box, and so on. Otherwise nothing is recorded. The
-clicked block is forgotten when the player clicks an entity or sends a command, since either can
-open a screen that is not the block's.
+In single-player the place and block come from the world on the player's computer. On a server they
+come from the block the player clicked just before the container opened, and only when that block
+opens that kind of screen. Otherwise nothing is recorded. The clicked block is forgotten when the
+player clicks an entity or sends a command, since either can open another screen.
 
-A double chest lists both halves, read from the chest's own state saying whether it is joined and
-on which side. The halves are in the same order whichever one was opened.
+A double chest lists both halves, in the same order whichever one was opened.
 
 A new record replaces every record that shares one of its places, so a chest that was joined or
 split replaces its old record. Contents equal to the current record are not logged again.
@@ -167,7 +156,7 @@ chest, and both of these hold:
   not, since anti-xray plugins swap a hidden block for stone or ore only while it is covered on
   every side
 
-The ender chest is one record per world. It is not counted among containers.
+The ender chest is one record per world, apart from the containers.
 
 ## Items
 
@@ -178,31 +167,27 @@ example:
 { "id": "minecraft:diamond_sword", "count": 1, "components": { "minecraft:enchantments": { "minecraft:sharpness": 5 } } }
 ```
 
-The format belongs to the game and changes between game versions. A line's or state's
-`data_version` says which version wrote it. When the mod reads items written at an older data
-version, it upgrades them through the game's data fixer. Items from a newer data version are kept
-as they are.
+The format changes between game versions, and `data_version` says which one wrote it. The mod
+upgrades items from an older data version through the game's data fixer, and keeps items from a
+newer one as they are.
 
 ## Settings
 
-`config/mcbi.json` in the game's config folder holds the mod's settings. The settings screen
-(`/mcbi settings`) reads the file when it opens and writes it on Done, and its changes take effect
-at once. The file is read when the game starts, so edits made by hand while the game runs take
-effect at the next start, or when the settings screen is opened and Done is pressed. Pressing the
-structure stack's toggle key while the game runs writes the settings in use, replacing such
-edits.
+`config/mcbi.json` in the game's config folder holds the mod's settings. The mod reads it when the
+game starts and when the settings screen opens. Done on that screen writes it and applies the
+settings. The structure stack's toggle key also writes it, replacing edits made by hand while the
+game runs.
 
 | Setting | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `journal_enabled` | boolean | `true` | Whether the mod keeps a journal. "Remember your worlds" on the settings screen. |
 | `structure_stack_corner` | string | `lower_left` | The screen corner the structure stack is drawn in: `lower_left`, `lower_right`, `upper_left` or `upper_right`. "Corner" on the settings screen. |
-| `structure_stack_shown` | boolean | `true` | Whether the structure stack is shown. "Show the stack" on the settings screen; the toggle key also changes it and saves the file. The key has no default; the player sets it in Key Binds. |
+| `structure_stack_shown` | boolean | `true` | Whether the structure stack is shown. "Show the stack" on the settings screen. The toggle key also changes it. |
 
 The mod writes the file with the defaults when it is missing. A missing setting takes its default.
 When the file is not a JSON object, or a setting has the wrong type or an unknown value, every
-setting takes its default when the game starts. The settings screen opens with the settings in use
-instead, and Done replaces the broken file. The structure stack's settings do not change what the
-journal records.
+setting takes its default when the game starts. The settings screen then opens with the settings in
+use, and Done replaces the broken file.
 
 ## Example
 
