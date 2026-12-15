@@ -128,33 +128,21 @@ sends it only to mcbi.ai. Do not share that file: anyone who has it is signed in
 
 ## Sharing world details
 
-Sharing is off until you turn it on. While you are signed in, set "Share with BlockGPT" to On in the
-settings and press Done. With it off, or while you are signed out, the mod sends nothing about your
-world. Signing out turns it off.
+"Share with BlockGPT" in the settings lets BlockGPT use details of your world. It is off until you
+turn it on, works only while you are signed in, and turns off when you sign out. With it on, the mod
+sends your account token and:
 
-With sharing on, each question you ask carries your account token and:
+- with each question: your game version, dimension type and biome, the id of the item in your main
+  hand, and how many of each item id you carry, armor and offhand included
+- when you list your favorite places, at most once a day for each world, so BlockGPT can name them:
+  each place's dimension id, the time you spent there, how many containers of each kind stand there,
+  the 20 most common items in them with their counts, its biomes and its kinds of structure
 
-- your game version
-- the type of dimension and, once the world around you has loaded, the biome you are in, by id
-- the id of the item in your main hand, if there is one
-- your inventory, hotbar, armor and offhand: how many of each item id you carry
+It never sends coordinates, the server's address, or your items' custom names and enchantments. On
+some servers a dimension id is the world's name.
 
-When you list your favorite places, with `/mcbi places` or by asking BlockGPT, the mod can also ask
-`https://mcbi.ai/api/mod/places/names` to name them. It does so when a listed place has no name
-yet, at most once in 24 hours for each world. The names show the next time you list them. That
-request carries your account token and, for each listed place:
-
-- its dimension's id, and how many seconds you spent there. Some servers use a world's name as its
-  dimension id.
-- how many recorded containers of each block id stand there
-- the 20 item ids there are most of in those containers, with how many
-- the ids of its biomes
-- the kinds of structure that reach it, such as `village`
-
-Neither request holds coordinates, the server's address, or any names, enchantments or other data on
-your items. Your player name is never sent, unless a server has put it in a dimension's id. If
-mcbi.ai no longer accepts the token, the mod signs you out. A question is then asked once more
-without the token and the details.
+With sharing on, mcbi.ai saves your question and its answer to your account. It does not keep your
+inventory or the other details.
 
 ## Settings
 
