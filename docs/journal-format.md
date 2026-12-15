@@ -1,6 +1,6 @@
 # Journal format
 
-The mod keeps one journal folder per world. This page describes schema version 4.
+The mod keeps one journal folder per world. This page describes schema version 5.
 
 ## Folders
 
@@ -29,8 +29,8 @@ mid-write and is removed.
 A reader must refuse a line or a state whose `schema_version` is higher than the one it knows. The
 mod does so and leaves both files untouched.
 
-A reader reads every lower version it knows: the mod reads versions 2, 3 and 4, and no released
-mod wrote version 1. Later lines and the state are written at version 4, so one `events.jsonl` can
+A reader reads every lower version it knows: the mod reads versions 2 to 5, and no released
+mod wrote version 1. Later lines and the state are written at version 5, so one `events.jsonl` can
 hold lines of several versions.
 
 - Version 3 added `chunk_time` lines and the state's `chunk_seconds`. A version 2 journal reads as
@@ -38,6 +38,9 @@ hold lines of several versions.
 - Version 4 added `has_ship` to End Cities. An End City from a version 2 or 3 line or state reads
   as one without ship information. A `has_ship` in a version 2 or 3 line or state makes the journal
   invalid.
+- Version 5 added `structure_located` lines and the state's `located_structures`. An older journal
+  reads as one with no structure located. A `structure_located` line of an older version makes the
+  journal invalid.
 
 ## Event lines
 
@@ -45,7 +48,7 @@ Every line has these fields, followed by the fields of its type:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `schema_version` | integer | The format version, `4` for this page. |
+| `schema_version` | integer | The format version, `5` for this page. |
 | `data_version` | integer | The game's data version when the line was written, which says which item format its items use. |
 | `type` | string | One of the types below. |
 | `time` | time | When it happened. |
@@ -54,6 +57,7 @@ Every line has these fields, followed by the fields of its type:
 | --- | --- | --- |
 | `chunk_loaded` | `dimension`, `x`, `z`, `biomes` | The client loads a chunk for the first time: every chunk within render distance, not only those the player enters. When the journal is turned on in a world, every chunk the client already holds counts as loaded then. |
 | `structure_seen` | `id`, `dimension`, `start_chunk`, `box`, and `has_ship` on an End City | A structure's piece first reaches a chunk the client loaded, or an End City recorded without `has_ship` has a piece in a chunk the client loads. Single-player only. |
+| `structure_located` | `id`, `dimension`, `x`, `z`, `source` | The game names a structure and gives its position. No line is written when one with the same `id`, `dimension`, `x` and `z` is recorded. |
 | `death` | `place`, and `cause` and `killer` in single-player | The player dies. |
 | `portal_trip` | `from`, `to` | The player travels through a nether portal. |
 | `container_seen` | `places`, `block`, `items` | The player closes a container whose contents differ from its record. |
@@ -67,11 +71,12 @@ Every line has these fields, followed by the fields of its type:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `schema_version` | integer | `4`. |
+| `schema_version` | integer | `5`. |
 | `data_version` | integer | The game's data version when it was written. |
 | `event_count` | integer | How many lines of `events.jsonl` it reflects. |
 | `chunks` | list | One `chunk_loaded` object per chunk, from when it first loaded. |
 | `structures` | list | One `structure_seen` object per structure, with the time it was first seen. |
+| `located_structures` | list | One `structure_located` object per `id`, `dimension`, `x` and `z`, with the time and source it was first recorded from. |
 | `deaths` | list | Every `death`. |
 | `portal_trips` | list | Every `portal_trip`. |
 | `containers` | list | The current `container_seen` record of each container. |
@@ -90,7 +95,9 @@ Fields.
 | `dimension` | string | Dimension id, such as `minecraft:overworld`. |
 | `x`, `z` in a chunk | integer | Chunk coordinates, the block coordinates divided by 16 and rounded down. |
 | `biomes` | list of string | Every biome id the chunk held when it first loaded, sorted. The game keeps a biome for each 4×4×4 block cell, so a chunk often holds several. |
-| `id` | string | Structure id, such as `minecraft:village_plains`. |
+| `id` | string | Structure id, such as `minecraft:village_plains`. On a `structure_located` line it can also be a structure tag, such as `#minecraft:village`. |
+| `x`, `z` on a `structure_located` line | integer | The block position the game gives for the structure, the one `/locate` shows. |
+| `source` | string | Where the game named the structure: `locate` for the answer to `/locate`, `map` for a map. |
 | `start_chunk` | object | `x` and `z` of the chunk the structure starts in. Times 16, they are the block position the game's `/locate` command shows for it; for buried treasure `/locate` adds 9 to both. |
 | `box` | object | `min_x`, `min_y`, `min_z`, `max_x`, `max_y`, `max_z`: the block box around all its pieces, both corners included. |
 | `has_ship` | boolean | On `minecraft:end_city` only: whether one of its pieces is the ship, which makes it an End City with Ship. Missing on an End City recorded before version 4, and on every other structure. |
@@ -101,8 +108,8 @@ Fields.
 | `chunk_seconds` | list of chunk time | In a `chunk_time` line, the chunks the player spent time in since the last such line. In the state, the totals. |
 | chunk time | object | `dimension`, chunk `x` and `z`, and `seconds`, a whole number above 0. In a line, the part of a second left in a chunk carries to the next line, and is dropped when the player leaves the world. |
 
-A structure is identified by its id, dimension and start chunk. Structures are read from the
-single-player world on the player's computer and never recorded on a server.
+A seen structure is identified by its id, dimension and start chunk. `structure_seen` is read from
+the single-player world on the player's computer and never written on a server.
 
 The client looks up the structures reaching each chunk the first time it loads in a session. An
 End City recorded without `has_ship` is recorded again, with it, by the next such lookup that finds
@@ -185,6 +192,6 @@ journal records.
 Two lines of `events.jsonl`:
 
 ```json
-{"schema_version":4,"data_version":5136,"type":"chunk_loaded","time":"2026-12-13T10:15:30Z","dimension":"minecraft:overworld","x":-3,"z":7,"biomes":["minecraft:plains","minecraft:river"]}
-{"schema_version":4,"data_version":5136,"type":"container_seen","time":"2026-12-13T10:16:02Z","places":[{"dimension":"minecraft:overworld","x":1,"y":64,"z":2},{"dimension":"minecraft:overworld","x":2,"y":64,"z":2}],"block":"minecraft:chest","items":[{"id":"minecraft:cobblestone","count":64}]}
+{"schema_version":5,"data_version":5136,"type":"chunk_loaded","time":"2026-12-13T10:15:30Z","dimension":"minecraft:overworld","x":-3,"z":7,"biomes":["minecraft:plains","minecraft:river"]}
+{"schema_version":5,"data_version":5136,"type":"container_seen","time":"2026-12-13T10:16:02Z","places":[{"dimension":"minecraft:overworld","x":1,"y":64,"z":2},{"dimension":"minecraft:overworld","x":2,"y":64,"z":2}],"block":"minecraft:chest","items":[{"id":"minecraft:cobblestone","count":64}]}
 ```

@@ -12,6 +12,7 @@ import java.util.Optional;
 public final class Journal {
   private final Map<ChunkPosition, ChunkLoaded> chunks = new LinkedHashMap<>();
   private final Map<StructureKey, StructureSighting> structures = new LinkedHashMap<>();
+  private final Map<LocatedKey, LocatedStructure> locatedStructures = new LinkedHashMap<>();
   private final List<Death> deaths = new ArrayList<>();
   private final List<PortalTrip> portalTrips = new ArrayList<>();
   private final List<ContainerContents> containers = new ArrayList<>();
@@ -25,6 +26,11 @@ public final class Journal {
           chunks.putIfAbsent(new ChunkPosition(chunk.dimension(), chunk.x(), chunk.z()), chunk)
               == null;
       case StructureSighting sighting -> addStructure(sighting);
+      case LocatedStructure located ->
+          locatedStructures.putIfAbsent(
+                  new LocatedKey(located.id(), located.dimension(), located.x(), located.z()),
+                  located)
+              == null;
       case Death death -> deaths.add(death);
       case PortalTrip trip -> portalTrips.add(trip);
       case ContainerContents contents -> putContainer(contents);
@@ -41,6 +47,10 @@ public final class Journal {
 
   public List<StructureSighting> structures() {
     return List.copyOf(structures.values());
+  }
+
+  public List<LocatedStructure> locatedStructures() {
+    return List.copyOf(locatedStructures.values());
   }
 
   public List<Death> deaths() {
@@ -79,6 +89,7 @@ public final class Journal {
         chunks.size(),
         biomes,
         structures.size(),
+        locatedStructures.size(),
         deaths.size(),
         portalTrips.size(),
         containers.size());
@@ -145,4 +156,6 @@ public final class Journal {
   }
 
   private record StructureKey(String id, String dimension, int startChunkX, int startChunkZ) {}
+
+  private record LocatedKey(String id, String dimension, int x, int z) {}
 }

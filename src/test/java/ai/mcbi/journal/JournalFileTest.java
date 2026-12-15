@@ -81,7 +81,7 @@ class JournalFileTest {
   void eventFromANewerSchemaStopsTheRead() {
     final String line =
         JournalFile.eventLine(sampleEvents().getFirst(), DATA_VERSION)
-            .replace("\"schema_version\":4", "\"schema_version\":5");
+            .replace("\"schema_version\":5", "\"schema_version\":6");
 
     assertInstanceOf(
         JournalRead.TooNew.class, JournalFile.read(Optional.empty(), List.of(line), ITEMS));
@@ -108,11 +108,11 @@ class JournalFileTest {
     final List<JournalEvent> version2Events = version2Events();
     final List<String> version2Lines =
         lines(version2Events).stream()
-            .map(line -> line.replace("\"schema_version\":4", "\"schema_version\":2"))
+            .map(line -> line.replace("\"schema_version\":5", "\"schema_version\":2"))
             .toList();
     final String version2State =
         JournalFile.state(applied(version2Events.subList(0, 3)), 3, DATA_VERSION)
-            .replace("\"schema_version\": 4", "\"schema_version\": 2")
+            .replace("\"schema_version\": 5", "\"schema_version\": 2")
             .replace("\"chunk_seconds\": []", "\"chunk_seconds_unused\": []");
 
     final JournalRead read = JournalFile.read(Optional.of(version2State), version2Lines, ITEMS);
@@ -122,15 +122,13 @@ class JournalFileTest {
   }
 
   @Test
-  void aSchemaVersion2LogContinuedAtVersion4KeepsEverything() {
+  void aSchemaVersion2LogContinuedAtVersion5KeepsEverything() {
     final List<JournalEvent> older = version2Events();
     final List<JournalEvent> newer =
-        sampleEvents().stream()
-            .filter(event -> event instanceof ChunkTime || isEndCityWithShipInformation(event))
-            .toList();
+        sampleEvents().stream().filter(JournalFileTest::isNewerThanVersion2).toList();
     final List<String> lines = new ArrayList<>();
     for (String line : lines(older)) {
-      lines.add(line.replace("\"schema_version\":4", "\"schema_version\":2"));
+      lines.add(line.replace("\"schema_version\":5", "\"schema_version\":2"));
     }
     lines.addAll(lines(newer));
     final List<JournalEvent> events = new ArrayList<>(older);
@@ -147,7 +145,46 @@ class JournalFileTest {
   void chunkTimeInASchemaVersion2LineMakesTheJournalUnreadable() {
     final String line =
         JournalFile.eventLine(sampleEvents().getLast(), DATA_VERSION)
-            .replace("\"schema_version\":4", "\"schema_version\":2");
+            .replace("\"schema_version\":5", "\"schema_version\":2");
+
+    assertInstanceOf(
+        JournalRead.Unreadable.class, JournalFile.read(Optional.empty(), List.of(line), ITEMS));
+  }
+
+  @Test
+  void aLocatedStructureIsWrittenAsTheDocumentedLine() {
+    final var located =
+        new LocatedStructure(TIME, "#minecraft:village", OVERWORLD, 320, -48, LocateSource.LOCATE);
+
+    assertEquals(
+        "{\"schema_version\":5,\"data_version\":200,\"type\":\"structure_located\","
+            + "\"time\":\"2026-12-13T10:15:30Z\",\"id\":\"#minecraft:village\","
+            + "\"dimension\":\"minecraft:overworld\",\"x\":320,\"z\":-48,"
+            + "\"source\":\"locate\"}",
+        JournalFile.eventLine(located, DATA_VERSION));
+  }
+
+  @Test
+  void aSchemaVersion4StateReadsWithNoLocatedStructures() {
+    final List<JournalEvent> events = List.of(endCity(5, Optional.of(true)));
+    final String state =
+        JournalFile.state(applied(events), 1, DATA_VERSION)
+            .replace("\"schema_version\": 5", "\"schema_version\": 4")
+            .replace("\"located_structures\": [],", "");
+
+    final JournalRead read = JournalFile.read(Optional.of(state), lines(events), ITEMS);
+
+    assertSameJournal(applied(events), loaded(read));
+    assertEquals(1, ((JournalRead.Loaded) read).eventCount());
+  }
+
+  @Test
+  void aLocatedStructureInASchemaVersion4LineMakesTheJournalUnreadable() {
+    final var located =
+        new LocatedStructure(TIME, "minecraft:mansion", OVERWORLD, 0, 0, LocateSource.MAP);
+    final String line =
+        JournalFile.eventLine(located, DATA_VERSION)
+            .replace("\"schema_version\":5", "\"schema_version\":4");
 
     assertInstanceOf(
         JournalRead.Unreadable.class, JournalFile.read(Optional.empty(), List.of(line), ITEMS));
@@ -174,10 +211,10 @@ class JournalFileTest {
     final StructureSighting city = endCity(5, Optional.empty());
     final String line =
         JournalFile.eventLine(city, DATA_VERSION)
-            .replace("\"schema_version\":4", "\"schema_version\":3");
+            .replace("\"schema_version\":5", "\"schema_version\":3");
     final String state =
         JournalFile.state(applied(List.of(city)), 1, DATA_VERSION)
-            .replace("\"schema_version\": 4", "\"schema_version\": 3");
+            .replace("\"schema_version\": 5", "\"schema_version\": 3");
 
     assertEquals(
         List.of(city),
@@ -202,7 +239,7 @@ class JournalFileTest {
     final List<String> lines =
         List.of(
             JournalFile.eventLine(withoutShip, DATA_VERSION)
-                .replace("\"schema_version\":4", "\"schema_version\":3"),
+                .replace("\"schema_version\":5", "\"schema_version\":3"),
             JournalFile.eventLine(withShip, DATA_VERSION));
 
     final Journal read = loaded(JournalFile.read(Optional.empty(), lines, ITEMS));
@@ -217,8 +254,10 @@ class JournalFileTest {
     final StructureSighting city = endCity(63, Optional.of(true));
     final String startedAtVersion2 =
         JournalFile.eventLine(overworldChunk, DATA_VERSION)
-            .replace("\"schema_version\":4", "\"schema_version\":2");
-    final String startedAtVersion4 = JournalFile.eventLine(overworldChunk, DATA_VERSION);
+            .replace("\"schema_version\":5", "\"schema_version\":2");
+    final String startedAtVersion4 =
+        JournalFile.eventLine(overworldChunk, DATA_VERSION)
+            .replace("\"schema_version\":5", "\"schema_version\":4");
 
     for (String firstLine : List.of(startedAtVersion2, startedAtVersion4)) {
       final List<String> lines =
@@ -239,7 +278,7 @@ class JournalFileTest {
   void hasShipInASchemaVersion3LineMakesTheJournalUnreadable() {
     final String line =
         JournalFile.eventLine(endCity(5, Optional.of(true)), DATA_VERSION)
-            .replace("\"schema_version\":4", "\"schema_version\":3");
+            .replace("\"schema_version\":5", "\"schema_version\":3");
 
     assertInstanceOf(
         JournalRead.Unreadable.class, JournalFile.read(Optional.empty(), List.of(line), ITEMS));
@@ -281,6 +320,8 @@ class JournalFileTest {
             new BlockBox(-80, 60, 90, -20, 80, 150),
             Optional.empty()),
         endCity(2, Optional.of(true)),
+        new LocatedStructure(TIME, "#minecraft:village", OVERWORLD, 320, -48, LocateSource.LOCATE),
+        new LocatedStructure(TIME, "minecraft:mansion", OVERWORLD, -8000, 16, LocateSource.MAP),
         new Death(
             TIME,
             new Place(NETHER, 10, 31, -5),
@@ -302,15 +343,15 @@ class JournalFileTest {
         new ChunkTime(TIME, List.of(new ChunkSeconds(new ChunkPosition(OVERWORLD, -3, 7), 80))));
   }
 
-  // What a version 2 journal can hold: no chunk time and no ship information.
+  // What a version 2 journal can hold: no chunk time, ship information or located structures.
   private static List<JournalEvent> version2Events() {
-    return sampleEvents().stream()
-        .filter(event -> !(event instanceof ChunkTime) && !isEndCityWithShipInformation(event))
-        .toList();
+    return sampleEvents().stream().filter(event -> !isNewerThanVersion2(event)).toList();
   }
 
-  private static boolean isEndCityWithShipInformation(JournalEvent event) {
-    return event instanceof StructureSighting sighting && sighting.hasShip().isPresent();
+  private static boolean isNewerThanVersion2(JournalEvent event) {
+    return event instanceof ChunkTime
+        || event instanceof LocatedStructure
+        || event instanceof StructureSighting sighting && sighting.hasShip().isPresent();
   }
 
   // startChunk is both chunk coordinates of the city's start.
@@ -343,6 +384,7 @@ class JournalFileTest {
   private static void assertSameJournal(Journal expected, Journal actual) {
     assertEquals(expected.chunks(), actual.chunks());
     assertEquals(expected.structures(), actual.structures());
+    assertEquals(expected.locatedStructures(), actual.locatedStructures());
     assertEquals(expected.deaths(), actual.deaths());
     assertEquals(expected.portalTrips(), actual.portalTrips());
     assertEquals(expected.containers(), actual.containers());

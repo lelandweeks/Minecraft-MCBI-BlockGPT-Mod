@@ -6,6 +6,7 @@ import java.time.Instant;
 public sealed interface JournalEvent
     permits ChunkLoaded,
         StructureSighting,
+        LocatedStructure,
         Death,
         PortalTrip,
         ContainerContents,

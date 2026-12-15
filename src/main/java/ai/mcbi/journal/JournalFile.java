@@ -20,16 +20,19 @@ import java.util.function.Function;
 // Lines of events.jsonl and the state.json file, described in docs/journal-format.md; change both
 // together.
 public final class JournalFile {
-  public static final int SCHEMA_VERSION = 4;
+  public static final int SCHEMA_VERSION = 5;
   // No released mod wrote version 1.
   private static final int OLDEST_SCHEMA_VERSION = 2;
   // A version 2 journal has no chunk_time events and no chunk_seconds.
   private static final int CHUNK_TIME_SCHEMA_VERSION = 3;
   // An End City in a version 2 or 3 journal has no has_ship.
   private static final int SHIP_SCHEMA_VERSION = 4;
+  // A version 4 journal has no structure_located events and no located_structures.
+  private static final int LOCATED_SCHEMA_VERSION = 5;
 
   private static final String CHUNK_LOADED = "chunk_loaded";
   private static final String STRUCTURE_SEEN = "structure_seen";
+  private static final String STRUCTURE_LOCATED = "structure_located";
   private static final String DEATH = "death";
   private static final String PORTAL_TRIP = "portal_trip";
   private static final String CONTAINER_SEEN = "container_seen";
@@ -59,6 +62,7 @@ public final class JournalFile {
     root.addProperty("event_count", eventCount);
     root.add("chunks", arrayOf(journal.chunks(), JournalFile::chunk));
     root.add("structures", arrayOf(journal.structures(), JournalFile::structure));
+    root.add("located_structures", arrayOf(journal.locatedStructures(), JournalFile::located));
     root.add("deaths", arrayOf(journal.deaths(), JournalFile::death));
     root.add("portal_trips", arrayOf(journal.portalTrips(), JournalFile::portalTrip));
     root.add("containers", arrayOf(journal.containers(), JournalFile::container));
@@ -108,6 +112,7 @@ public final class JournalFile {
     return switch (event) {
       case ChunkLoaded chunk -> CHUNK_LOADED;
       case StructureSighting sighting -> STRUCTURE_SEEN;
+      case LocatedStructure located -> STRUCTURE_LOCATED;
       case Death death -> DEATH;
       case PortalTrip trip -> PORTAL_TRIP;
       case ContainerContents contents -> CONTAINER_SEEN;
@@ -121,6 +126,7 @@ public final class JournalFile {
     return switch (event) {
       case ChunkLoaded chunk -> chunk(chunk);
       case StructureSighting sighting -> structure(sighting);
+      case LocatedStructure located -> located(located);
       case Death death -> death(death);
       case PortalTrip trip -> portalTrip(trip);
       case ContainerContents contents -> container(contents);
@@ -136,9 +142,14 @@ public final class JournalFile {
     if (CHUNK_TIME.equals(type) && schemaVersion < CHUNK_TIME_SCHEMA_VERSION) {
       throw new JsonParseException(CHUNK_TIME + " in a schema_version " + schemaVersion + " line");
     }
+    if (STRUCTURE_LOCATED.equals(type) && schemaVersion < LOCATED_SCHEMA_VERSION) {
+      throw new JsonParseException(
+          STRUCTURE_LOCATED + " in a schema_version " + schemaVersion + " line");
+    }
     return switch (type) {
       case CHUNK_LOADED -> readChunk(line);
       case STRUCTURE_SEEN -> readStructure(line, schemaVersion);
+      case STRUCTURE_LOCATED -> readLocated(line);
       case DEATH -> readDeath(line);
       case PORTAL_TRIP -> readPortalTrip(line);
       case CONTAINER_SEEN -> readContainer(line, dataVersion, items);
@@ -163,6 +174,9 @@ public final class JournalFile {
       final var journal = new Journal();
       list(root, "chunks", JournalFile::readChunk).forEach(journal::apply);
       list(root, "structures", object -> readStructure(object, version)).forEach(journal::apply);
+      if (version >= LOCATED_SCHEMA_VERSION) {
+        list(root, "located_structures", JournalFile::readLocated).forEach(journal::apply);
+      }
       list(root, "deaths", JournalFile::readDeath).forEach(journal::apply);
       list(root, "portal_trips", JournalFile::readPortalTrip).forEach(journal::apply);
       list(root, "containers", object -> readContainer(object, dataVersion, items))
@@ -219,6 +233,16 @@ public final class JournalFile {
     object.addProperty("max_x", box.maxX());
     object.addProperty("max_y", box.maxY());
     object.addProperty("max_z", box.maxZ());
+    return object;
+  }
+
+  private static JsonObject located(LocatedStructure located) {
+    final var object = timed(located);
+    object.addProperty("id", located.id());
+    object.addProperty("dimension", located.dimension());
+    object.addProperty("x", located.x());
+    object.addProperty("z", located.z());
+    object.addProperty("source", located.source().journalName());
     return object;
   }
 
@@ -336,6 +360,18 @@ public final class JournalFile {
         integer(object, "max_x"),
         integer(object, "max_y"),
         integer(object, "max_z"));
+  }
+
+  private static LocatedStructure readLocated(JsonObject object) {
+    final String source = string(object, "source");
+    return new LocatedStructure(
+        instant(object, "time"),
+        string(object, "id"),
+        string(object, "dimension"),
+        integer(object, "x"),
+        integer(object, "z"),
+        LocateSource.fromJournalName(source)
+            .orElseThrow(() -> new JsonParseException("unknown source " + source)));
   }
 
   private static Death readDeath(JsonObject object) {
