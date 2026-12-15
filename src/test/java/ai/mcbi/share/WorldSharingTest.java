@@ -1,6 +1,7 @@
 package ai.mcbi.share;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import ai.mcbi.account.AccountFile;
 import ai.mcbi.account.AccountState;
@@ -39,17 +40,53 @@ class WorldSharingTest {
   }
 
   @Test
-  void signingOutOrTurningTheSettingOffEndsItAtOnce() throws IOException {
+  void turningTheSettingOffEndsItAtOnce() throws IOException {
+    final var config = config(ON);
+    final var sharing =
+        new WorldSharing(account(SIGNED_IN), config, new Site(Site.ADDRESS, "test"));
+
+    config.change(config.current().withSharingWorldDetails(false));
+
+    assertEquals(Optional.empty(), sharing.token());
+  }
+
+  @Test
+  void signingOutTurnsTheSettingOffAndSavesIt() throws IOException {
     final var account = account(SIGNED_IN);
     final var config = config(ON);
     final var sharing = new WorldSharing(account, config, new Site(Site.ADDRESS, "test"));
+    sharing.register();
 
-    config.change(config.current().withSharingWorldDetails(false));
-    assertEquals(Optional.empty(), sharing.token());
-
-    config.change(config.current().withSharingWorldDetails(true));
     account.signOut();
+
     assertEquals(Optional.empty(), sharing.token());
+    assertFalse(config.current().isSharingWorldDetails());
+    assertFalse(config.readFile().isSharingWorldDetails());
+
+    account.signIn(new Credentials("token-2", "alex"));
+
+    assertEquals(Optional.empty(), sharing.token());
+  }
+
+  @Test
+  void otherAccountChangesKeepTheSettingOn() throws IOException {
+    final var account = account(SIGNED_IN);
+    final var sharing = new WorldSharing(account, config(ON), new Site(Site.ADDRESS, "test"));
+    sharing.register();
+
+    account.changeAccountsRequired(true);
+    account.signIn(new Credentials(TOKEN, "new-handle"));
+
+    assertEquals(Optional.of(TOKEN), sharing.token());
+  }
+
+  @Test
+  void startingSignedOutTurnsTheSettingOff() throws IOException {
+    final var config = config(ON);
+
+    new WorldSharing(account(SIGNED_OUT), config, new Site(Site.ADDRESS, "test")).register();
+
+    assertFalse(config.readFile().isSharingWorldDetails());
   }
 
   @Test

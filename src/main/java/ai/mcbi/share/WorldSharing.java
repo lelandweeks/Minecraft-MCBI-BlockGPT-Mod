@@ -20,6 +20,13 @@ public final class WorldSharing {
     this.site = site;
   }
 
+  // Each account turns sharing on for itself, so signing out turns it off. Checked at startup too,
+  // since the account file can go missing between games.
+  public void register() {
+    account.listen(this::turnOffWhenSignedOut);
+    turnOffWhenSignedOut();
+  }
+
   // details runs only when they may be sent.
   public Optional<SharedDetails> share(Supplier<WorldDetails> details) {
     return token().map(token -> new SharedDetails(token, details.get()));
@@ -32,5 +39,11 @@ public final class WorldSharing {
       return Optional.empty();
     }
     return account.credentials().map(Credentials::token);
+  }
+
+  private void turnOffWhenSignedOut() {
+    if (!account.isSignedIn() && config.current().isSharingWorldDetails()) {
+      config.change(config.current().withSharingWorldDetails(false));
+    }
   }
 }

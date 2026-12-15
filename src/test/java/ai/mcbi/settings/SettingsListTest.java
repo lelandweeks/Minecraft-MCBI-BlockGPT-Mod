@@ -66,6 +66,15 @@ class SettingsListTest {
   }
 
   @Test
+  void aSignOutWhileTheScreenIsOpenLeavesSharingOffOnDone() {
+    final var draft = new SettingsDraft(new Config(false, Corner.UPPER_LEFT, true, true));
+
+    draft.turnSharingOff();
+
+    assertEquals(new Config(false, Corner.UPPER_LEFT, true, false), draft.current());
+  }
+
+  @Test
   void aFileBrokenByHandOpensWithTheSettingsInUse() throws IOException {
     final Path path = folder.resolve(ConfigFile.NAME);
     final var inUse = new Config(false, Corner.UPPER_RIGHT, false, false);

@@ -44,6 +44,7 @@ public final class McbiClient implements ClientModInitializer {
     final var account = new AccountLink(accountClient, accountState);
     account.register();
     final var sharing = new WorldSharing(accountState, config, site);
+    sharing.register();
     final var items = new ItemFormat();
     final var journal = new JournalStore(items);
     new JournalRecorder(journal, items, gameJournalFolder(), config).register();

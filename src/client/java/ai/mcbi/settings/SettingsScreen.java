@@ -89,6 +89,10 @@ public final class SettingsScreen extends Screen {
   // Runs again on every rebuild, so the layout starts empty each time.
   @Override
   protected void init() {
+    // Signing out turned sharing off; Done would save the draft's earlier value over that.
+    if (account.handle().isEmpty()) {
+      draft.turnSharingOff();
+    }
     layout = new HeaderAndFooterLayout(this, HEADER_HEIGHT, FOOTER_HEIGHT);
     layout.addTitleHeader(title, font);
     column = Optional.of(layout.addToContents(buildColumn()));

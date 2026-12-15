@@ -130,8 +130,7 @@ sends it only to mcbi.ai. Do not share that file: anyone who has it is signed in
 
 Sharing is off until you turn it on. While you are signed in, set "Share with BlockGPT" to On in the
 settings and press Done. With it off, or while you are signed out, the mod sends nothing about your
-world. The setting is kept when you sign out, so sharing starts again when you or anyone else signs
-in.
+world. Signing out turns it off.
 
 With sharing on, each question you ask carries your account token and:
 

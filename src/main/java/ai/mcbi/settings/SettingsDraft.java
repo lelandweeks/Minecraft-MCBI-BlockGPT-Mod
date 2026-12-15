@@ -18,4 +18,8 @@ public final class SettingsDraft {
   public void press(SettingRow.Value row) {
     current = row.press().apply(current);
   }
+
+  public void turnSharingOff() {
+    current = current.withSharingWorldDetails(false);
+  }
 }
