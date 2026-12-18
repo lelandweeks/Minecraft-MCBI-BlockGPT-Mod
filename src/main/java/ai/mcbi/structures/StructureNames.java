@@ -12,10 +12,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import net.minecraft.resources.Identifier;
 
 public final class StructureNames {
   private static final String RESOURCE = "/assets/mcbi/structures.json";
   private static final String NAMESPACE = "minecraft:";
+  private static final String TAG_PREFIX = "#";
 
   private final Map<FoundStructure, StructureLine> lines;
   private final Map<FoundStructure, StructureKind> kinds;
@@ -51,6 +55,40 @@ public final class StructureNames {
     return known != null
         ? known
         : new StructureKind(structure.id(), IdNames.toTitleWords(structure.id()));
+  }
+
+  // idOrTag is what the game names when it locates a structure. A tag whose structures are all in
+  // one group is of that kind; any other tag is a kind of its own, named by the tag.
+  public StructureKind kindOfIdOrTag(String idOrTag) {
+    if (!isTag(idOrTag)) {
+      return kindOf(new FoundStructure(idOrTag, false));
+    }
+    final Set<StructureKind> groups =
+        GameStructureTags.structuresIn(idOrTag).stream()
+            .map(id -> kindOf(new FoundStructure(id, false)))
+            .collect(Collectors.toSet());
+    return groups.size() == 1 ? groups.iterator().next() : new StructureKind(idOrTag, idOrTag);
+  }
+
+  public static boolean isTag(String idOrTag) {
+    return idOrTag.startsWith(TAG_PREFIX);
+  }
+
+  // The tag's id, without its #.
+  public static String tagId(String tag) {
+    return tag.substring(TAG_PREFIX.length());
+  }
+
+  // Whether the structure named by idOrTag can be the one with this id. The structures a data pack
+  // adds to a tag, or puts in a tag of its own, are not known here, so those always can.
+  public static boolean canBe(String idOrTag, String id) {
+    if (!isTag(idOrTag)) {
+      return idOrTag.equals(id);
+    }
+    final Set<String> known = GameStructureTags.structuresIn(idOrTag);
+    return known.isEmpty()
+        || known.contains(id)
+        || !Identifier.parse(id).getNamespace().equals(Identifier.DEFAULT_NAMESPACE);
   }
 
   public Optional<StructureKind> groupByKey(String key) {

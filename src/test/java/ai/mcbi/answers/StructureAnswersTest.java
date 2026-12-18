@@ -3,6 +3,8 @@ package ai.mcbi.answers;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import ai.mcbi.journal.BlockBox;
+import ai.mcbi.journal.LocateSource;
+import ai.mcbi.journal.LocatedStructure;
 import ai.mcbi.journal.Place;
 import ai.mcbi.journal.StructureSighting;
 import ai.mcbi.structures.StructureKind;
@@ -11,6 +13,9 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import net.minecraft.SharedConstants;
+import net.minecraft.server.Bootstrap;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class StructureAnswersTest {
@@ -22,6 +27,13 @@ class StructureAnswersTest {
   private static final Place ORIGIN = new Place(OVERWORLD, 0, 64, 0);
   private static final StructureKind VILLAGE = NAMES.groupByKey("village").orElseThrow();
 
+  // The game's own data pack, which holds its structure tags, needs both.
+  @BeforeAll
+  static void startGame() {
+    SharedConstants.tryDetectVersion();
+    Bootstrap.bootStrap();
+  }
+
   @Test
   void insideTheBoxSaysThePlayerIsInItAtTheStartChunkCorner() {
     final StructureSighting village =
@@ -30,7 +42,7 @@ class StructureAnswersTest {
     assertEquals(
         new ChatText.Translated(
             "mcbi.answers.nearest.inside", plain("Village"), plain(-16), plain(-32)),
-        StructureAnswers.findNearest(List.of(village), VILLAGE, NAMES, ORIGIN));
+        findNearest(List.of(village), VILLAGE, ORIGIN));
   }
 
   @Test
@@ -41,8 +53,7 @@ class StructureAnswersTest {
     assertEquals(
         new ChatText.Translated(
             "mcbi.answers.nearest.below", plain("Village"), plain(-16), plain(-32)),
-        StructureAnswers.findNearest(
-            List.of(village), VILLAGE, NAMES, new Place(OVERWORLD, 0, 120, 0)));
+        findNearest(List.of(village), VILLAGE, new Place(OVERWORLD, 0, 120, 0)));
   }
 
   @Test
@@ -53,8 +64,7 @@ class StructureAnswersTest {
     assertEquals(
         new ChatText.Translated(
             "mcbi.answers.nearest.above", plain("Village"), plain(-16), plain(-32)),
-        StructureAnswers.findNearest(
-            List.of(village), VILLAGE, NAMES, new Place(OVERWORLD, 0, -40, 0)));
+        findNearest(List.of(village), VILLAGE, new Place(OVERWORLD, 0, -40, 0)));
   }
 
   @Test
@@ -71,7 +81,7 @@ class StructureAnswersTest {
             plain(16),
             plain(32),
             new ChatText.Translated("mcbi.answers.blocks", plain(35))),
-        StructureAnswers.findNearest(List.of(far, near), VILLAGE, NAMES, ORIGIN));
+        findNearest(List.of(far, near), VILLAGE, ORIGIN));
   }
 
   @Test
@@ -88,8 +98,7 @@ class StructureAnswersTest {
             plain(105),
             plain(41),
             new ChatText.Translated("mcbi.answers.blocks", plain(112))),
-        StructureAnswers.findNearest(
-            List.of(treasure), NAMES.groupByKey("buried-treasure").orElseThrow(), NAMES, ORIGIN));
+        findNearest(List.of(treasure), NAMES.groupByKey("buried-treasure").orElseThrow(), ORIGIN));
   }
 
   @Test
@@ -101,7 +110,7 @@ class StructureAnswersTest {
     assertEquals(
         new ChatText.Translated(
             "mcbi.answers.nearest.inside", plain("Village"), plain(-208), plain(-208)),
-        StructureAnswers.findNearest(List.of(near, around), VILLAGE, NAMES, ORIGIN));
+        findNearest(List.of(near, around), VILLAGE, ORIGIN));
   }
 
   @Test
@@ -114,8 +123,7 @@ class StructureAnswersTest {
             plain("Nether Fortress"),
             new ChatText.Translated("mcbi.dimension.overworld"),
             new ChatText.Translated("mcbi.dimension.the_nether")),
-        StructureAnswers.findNearest(
-            List.of(fortress), NAMES.groupByKey("nether-fortress").orElseThrow(), NAMES, ORIGIN));
+        findNearest(List.of(fortress), NAMES.groupByKey("nether-fortress").orElseThrow(), ORIGIN));
   }
 
   @Test
@@ -124,7 +132,7 @@ class StructureAnswersTest {
 
     assertEquals(
         new ChatText.Translated("mcbi.answers.nearest.none", plain("Village")),
-        StructureAnswers.findNearest(List.of(fortress), VILLAGE, NAMES, ORIGIN));
+        findNearest(List.of(fortress), VILLAGE, ORIGIN));
   }
 
   @Test
@@ -142,8 +150,7 @@ class StructureAnswersTest {
             plain(320),
             plain(0),
             new ChatText.Translated("mcbi.answers.blocks", plain(320))),
-        StructureAnswers.findNearest(
-            cities, NAMES.groupByKey("end-ship").orElseThrow(), NAMES, new Place(END, 0, 200, 0)));
+        findNearest(cities, NAMES.groupByKey("end-ship").orElseThrow(), new Place(END, 0, 200, 0)));
   }
 
   @Test
@@ -173,7 +180,7 @@ class StructureAnswersTest {
                 plain(640),
                 plain(0),
                 new ChatText.Translated("mcbi.answers.blocks", plain(640)))),
-        StructureAnswers.listKinds(cities, NAMES, new Place(END, 0, 200, 0)));
+        listKinds(cities, new Place(END, 0, 200, 0)));
   }
 
   @Test
@@ -215,7 +222,7 @@ class StructureAnswersTest {
             new ChatText.Translated(
                 "mcbi.answers.structures.other_dimensions",
                 new ChatText.Translated("mcbi.dimension.the_nether"))),
-        StructureAnswers.listKinds(structures, NAMES, ORIGIN));
+        listKinds(structures, ORIGIN));
   }
 
   @Test
@@ -240,7 +247,7 @@ class StructureAnswersTest {
           structure("minecraft:" + ids.get(i), OVERWORLD, 100 * (i + 1), 0, 100 * (i + 1), 0));
     }
 
-    final List<ChatText> lines = StructureAnswers.listKinds(structures, NAMES, ORIGIN);
+    final List<ChatText> lines = listKinds(structures, ORIGIN);
 
     assertEquals(12, lines.size());
     assertEquals(
@@ -251,7 +258,7 @@ class StructureAnswersTest {
   void noStructuresAnywhereSaysWhatTheJournalKnows() {
     assertEquals(
         List.of(new ChatText.Translated("mcbi.answers.structures.none")),
-        StructureAnswers.listKinds(List.of(), NAMES, ORIGIN));
+        listKinds(List.of(), ORIGIN));
   }
 
   @Test
@@ -264,7 +271,156 @@ class StructureAnswersTest {
                 "mcbi.answers.structures.none_here",
                 new ChatText.Translated("mcbi.dimension.overworld"),
                 new ChatText.Translated("mcbi.dimension.the_nether"))),
-        StructureAnswers.listKinds(List.of(fortress), NAMES, ORIGIN));
+        listKinds(List.of(fortress), ORIGIN));
+  }
+
+  @Test
+  void aLocatedStructureIsListedWithWhereItCameFrom() {
+    final List<ListedStructure> structures =
+        ListedStructures.combine(
+            List.of(),
+            List.of(
+                located("#minecraft:village", 96, LocateSource.LOCATE),
+                located("minecraft:mansion", 320, LocateSource.MAP),
+                located("#minecraft:dolphin_located", 640, LocateSource.LOCATE)),
+            NAMES);
+
+    assertEquals(
+        List.of(
+            new ChatText.Translated(
+                "mcbi.answers.structures.header",
+                new ChatText.Translated("mcbi.dimension.overworld")),
+            kindAt("mcbi.answers.structures.kind_from_locate", "Village", 96),
+            kindAt("mcbi.answers.structures.kind_from_map", "Woodland Mansion", 320),
+            kindAt("mcbi.answers.structures.kind_from_locate", "#minecraft:dolphin_located", 640)),
+        StructureAnswers.listKinds(structures, WorldType.SERVER, ORIGIN));
+  }
+
+  @Test
+  void theNearestLocatedStructureSaysWhereItCameFrom() {
+    assertEquals(
+        nearestVillageAt("mcbi.answers.nearest.found_from_locate", 96),
+        nearestVillage(located("minecraft:village_plains", 96, LocateSource.LOCATE)));
+    assertEquals(
+        nearestVillageAt("mcbi.answers.nearest.found_from_map", 96),
+        nearestVillage(located("minecraft:village_plains", 96, LocateSource.MAP)));
+  }
+
+  @Test
+  void aLocatedStructureTheJournalHasSeenIsNotListedAgain() {
+    final List<StructureSighting> seen =
+        List.of(
+            structure("minecraft:village_plains", OVERWORLD, 96, 0, 120, 20),
+            structure("minecraft:buried_treasure", OVERWORLD, 169, 9, 169, 9));
+    final List<LocatedStructure> located =
+        List.of(
+            located("minecraft:village_plains", 96, LocateSource.LOCATE),
+            located("#minecraft:village", 96, LocateSource.LOCATE),
+            located("#mypack:towns", 96, LocateSource.LOCATE),
+            new LocatedStructure(
+                TIME, "minecraft:buried_treasure", OVERWORLD, 169, 9, LocateSource.MAP));
+
+    assertEquals(
+        ListedStructures.combine(seen, List.of(), NAMES),
+        ListedStructures.combine(seen, located, NAMES));
+  }
+
+  @Test
+  void aLocatedStructureIsListedWhenOnlyAnotherStructureStartsInItsChunk() {
+    final List<ListedStructure> listed =
+        ListedStructures.combine(
+            List.of(structure("minecraft:mineshaft", OVERWORLD, 96, 0, 120, 20)),
+            List.of(located("minecraft:village_plains", 96, LocateSource.LOCATE)),
+            NAMES);
+
+    assertEquals(2, listed.size());
+  }
+
+  @Test
+  void aLocatedTagIsListedWhenOnlyAStructureOutsideTheTagStartsInItsChunk() {
+    final List<ListedStructure> listed =
+        ListedStructures.combine(
+            List.of(structure("minecraft:mineshaft", OVERWORLD, 96, 0, 120, 20)),
+            List.of(located("#minecraft:village", 96, LocateSource.LOCATE)),
+            NAMES);
+
+    assertEquals(2, listed.size());
+  }
+
+  @Test
+  void onAServerTheAnswerSaysAnEndCitysShipIsNotKnown() {
+    assertEquals(
+        new ChatText.Translated(
+            "mcbi.answers.nearest.no_ship_on_server", plain("End City with Ship")),
+        StructureAnswers.findNearest(
+            List.of(), NAMES.groupByKey("end-ship").orElseThrow(), WorldType.SERVER, ORIGIN));
+  }
+
+  @Test
+  void aStructureLocatedByIdAndByTagIsListedOnce() {
+    final List<ListedStructure> listed =
+        ListedStructures.combine(
+            List.of(),
+            List.of(
+                located("#minecraft:village", 96, LocateSource.LOCATE),
+                located("minecraft:village_plains", 96, LocateSource.LOCATE)),
+            NAMES);
+
+    assertEquals(1, listed.size());
+  }
+
+  @Test
+  void withNothingLocatedOnAServerTheAnswerSaysHowToRecordOne() {
+    assertEquals(
+        List.of(new ChatText.Translated("mcbi.answers.structures.none_on_server")),
+        StructureAnswers.listKinds(List.of(), WorldType.SERVER, ORIGIN));
+    assertEquals(
+        new ChatText.Translated("mcbi.answers.nearest.none_on_server", plain("Village")),
+        StructureAnswers.findNearest(List.of(), VILLAGE, WorldType.SERVER, ORIGIN));
+  }
+
+  private static LocatedStructure located(String id, int x, LocateSource source) {
+    return new LocatedStructure(TIME, id, OVERWORLD, x, 0, source);
+  }
+
+  private static ChatText nearestVillage(LocatedStructure located) {
+    return StructureAnswers.findNearest(
+        ListedStructures.combine(List.of(), List.of(located), NAMES),
+        VILLAGE,
+        WorldType.SERVER,
+        ORIGIN);
+  }
+
+  // x blocks east of the player, at z 0.
+  private static ChatText nearestVillageAt(String key, int x) {
+    return new ChatText.Translated(
+        key,
+        plain("Village"),
+        plain(x),
+        plain(0),
+        new ChatText.Translated("mcbi.answers.blocks", plain(x)));
+  }
+
+  // One found, x blocks east of the player, at z 0.
+  private static ChatText kindAt(String key, String name, int x) {
+    return new ChatText.Translated(
+        key,
+        plain(name),
+        plain(1),
+        plain(x),
+        plain(0),
+        new ChatText.Translated("mcbi.answers.blocks", plain(x)));
+  }
+
+  private static List<ChatText> listKinds(List<StructureSighting> seen, Place player) {
+    return StructureAnswers.listKinds(
+        ListedStructures.combine(seen, List.of(), NAMES), WorldType.SINGLE_PLAYER, player);
+  }
+
+  private static ChatText findNearest(
+      List<StructureSighting> seen, StructureKind group, Place player) {
+    return StructureAnswers.findNearest(
+        ListedStructures.combine(seen, List.of(), NAMES), group, WorldType.SINGLE_PLAYER, player);
   }
 
   private static ChatText plain(String text) {

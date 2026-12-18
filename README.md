@@ -54,7 +54,8 @@ world in `mcbi/journal/` inside its save folder, and for a server or Realm in `m
 inside your game folder. It records:
 
 - every chunk loaded around you and the biomes in it
-- structures that reach those chunks, in single-player only
+- structures that reach those chunks, in single-player only, and structures you find with
+  `/locate structure` or on explorer maps you carry, on servers too
 - where and when you die, and in single-player what killed you
 - where you leave and arrive when you go through a nether portal
 - how long you spend in each chunk, not counting time paused in single-player
@@ -80,8 +81,8 @@ recorded, so they know only chunks loaded while the mod was installed.
   to it, rounded down. When you are in it, above it or below it, the answer says so. End Cities
   with a ship are listed as "End City with Ship", apart from other End Cities. An End City
   recorded by an earlier version of the mod counts as an End City until you next load a chunk it
-  reaches, when the mod records whether it has a ship. Structures are recorded only in
-  single-player worlds.
+  reaches, when the mod records whether it has a ship. On a server, only structures you found with
+  `/locate structure` or on explorer maps you carry are listed.
 - `/mcbi death` shows where and how long ago you last died, and in single-player what killed you.
 - `/mcbi places` lists up to five places where you spend the most time, with the time you spent
   there, how many recorded containers stand there, and how far away they are when you are in the

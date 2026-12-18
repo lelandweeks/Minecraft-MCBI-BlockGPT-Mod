@@ -21,6 +21,9 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - Never push a commit whose build or tests fail. Amend rather than adding fix commits before a push.
 - No trailers or attribution in commit messages or pull request descriptions: no `Co-Authored-By`, no `Claude-Session`, no "Generated with" line. Strip any that tooling adds by default.
 - No adjacent work. Name anything else worth doing in one line in the report; do not start it.
+- A pull request description says what changed, in a few bullets. No test checklist, no "not checked" section, no review notes and no decision log.
+- A pull request title follows the commit subject rule: `area: what changed`.
+- Open every pull request as a draft. Leland marks it ready.
 
 ## Code quality and taste
 - All code must be human readable by someone who has not seen it before.
@@ -43,7 +46,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - Pure logic, such as reading the streamed answer and cutting the first paragraph, lives in plain Java classes with no Minecraft imports.
 
 ## Network and privacy
-- Send requests only to mcbi.ai. The address lives in one constant. A JVM system property may override it for local development, and the override is logged at startup.
+- Send requests only to mcbi.ai. The address lives in one constant. A JVM system property may override it for local development, and the override is logged at startup. To use it: `JAVA_TOOL_OPTIONS="-Dmcbi.address=http://localhost:3000" ./gradlew runClient`.
 - Never make a web request on the client or server thread. Every request has a timeout.
 - One question at a time per player. A second `/mcbi` while one is in flight says so in chat and sends nothing.
 - Close the connection once the first paragraph has arrived, so mcbi.ai stops writing the rest.
@@ -68,6 +71,11 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - Unit tests are regression guards for critical logic, not a way to anchor behavior.
 - Write tests only for critical pure logic, to keep CI time down: the streamed-answer reader, the first-paragraph cut, response parsing and error mapping.
 - JUnit. The build fails when a test fails.
+
+## Docs
+- The README is for players: what the mod does, how to install it, its commands, what it sends, its settings, how to build it. A feature adds a row or a line, not a section.
+- `docs/` holds what a contributor needs that the code does not show. It describes what is true now.
+- Neither holds history, decisions, research or plans.
 
 ## Versioning and release
 - Mod version is semantic version plus Minecraft version: `0.2.0+26.4`.

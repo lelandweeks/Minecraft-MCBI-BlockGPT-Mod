@@ -61,11 +61,13 @@ public final class WorldAnswers {
   }
 
   public void showStructures() {
-    if (!canAnswerStructures()) {
+    if (!access.isAllowed()) {
+      say(notAllowed());
       return;
     }
     final Place player = playerPlace();
-    answer(journal -> StructureAnswers.listKinds(journal.structures(), names, player));
+    final WorldType world = worldType();
+    answer(journal -> StructureAnswers.listKinds(structures(journal), world, player));
   }
 
   public void showDeath() {
@@ -96,25 +98,24 @@ public final class WorldAnswers {
       say(updateTheMod());
       return;
     }
-    if (!canAnswerStructures()) {
+    if (!access.isAllowed()) {
+      say(notAllowed());
       return;
     }
     final Place player = playerPlace();
+    final WorldType world = worldType();
     answer(journal ->
-        List.of(StructureAnswers.findNearest(journal.structures(), group.get(), names, player)));
+        List.of(StructureAnswers.findNearest(structures(journal), group.get(), world, player)));
   }
 
-  // Structures are recorded only from the world running on this computer.
-  private boolean canAnswerStructures() {
-    if (!access.isAllowed()) {
-      say(notAllowed());
-      return false;
-    }
-    if (Minecraft.getInstance().getSingleplayerServer() == null) {
-      say(Component.translatable("mcbi.answers.structures.single_player_only"));
-      return false;
-    }
-    return true;
+  private List<ListedStructure> structures(Journal journal) {
+    return ListedStructures.combine(journal.structures(), journal.locatedStructures(), names);
+  }
+
+  private static WorldType worldType() {
+    return Minecraft.getInstance().getSingleplayerServer() == null
+        ? WorldType.SERVER
+        : WorldType.SINGLE_PLAYER;
   }
 
   // lines runs on the journal thread, where it may read the journal.

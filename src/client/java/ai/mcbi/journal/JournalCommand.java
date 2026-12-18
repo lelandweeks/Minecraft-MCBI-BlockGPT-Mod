@@ -35,7 +35,7 @@ public final class JournalCommand {
     switch (status) {
       case JournalStatus.NotOpen notOpen ->
           chat.addClientSystemMessage(Component.translatable("mcbi.journal.not_recording"));
-      case JournalStatus.Recording recording -> showCounts(chat, recording);
+      case JournalStatus.Recording recording -> showCounts(minecraft, chat, recording);
       case JournalStatus.Unreadable unreadable ->
           chat.addClientSystemMessage(
               Component.translatable("mcbi.journal.unreadable", unreadable.folder().toString())
@@ -47,14 +47,20 @@ public final class JournalCommand {
     }
   }
 
-  private static void showCounts(ChatComponent chat, JournalStatus.Recording recording) {
+  private static void showCounts(
+      Minecraft minecraft, ChatComponent chat, JournalStatus.Recording recording) {
     final JournalCounts counts = recording.counts();
+    // On a server the journal holds only the structures the game located.
+    final int structures =
+        minecraft.getSingleplayerServer() == null
+            ? counts.locatedStructures()
+            : counts.structures();
     chat.addClientSystemMessage(
         Component.translatable(
             "mcbi.journal.counts",
             counts.chunks(),
             counts.biomes(),
-            counts.structures(),
+            structures,
             counts.deaths(),
             counts.portalTrips(),
             counts.containers()));
