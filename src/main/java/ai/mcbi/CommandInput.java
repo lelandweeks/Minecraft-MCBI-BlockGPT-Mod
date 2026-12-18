@@ -8,6 +8,8 @@ public sealed interface CommandInput {
   String DEATH = "death";
   String PLACES = "places";
   String SETTINGS = "settings";
+  String SIGNIN = "signin";
+  String SIGNOUT = "signout";
 
   record ShowJournal() implements CommandInput {}
 
@@ -19,6 +21,10 @@ public sealed interface CommandInput {
 
   record OpenSettings() implements CommandInput {}
 
+  record SignIn() implements CommandInput {}
+
+  record SignOut() implements CommandInput {}
+
   record Ask(String question) implements CommandInput {}
 
   static CommandInput parse(String input) {
@@ -29,6 +35,8 @@ public sealed interface CommandInput {
       case DEATH -> new ShowDeath();
       case PLACES -> new ShowPlaces();
       case SETTINGS -> new OpenSettings();
+      case SIGNIN -> new SignIn();
+      case SIGNOUT -> new SignOut();
       default -> new Ask(text);
     };
   }

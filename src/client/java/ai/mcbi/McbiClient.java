@@ -1,6 +1,10 @@
 package ai.mcbi;
 
 import ai.mcbi.access.FeatureAccess;
+import ai.mcbi.account.AccountClient;
+import ai.mcbi.account.AccountFile;
+import ai.mcbi.account.AccountLink;
+import ai.mcbi.account.AccountState;
 import ai.mcbi.answers.WorldAnswers;
 import ai.mcbi.ask.AskCommand;
 import ai.mcbi.ask.OracleClient;
@@ -11,6 +15,7 @@ import ai.mcbi.journal.JournalCommand;
 import ai.mcbi.journal.JournalRecorder;
 import ai.mcbi.journal.JournalStore;
 import ai.mcbi.net.Site;
+import ai.mcbi.net.UserAgent;
 import ai.mcbi.settings.Settings;
 import ai.mcbi.structures.StructureNames;
 import ai.mcbi.structures.StructureStack;
@@ -21,17 +26,20 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
 
 public final class McbiClient implements ClientModInitializer {
-  private static final String SOURCE_URL =
-      "https://github.com/lelandweeks/Minecraft-MCBI-BlockGPT-Mod";
   private static final Identifier KEY_CATEGORY =
       Identifier.fromNamespaceAndPath(Mcbi.MOD_ID, "mcbi");
 
   @Override
   public void onInitializeClient() {
-    final Site site = Site.fromSystemProperty(userAgent());
-    final Path configPath = FabricLoader.getInstance().getConfigDir().resolve(ConfigFile.NAME);
+    final Site site = Site.fromSystemProperty(UserAgent.forVersion(modVersion()));
+    final Path configFolder = FabricLoader.getInstance().getConfigDir();
+    final Path configPath = configFolder.resolve(ConfigFile.NAME);
     final var config = new ConfigState(configPath, ConfigFile.load(configPath));
-    final var access = new FeatureAccess();
+    final Path accountPath = configFolder.resolve(AccountFile.NAME);
+    final var accountState = new AccountState(accountPath, AccountFile.read(accountPath));
+    final var access = new FeatureAccess(accountState);
+    final var account = new AccountLink(new AccountClient(site), accountState);
+    account.register();
     final var items = new ItemFormat();
     final var journal = new JournalStore(items);
     new JournalRecorder(journal, items, gameJournalFolder(), config).register();
@@ -39,13 +47,15 @@ public final class McbiClient implements ClientModInitializer {
     final StructureNames names = StructureNames.load();
     final var journalCommand = new JournalCommand(journal, config);
     final var worldAnswers = new WorldAnswers(journal, config, names, access, journalCommand);
-    final var settings = new Settings(config, journal, keys);
+    final var settings = new Settings(config, journal, account, keys);
     settings.register();
     new McbiCommand(
-            new AskCommand(new OracleClient(site), site, worldAnswers::run),
-            journalCommand,
-            worldAnswers,
-            settings)
+            new McbiCommand.Targets(
+                new AskCommand(new OracleClient(site), site, worldAnswers::run),
+                journalCommand,
+                worldAnswers,
+                settings,
+                account))
         .register();
     new StructureStack(config, names, access, keys).register();
   }
@@ -54,14 +64,12 @@ public final class McbiClient implements ClientModInitializer {
     return FabricLoader.getInstance().getGameDir().resolve("mcbi").resolve("journal");
   }
 
-  private static String userAgent() {
-    final String version =
-        FabricLoader.getInstance()
-            .getModContainer(Mcbi.MOD_ID)
-            .orElseThrow()
-            .getMetadata()
-            .getVersion()
-            .getFriendlyString();
-    return "MCBI-BlockGPT/" + version + " (Minecraft Fabric mod; +" + SOURCE_URL + ")";
+  private static String modVersion() {
+    return FabricLoader.getInstance()
+        .getModContainer(Mcbi.MOD_ID)
+        .orElseThrow()
+        .getMetadata()
+        .getVersion()
+        .getFriendlyString();
   }
 }

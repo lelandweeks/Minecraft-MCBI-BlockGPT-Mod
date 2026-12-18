@@ -40,6 +40,19 @@ public final class SettingsList {
                       "mcbi.settings.keys.description",
                       "mcbi.settings.keys.button"))));
 
+  // After SECTIONS, only while accounts are required or the player is signed in.
+  public static final SettingSection ACCOUNT =
+      new SettingSection(
+          "mcbi.settings.account",
+          false,
+          List.of(
+              new SettingRow.Account(
+                  "mcbi.settings.mcbi_account",
+                  "mcbi.settings.mcbi_account.description",
+                  "mcbi.settings.mcbi_account.signin",
+                  "mcbi.settings.mcbi_account.signed_in",
+                  "mcbi.settings.mcbi_account.signout")));
+
   private SettingsList() {}
 
   private static String onOrOff(boolean isOn) {

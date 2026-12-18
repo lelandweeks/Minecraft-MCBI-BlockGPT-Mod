@@ -1,10 +1,11 @@
 package ai.mcbi.ask;
 
+import static ai.mcbi.net.JsonFields.parseObject;
+import static ai.mcbi.net.JsonFields.stringField;
+
 import ai.mcbi.Mcbi;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParseException;
-import com.google.gson.JsonParser;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -88,21 +89,5 @@ public final class OracleJson {
       case "favorite_places" -> Optional.of(new WorldAction.FavoritePlaces());
       default -> Optional.empty();
     };
-  }
-
-  private static Optional<JsonObject> parseObject(String text) {
-    try {
-      final JsonElement element = JsonParser.parseString(text);
-      return element.isJsonObject() ? Optional.of(element.getAsJsonObject()) : Optional.empty();
-    } catch (JsonParseException exception) {
-      return Optional.empty();
-    }
-  }
-
-  private static Optional<String> stringField(JsonObject object, String name) {
-    final JsonElement value = object.get(name);
-    final boolean isString =
-        value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isString();
-    return isString ? Optional.of(value.getAsString()) : Optional.empty();
   }
 }

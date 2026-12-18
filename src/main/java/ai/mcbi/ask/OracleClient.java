@@ -1,6 +1,8 @@
 package ai.mcbi.ask;
 
 import ai.mcbi.Mcbi;
+import ai.mcbi.net.ExceptionText;
+import ai.mcbi.net.RetryAfter;
 import ai.mcbi.net.Site;
 import com.google.gson.JsonObject;
 import java.io.BufferedReader;
@@ -33,8 +35,6 @@ public final class OracleClient {
   private static final int REFUSAL_BODY_MAX_BYTES = 4096;
 
   private static final int HTTP_OK = 200;
-  // Retry-After as whole seconds, the only form the route sends.
-  private static final String RETRY_AFTER_SECONDS = "\\d{1,9}";
 
   private final Site site;
   private final HttpClient http;
@@ -58,7 +58,8 @@ public final class OracleClient {
         return readAnswer(body, ANSWER_TIMEOUT.minusNanos(System.nanoTime() - startedAt));
       }
     } catch (IOException exception) {
-      Mcbi.LOGGER.warn("Could not get an answer from mcbi.ai: {}", exception.toString());
+      Mcbi.LOGGER.warn(
+          "Could not get an answer from mcbi.ai: {}", ExceptionText.describe(exception));
       return new AskOutcome.Failed(Failure.forException(exception));
     } catch (InterruptedException exception) {
       Thread.currentThread().interrupt();
@@ -70,10 +71,9 @@ public final class OracleClient {
   private HttpRequest request(String question) {
     final var body = new JsonObject();
     body.addProperty("question", question);
-    return HttpRequest.newBuilder(site.oracleUri())
+    return site.request(site.oracleUri())
         .timeout(ANSWER_TIMEOUT)
         .header("Content-Type", "application/json")
-        .header("User-Agent", site.userAgent())
         .POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8))
         .build();
   }
@@ -83,12 +83,7 @@ public final class OracleClient {
     final String text = new String(body.readNBytes(REFUSAL_BODY_MAX_BYTES), StandardCharsets.UTF_8);
     final Optional<String> code = OracleJson.parseErrorCode(text);
     Mcbi.LOGGER.warn("mcbi.ai refused the question: {} {}", status, code.orElse("(no error code)"));
-    final Optional<Duration> retryAfter =
-        headers
-            .firstValue("Retry-After")
-            .filter(value -> value.matches(RETRY_AFTER_SECONDS))
-            .map(value -> Duration.ofSeconds(Long.parseLong(value)));
-    return new AskOutcome.Failed(Failure.forRefusal(status, code), retryAfter);
+    return new AskOutcome.Failed(Failure.forRefusal(status, code), RetryAfter.read(headers));
   }
 
   // The request timeout ends at the headers, so another thread closes the body at the deadline.

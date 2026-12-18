@@ -34,7 +34,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - Validate all external data at the point it enters the mod: responses from mcbi.ai, the config file, and anything a server sends. Parse it into a typed record with explicit checks, using the Gson that ships with Minecraft. Never cast a value whose shape is unknown.
 - Compare identifiers exactly: `equals` or `Set.contains`, never `String.contains`, `startsWith` or a regex.
 - Return an empty collection, never `null`. A single value that may be missing is an `Optional`.
-- Log only through the mod's logger. Configuration comes only from the config file and the one development system property under Network and privacy.
+- Log only through the mod's logger. Configuration comes only from the config file and the one development system property under Network and privacy. The account switch is the one setting read from mcbi.ai, at startup.
 
 ## Minecraft and Fabric
 - Client-only code lives in the client source set (`src/client`). The common source set must never import a client class.
@@ -51,13 +51,15 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - One question at a time per player. A second `/mcbi` while one is in flight says so in chat and sends nothing.
 - Close the connection once the first paragraph has arrived, so mcbi.ai stops writing the rest.
 - Requests identify the mod and its version in the `User-Agent`.
-- Send only the question typed. No telemetry, no identifiers, no world data.
+- BlockGPT questions send only the question typed. Account requests send only the account token, and only to mcbi.ai's /api/mod/ endpoints. No telemetry and no world data, ever.
+- The mod makes one request at startup to read the account switch, plus one to check the saved token when the player is signed in.
 - Never write question or answer text to the log.
 
 ## Player-visible text
 - Every message the player can see is a key in `assets/mcbi/lang/en_us.json`, never a string in code.
 - Sentence case. Plain words. No "please", no exclamation marks, no "successfully".
 - Every failure shows the player a short message that says what happened and what to do: rate limited, daily limit reached, busy, offline, timed out. Never a stack trace or a raw error string. Log the details at warn.
+- A failed startup request to mcbi.ai is logged at warn and shows the player nothing.
 
 ## Formatting
 - Spotless with google-java-format, checked by the build. Run `./gradlew spotlessApply` before every commit.
@@ -76,7 +78,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - Neither holds history, decisions, research or plans.
 
 ## Versioning and release
-- Mod version is semantic version plus Minecraft version: `0.1.0+26.4`.
+- Mod version is semantic version plus Minecraft version: `0.2.0+26.4`.
 - The Modrinth page states that the mod sends the typed question to mcbi.ai, and carries the AI-generated content disclosure.
 
 ## Scratch files

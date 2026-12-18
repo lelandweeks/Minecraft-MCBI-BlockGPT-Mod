@@ -20,4 +20,15 @@ public sealed interface SettingRow {
 
   // Opens the game's Key Binds screen.
   record Keys(String nameKey, String descriptionKey, String buttonKey) implements SettingRow {}
+
+  // The MCBI account. Its button signs in or out at once, apart from Done and Cancel.
+  // descriptionKey and buttonKey are for a player signed out; signedInDescriptionKey takes the
+  // handle.
+  record Account(
+      String nameKey,
+      String descriptionKey,
+      String buttonKey,
+      String signedInDescriptionKey,
+      String signedInButtonKey)
+      implements SettingRow {}
 }
