@@ -7,20 +7,21 @@ public final class WorldCountsLine {
   private WorldCountsLine() {}
 
   public static ChatText describe(JournalCounts counts) {
+    return describe(counts.structures(), counts);
+  }
+
+  // On a server the journal holds only the structures the game located.
+  public static ChatText describeOnServer(JournalCounts counts) {
+    return describe(counts.locatedStructures(), counts);
+  }
+
+  private static ChatText describe(int structures, JournalCounts counts) {
     return new ChatText.Translated(
         "mcbi.settings.world_counts",
         ChatText.counted(
-            counts.structures(),
+            structures,
             "mcbi.settings.world_counts.structure",
             "mcbi.settings.world_counts.structures"),
-        describeDeaths(counts),
-        describePortalTrips(counts));
-  }
-
-  // On a server no structures are recorded, so none are counted.
-  public static ChatText describeOnServer(JournalCounts counts) {
-    return new ChatText.Translated(
-        "mcbi.settings.world_counts_on_server",
         describeDeaths(counts),
         describePortalTrips(counts));
   }

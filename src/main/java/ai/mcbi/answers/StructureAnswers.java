@@ -1,16 +1,15 @@
 package ai.mcbi.answers;
 
 import ai.mcbi.journal.BlockBox;
+import ai.mcbi.journal.LocateSource;
 import ai.mcbi.journal.Place;
-import ai.mcbi.journal.StructureSighting;
-import ai.mcbi.structures.FoundStructure;
 import ai.mcbi.structures.StructureKind;
-import ai.mcbi.structures.StructureNames;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -19,14 +18,8 @@ public final class StructureAnswers {
   // Chosen: ten kinds, the heading and the closing lines fit in the open chat's 20 lines.
   private static final int MAX_KINDS = 10;
 
-  // Set by the game.
-  private static final int CHUNK_SIZE = 16;
-
-  // The locate_offset of a structure's set, which /locate adds to the start chunk's corner. In the
-  // game's 26.4 data only buried_treasures has one; the journal does not record a data pack's.
-  private static final Map<String, LocateOffset> LOCATE_OFFSETS =
-      Map.of("minecraft:buried_treasure", new LocateOffset(9, 9));
-  private static final LocateOffset NO_OFFSET = new LocateOffset(0, 0);
+  // The seed map's group key.
+  private static final String END_CITY_WITH_SHIP = "end-ship";
 
   // A structure the player is in comes first, then the nearest.
   private static final Comparator<Sighted> NEAREST_FIRST =
@@ -36,13 +29,18 @@ public final class StructureAnswers {
   private StructureAnswers() {}
 
   public static List<ChatText> listKinds(
-      List<StructureSighting> structures, StructureNames names, Place player) {
+      List<ListedStructure> structures, WorldType world, Place player) {
     if (structures.isEmpty()) {
-      return List.of(new ChatText.Translated("mcbi.answers.structures.none"));
+      return List.of(
+          new ChatText.Translated(
+              switch (world) {
+                case SINGLE_PLAYER -> "mcbi.answers.structures.none";
+                case SERVER -> "mcbi.answers.structures.none_on_server";
+              }));
     }
     final ChatText dimension = DimensionNames.name(player.dimension());
-    final List<KindFound> kinds = kindsIn(structures, names, player);
-    final Set<String> otherDimensions = dimensionsOfKindsOnlyElsewhere(structures, names, player);
+    final List<KindFound> kinds = kindsIn(structures, player);
+    final Set<String> otherDimensions = dimensionsOfKindsOnlyElsewhere(structures, player);
     if (kinds.isEmpty()) {
       return List.of(
           new ChatText.Translated(
@@ -65,13 +63,13 @@ public final class StructureAnswers {
   }
 
   public static ChatText findNearest(
-      List<StructureSighting> structures, StructureKind group, StructureNames names, Place player) {
+      List<ListedStructure> structures, StructureKind group, WorldType world, Place player) {
     final ChatText name = new ChatText.Plain(group.name());
-    final List<StructureSighting> ofGroup =
+    final List<ListedStructure> ofGroup =
         structures.stream()
-            .filter(structure -> kindOf(structure, names).key().equals(group.key()))
+            .filter(structure -> structure.kind().key().equals(group.key()))
             .toList();
-    final List<StructureSighting> here =
+    final List<ListedStructure> here =
         ofGroup.stream()
             .filter(structure -> structure.dimension().equals(player.dimension()))
             .toList();
@@ -81,7 +79,7 @@ public final class StructureAnswers {
     if (!ofGroup.isEmpty()) {
       final Set<String> dimensions =
           ofGroup.stream()
-              .map(StructureSighting::dimension)
+              .map(ListedStructure::dimension)
               .collect(Collectors.toCollection(TreeSet::new));
       return new ChatText.Translated(
           "mcbi.answers.nearest.other_dimension",
@@ -89,10 +87,19 @@ public final class StructureAnswers {
           DimensionNames.name(player.dimension()),
           dimensionList(dimensions));
     }
-    return new ChatText.Translated("mcbi.answers.nearest.none", name);
+    return new ChatText.Translated(
+        switch (world) {
+          case SINGLE_PLAYER -> "mcbi.answers.nearest.none";
+          case SERVER ->
+              END_CITY_WITH_SHIP.equals(group.key())
+                  ? "mcbi.answers.nearest.no_ship_on_server"
+                  : "mcbi.answers.nearest.none_on_server";
+        },
+        name);
   }
 
-  // Where the player is against the structure's box; the box is used for nothing else.
+  // Where the player is against the structure's box; the box is used for nothing else. A structure
+  // without one is AWAY.
   private enum Where {
     INSIDE,
     ABOVE,
@@ -101,21 +108,20 @@ public final class StructureAnswers {
   }
 
   // distance is to the structure's position, measured as /locate measures it.
-  private record Sighted(StructureSighting structure, long distance, Where where) {}
+  private record Sighted(ListedStructure structure, long distance, Where where) {}
 
   private record KindFound(StructureKind kind, int count, Sighted nearest) {}
 
   // Nearest kind first.
-  private static List<KindFound> kindsIn(
-      List<StructureSighting> structures, StructureNames names, Place player) {
-    final Map<StructureKind, List<StructureSighting>> byKind = new LinkedHashMap<>();
-    for (StructureSighting structure : structures) {
+  private static List<KindFound> kindsIn(List<ListedStructure> structures, Place player) {
+    final Map<StructureKind, List<ListedStructure>> byKind = new LinkedHashMap<>();
+    for (ListedStructure structure : structures) {
       if (structure.dimension().equals(player.dimension())) {
-        byKind.computeIfAbsent(kindOf(structure, names), kind -> new ArrayList<>()).add(structure);
+        byKind.computeIfAbsent(structure.kind(), kind -> new ArrayList<>()).add(structure);
       }
     }
     final List<KindFound> kinds = new ArrayList<>();
-    for (Map.Entry<StructureKind, List<StructureSighting>> entry : byKind.entrySet()) {
+    for (Map.Entry<StructureKind, List<ListedStructure>> entry : byKind.entrySet()) {
       kinds.add(
           new KindFound(
               entry.getKey(), entry.getValue().size(), closest(entry.getValue(), player)));
@@ -127,16 +133,16 @@ public final class StructureAnswers {
   }
 
   private static Set<String> dimensionsOfKindsOnlyElsewhere(
-      List<StructureSighting> structures, StructureNames names, Place player) {
+      List<ListedStructure> structures, Place player) {
     final Set<String> kindsHere = new TreeSet<>();
-    for (StructureSighting structure : structures) {
+    for (ListedStructure structure : structures) {
       if (structure.dimension().equals(player.dimension())) {
-        kindsHere.add(kindOf(structure, names).key());
+        kindsHere.add(structure.kind().key());
       }
     }
     final Set<String> dimensions = new TreeSet<>();
-    for (StructureSighting structure : structures) {
-      if (!kindsHere.contains(kindOf(structure, names).key())) {
+    for (ListedStructure structure : structures) {
+      if (!kindsHere.contains(structure.kind().key())) {
         dimensions.add(structure.dimension());
       }
     }
@@ -144,14 +150,14 @@ public final class StructureAnswers {
   }
 
   // structures is not empty.
-  private static Sighted closest(List<StructureSighting> structures, Place player) {
+  private static Sighted closest(List<ListedStructure> structures, Place player) {
     return structures.stream()
         .map(structure ->
             new Sighted(
                 structure,
                 GroundDistance.measureLikeLocate(
-                    player.x(), player.z(), locateX(structure), locateZ(structure)),
-                where(structure.box(), player)))
+                    player.x(), player.z(), structure.x(), structure.z()),
+                structure.box().map(box -> where(box, player)).orElse(Where.AWAY)))
         .min(NEAREST_FIRST)
         .orElseThrow();
   }
@@ -176,8 +182,8 @@ public final class StructureAnswers {
     final Sighted nearest = kind.nearest();
     final ChatText name = new ChatText.Plain(kind.kind().name());
     final ChatText count = new ChatText.Plain(kind.count());
-    final ChatText x = new ChatText.Plain(locateX(nearest.structure()));
-    final ChatText z = new ChatText.Plain(locateZ(nearest.structure()));
+    final ChatText x = new ChatText.Plain(nearest.structure().x());
+    final ChatText z = new ChatText.Plain(nearest.structure().z());
     return switch (nearest.where()) {
       case INSIDE ->
           new ChatText.Translated("mcbi.answers.structures.kind_inside", name, count, x, z);
@@ -187,7 +193,7 @@ public final class StructureAnswers {
           new ChatText.Translated("mcbi.answers.structures.kind_below", name, count, x, z);
       case AWAY ->
           new ChatText.Translated(
-              "mcbi.answers.structures.kind",
+              kindKey(nearest.structure().source()),
               name,
               count,
               x,
@@ -197,19 +203,39 @@ public final class StructureAnswers {
   }
 
   private static ChatText nearestLine(ChatText name, Sighted nearest) {
-    final ChatText x = new ChatText.Plain(locateX(nearest.structure()));
-    final ChatText z = new ChatText.Plain(locateZ(nearest.structure()));
+    final ChatText x = new ChatText.Plain(nearest.structure().x());
+    final ChatText z = new ChatText.Plain(nearest.structure().z());
     return switch (nearest.where()) {
       case INSIDE -> new ChatText.Translated("mcbi.answers.nearest.inside", name, x, z);
       case ABOVE -> new ChatText.Translated("mcbi.answers.nearest.above", name, x, z);
       case BELOW -> new ChatText.Translated("mcbi.answers.nearest.below", name, x, z);
       case AWAY ->
           new ChatText.Translated(
-              "mcbi.answers.nearest.found",
+              nearestKey(nearest.structure().source()),
               name,
               x,
               z,
               GroundDistance.describeBlocks(nearest.distance()));
+    };
+  }
+
+  private static String kindKey(Optional<LocateSource> source) {
+    if (source.isEmpty()) {
+      return "mcbi.answers.structures.kind";
+    }
+    return switch (source.get()) {
+      case LOCATE -> "mcbi.answers.structures.kind_from_locate";
+      case MAP -> "mcbi.answers.structures.kind_from_map";
+    };
+  }
+
+  private static String nearestKey(Optional<LocateSource> source) {
+    if (source.isEmpty()) {
+      return "mcbi.answers.nearest.found";
+    }
+    return switch (source.get()) {
+      case LOCATE -> "mcbi.answers.nearest.found_from_locate";
+      case MAP -> "mcbi.answers.nearest.found_from_map";
     };
   }
 
@@ -222,22 +248,4 @@ public final class StructureAnswers {
   private static ChatText dimensionList(Set<String> dimensions) {
     return ChatText.joined(dimensions.stream().map(DimensionNames::name).toList());
   }
-
-  // An End City without ship information yet is counted as an End City.
-  private static StructureKind kindOf(StructureSighting structure, StructureNames names) {
-    return names.kindOf(new FoundStructure(structure.id(), structure.hasShip().orElse(false)));
-  }
-
-  // /locate shows the lowest x and z corner of the chunk a structure starts in, plus its offset.
-  private static int locateX(StructureSighting structure) {
-    return structure.startChunkX() * CHUNK_SIZE
-        + LOCATE_OFFSETS.getOrDefault(structure.id(), NO_OFFSET).x();
-  }
-
-  private static int locateZ(StructureSighting structure) {
-    return structure.startChunkZ() * CHUNK_SIZE
-        + LOCATE_OFFSETS.getOrDefault(structure.id(), NO_OFFSET).z();
-  }
-
-  private record LocateOffset(int x, int z) {}
 }

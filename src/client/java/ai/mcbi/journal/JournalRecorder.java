@@ -15,6 +15,7 @@ import java.util.concurrent.CompletableFuture;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -34,6 +35,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -69,7 +71,7 @@ public final class JournalRecorder {
   private static final int STRUCTURE_LOOKUPS_PER_TICK = 32;
 
   // Chosen: once a second, the most often anything other than drawing may run.
-  private static final Duration CONTAINER_CHECK_INTERVAL = Duration.ofSeconds(1);
+  private static final Duration CHECK_INTERVAL = Duration.ofSeconds(1);
 
   private final JournalStore store;
   private final ItemFormat items;
@@ -87,7 +89,8 @@ public final class JournalRecorder {
   private Optional<Place> tripStart = Optional.empty();
   private Optional<BlockClick> lastClick = Optional.empty();
   private Optional<Screen> watchedScreen = Optional.empty();
-  private long lastContainerCheckNanos = System.nanoTime();
+  private long lastCheckNanos = System.nanoTime();
+  private final LocateRequests locateRequests = new LocateRequests();
 
   public JournalRecorder(
       JournalStore store, ItemFormat items, Path gameJournalFolder, ConfigState config) {
@@ -110,8 +113,8 @@ public final class JournalRecorder {
     ClientChunkEvents.CHUNK_LOAD.register(this::chunkLoaded);
     UseBlockCallback.EVENT.register(this::useBlock);
     UseEntityCallback.EVENT.register(this::useEntity);
-    // A command can open a screen, such as a server's /enderchest, that is not the clicked block's.
-    ClientSendMessageEvents.COMMAND.register(command -> lastClick = Optional.empty());
+    ClientSendMessageEvents.COMMAND.register(this::commandSent);
+    ClientReceiveMessageEvents.GAME.register(this::gameMessageShown);
     ServerLivingEntityEvents.AFTER_DEATH.register(this::died);
     ScreenEvents.AFTER_INIT.register(
         (minecraft, screen, width, height) -> screenOpened(minecraft, screen));
@@ -185,6 +188,7 @@ public final class JournalRecorder {
     tripStart = Optional.empty();
     lastClick = Optional.empty();
     watchedScreen = Optional.empty();
+    locateRequests.clear();
   }
 
   private Optional<Path> journalFolder(Minecraft minecraft) {
@@ -234,7 +238,11 @@ public final class JournalRecorder {
       tripStart = Optional.empty();
     }
     lookUpStructures(minecraft);
-    checkContainers(player);
+    if (System.nanoTime() - lastCheckNanos >= CHECK_INTERVAL.toNanos()) {
+      lastCheckNanos = System.nanoTime();
+      checkContainers(player);
+      recordCarriedMaps(minecraft, player);
+    }
   }
 
   // isPaused is true only while a single-player game not open to LAN shows a pausing screen or
@@ -357,16 +365,46 @@ public final class JournalRecorder {
   }
 
   private void checkContainers(LocalPlayer player) {
-    final long now = System.nanoTime();
-    if (now - lastContainerCheckNanos < CONTAINER_CHECK_INTERVAL.toNanos()) {
-      return;
-    }
-    lastContainerCheckNanos = now;
     final Instant time = Instant.now();
     for (List<Place> places :
         RemovedContainers.find(player.level(), player, store.containerPlaces())) {
       store.record(new ContainerGone(time, places));
     }
+  }
+
+  private void recordCarriedMaps(Minecraft minecraft, LocalPlayer player) {
+    final IntegratedServer server = minecraft.getSingleplayerServer();
+    if (server == null) {
+      return;
+    }
+    final UUID playerId = player.getUUID();
+    final Instant now = Instant.now();
+    server.execute(() -> {
+      final ServerPlayer serverPlayer = server.getPlayerList().getPlayer(playerId);
+      if (serverPlayer != null) {
+        CarriedMaps.findTargets(serverPlayer, now).forEach(store::record);
+      }
+    });
+  }
+
+  // A command can open a screen, such as a server's /enderchest, that is not the clicked block's.
+  private void commandSent(String command) {
+    lastClick = Optional.empty();
+    final ClientLevel level = Minecraft.getInstance().level;
+    if (level != null) {
+      locateRequests.commandSent(command, id(level.dimension()));
+    }
+  }
+
+  private void gameMessageShown(Component message, boolean isOverlay) {
+    final ClientLevel level = Minecraft.getInstance().level;
+    if (!isRecording || level == null) {
+      return;
+    }
+    LocateAnswer.readNotFound(message).ifPresent(locateRequests::searchFailed);
+    LocateAnswer.read(message, id(level.dimension()), Instant.now())
+        .filter(locateRequests::takeAnswer)
+        .ifPresent(store::record);
   }
 
   // Every click replaces the last, so a screen is matched only to the block clicked just before.

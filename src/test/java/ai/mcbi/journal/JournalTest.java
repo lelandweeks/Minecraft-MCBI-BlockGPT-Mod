@@ -39,6 +39,27 @@ class JournalTest {
   }
 
   @Test
+  void aStructureLocatedAgainAtTheSamePositionKeepsItsFirstRecord() {
+    final var journal = new Journal();
+    final var first =
+        new LocatedStructure(
+            EARLIER, "minecraft:mansion", "minecraft:overworld", 16, 32, LocateSource.LOCATE);
+    journal.apply(first);
+
+    assertFalse(
+        journal.apply(
+            new LocatedStructure(
+                LATER, "minecraft:mansion", "minecraft:overworld", 16, 32, LocateSource.MAP)));
+    assertTrue(
+        journal.apply(
+            new LocatedStructure(
+                LATER, "minecraft:mansion", "minecraft:overworld", 48, 32, LocateSource.MAP)));
+
+    assertEquals(2, journal.counts().locatedStructures());
+    assertEquals(first, journal.locatedStructures().getFirst());
+  }
+
+  @Test
   void reopeningAContainerReplacesItsRecord() {
     final var journal = new Journal();
     journal.apply(contents(EARLIER, List.of(LEFT_HALF), "stone"));

@@ -4,6 +4,7 @@ import ai.mcbi.Mcbi;
 import ai.mcbi.access.FeatureAccess;
 import ai.mcbi.ask.WorldAction;
 import ai.mcbi.config.ConfigState;
+import ai.mcbi.journal.Journal;
 import ai.mcbi.journal.JournalCommand;
 import ai.mcbi.journal.JournalStore;
 import ai.mcbi.journal.OpenJournal;
@@ -67,11 +68,13 @@ public final class WorldAnswers {
   }
 
   public void showStructures() {
-    if (!canAnswerStructures()) {
+    if (!access.isAllowed()) {
+      say(notAllowed());
       return;
     }
     final Place player = playerPlace();
-    answer(open -> StructureAnswers.listKinds(open.journal().structures(), names, player));
+    final WorldType world = worldType();
+    answer(open -> StructureAnswers.listKinds(structures(open.journal()), world, player));
   }
 
   public void showDeath() {
@@ -100,26 +103,25 @@ public final class WorldAnswers {
       say(updateTheMod());
       return;
     }
-    if (!canAnswerStructures()) {
+    if (!access.isAllowed()) {
+      say(notAllowed());
       return;
     }
     final Place player = playerPlace();
+    final WorldType world = worldType();
     answer(open ->
         List.of(
-            StructureAnswers.findNearest(open.journal().structures(), group.get(), names, player)));
+            StructureAnswers.findNearest(structures(open.journal()), group.get(), world, player)));
   }
 
-  // Structures are recorded only from the world running on this computer.
-  private boolean canAnswerStructures() {
-    if (!access.isAllowed()) {
-      say(notAllowed());
-      return false;
-    }
-    if (Minecraft.getInstance().getSingleplayerServer() == null) {
-      say(Component.translatable("mcbi.answers.structures.single_player_only"));
-      return false;
-    }
-    return true;
+  private List<ListedStructure> structures(Journal journal) {
+    return ListedStructures.combine(journal.structures(), journal.locatedStructures(), names);
+  }
+
+  private static WorldType worldType() {
+    return Minecraft.getInstance().getSingleplayerServer() == null
+        ? WorldType.SERVER
+        : WorldType.SINGLE_PLAYER;
   }
 
   // lines runs on the journal thread, where it may read the journal.
