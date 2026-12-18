@@ -34,11 +34,15 @@ wait.
 
 ## What the mod sends
 
-The mod sends nothing until you type `/mcbi`. Then it sends the question you typed to
-`https://mcbi.ai/api/oracle` and nothing else: no account, no player name, no world or game data,
-no telemetry. The request names the mod and its version in its `User-Agent`. The mod closes the
+When the game starts, the mod asks `https://mcbi.ai/api/mod/settings` whether mcbi.ai requires an
+MCBI account for the world features. That request carries nothing but the `User-Agent`. Apart from
+that and signing in, the mod sends nothing until you type `/mcbi`. Then it sends the question you
+typed to `https://mcbi.ai/api/oracle` and nothing else: no account, no player name, no world or game
+data, no telemetry. The request names the mod and its version in its `User-Agent`. The mod closes the
 connection once the first paragraph has arrived, or once BlockGPT asks for an answer from your
 journal.
+
+Signing in links the mod to an MCBI account and sends nothing from the game.
 
 mcbi.ai keeps the questions it is asked, with their answers, for 90 days, and nothing about who
 asked them. Answers are written by AI and can be wrong.
@@ -107,6 +111,17 @@ The structure stack reads the structures from the world running on your computer
 seed. On a server there is no such world, so it shows nothing there. It sends nothing to mcbi.ai or
 anywhere else.
 
+## MCBI account
+
+mcbi.ai can require an MCBI account for world answers and the structure stack. BlockGPT questions
+and the journal never need one.
+
+- `/mcbi signin` shows a code and a link. Approve the code on mcbi.ai to sign in.
+- `/mcbi signout` signs you out and unlinks the mod on mcbi.ai.
+
+The settings have a button for both. The mod keeps your sign-in in `config/mcbi-account.json` and
+sends it only to mcbi.ai. Do not share that file: anyone who has it is signed in as you.
+
 ## Settings
 
 Type `/mcbi settings`, or press the key you set for "Open the MCBI BlockGPT settings" in Key Binds,
@@ -119,6 +134,8 @@ mod has:
   it.
 - Structure stack: "Show the stack" and "Corner".
 - Controls: "Keys" opens the game's Key Binds screen.
+- Account, shown only while mcbi.ai requires an account or you are signed in: "MCBI account"
+  signs you in or out at once, without Done.
 
 Done saves your changes to `config/mcbi.json` and applies them at once. If the file cannot be
 written, a notice in the top right corner of the screen says so, and the changes last until the
@@ -135,7 +152,7 @@ When you reach one, the mod says so in chat.
 
 ### Do I need an account?
 
-No. You do not need an mcbi.ai account or an API key.
+Not for BlockGPT questions or the journal, and no API key ever. See [MCBI account](#mcbi-account).
 
 ### Does it work on servers?
 
@@ -153,7 +170,9 @@ You need Java 25. Use the Gradle wrapper:
 ```
 
 To test against a local copy of mcbi.ai, start the game with
-`-Dmcbi.address=http://localhost:3000`.
+`-Dmcbi.address=http://localhost:3000`. The mod signs in over `http` only when that address is
+`localhost`, `127.0.0.1` or `[::1]`, and says so in the log at startup. Any other address needs
+`https` for signing in.
 
 ## License
 

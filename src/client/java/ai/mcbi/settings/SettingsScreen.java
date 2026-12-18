@@ -1,5 +1,6 @@
 package ai.mcbi.settings;
 
+import ai.mcbi.account.AccountLink;
 import ai.mcbi.answers.ChatComponents;
 import ai.mcbi.answers.ChatText;
 import ai.mcbi.config.Config;
@@ -52,17 +53,20 @@ public final class SettingsScreen extends Screen {
   private final Optional<Screen> parent;
   private final SettingsDraft draft;
   private final Consumer<Config> save;
+  private final AccountLink account;
   private Optional<ChatText> worldCounts = Optional.empty();
   private HeaderAndFooterLayout layout =
       new HeaderAndFooterLayout(this, HEADER_HEIGHT, FOOTER_HEIGHT);
   private Optional<SettingsColumn> column = Optional.empty();
 
   // save runs on Done with the changed settings; Cancel and Escape run nothing.
-  public SettingsScreen(Optional<Screen> parent, Config start, Consumer<Config> save) {
+  public SettingsScreen(
+      Optional<Screen> parent, Config start, Consumer<Config> save, AccountLink account) {
     super(Component.translatable("mcbi.settings.title"));
     this.parent = parent;
     this.draft = new SettingsDraft(start);
     this.save = save;
+    this.account = account;
   }
 
   // Rebuilds only while shown; otherwise init picks the counts up.
@@ -71,6 +75,10 @@ public final class SettingsScreen extends Screen {
     if (minecraft.gui.screen() == this) {
       rebuildKeepingScroll();
     }
+  }
+
+  public void showAccountChange() {
+    rebuildKeepingScroll();
   }
 
   @Override
@@ -129,13 +137,21 @@ public final class SettingsScreen extends Screen {
                 ROW_MIN_HEIGHT + SPACE_BETWEEN_ROWS));
     int spaceAboveHeading = SPACE_ABOVE_COLUMN + SPACE_ABOVE_HEADING;
     for (SettingSection section : SettingsList.SECTIONS) {
-      addHeading(built, section, columnWidth, spaceAboveHeading);
-      for (SettingRow row : section.rows()) {
-        addRow(built, row, columnWidth);
-      }
+      addSection(built, section, columnWidth, spaceAboveHeading);
       spaceAboveHeading = SPACE_ABOVE_HEADING;
     }
+    if (account.isAccountsRequired() || account.handle().isPresent()) {
+      addSection(built, SettingsList.ACCOUNT, columnWidth, SPACE_ABOVE_HEADING);
+    }
     return built;
+  }
+
+  private void addSection(
+      SettingsColumn built, SettingSection section, int columnWidth, int spaceAboveHeading) {
+    addHeading(built, section, columnWidth, spaceAboveHeading);
+    for (SettingRow row : section.rows()) {
+      addRow(built, row, columnWidth);
+    }
   }
 
   private void addHeading(
@@ -162,8 +178,7 @@ public final class SettingsScreen extends Screen {
     final int textWidth = columnWidth - VALUE_BUTTON_WIDTH - TEXT_TO_BUTTON_GAP;
     final var text =
         new SettingsColumn.RowText(
-            font.split(name, textWidth),
-            font.split(Component.translatable(row.descriptionKey()), textWidth));
+            font.split(name, textWidth), font.split(description(row), textWidth));
     final int textHeight =
         (text.name().size() + text.description().size()) * font.lineHeight
             + NAME_TO_DESCRIPTION_GAP;
@@ -176,6 +191,13 @@ public final class SettingsScreen extends Screen {
         bodyHeight + SPACE_BETWEEN_ROWS);
   }
 
+  private Component description(SettingRow row) {
+    if (row instanceof SettingRow.Account accountRow && account.handle().isPresent()) {
+      return Component.translatable(accountRow.signedInDescriptionKey(), account.handle().get());
+    }
+    return Component.translatable(row.descriptionKey());
+  }
+
   // Narrated with the row's name, since the button shows only the value.
   private Button button(SettingRow row, Component name) {
     final Button.Builder<?> builder =
@@ -185,11 +207,21 @@ public final class SettingsScreen extends Screen {
               Button.builder(
                   Component.translatable(keys.buttonKey()),
                   button -> minecraft.gui.setScreen(new KeyBindsScreen(this, minecraft.options)));
+          case SettingRow.Account accountRow -> accountButton(accountRow);
         };
     return builder
         .size(VALUE_BUTTON_WIDTH, VALUE_BUTTON_HEIGHT)
         .createNarration(message -> CommonComponents.optionNameValue(name, message.get()))
         .build();
+  }
+
+  private Button.Builder<?> accountButton(SettingRow.Account row) {
+    if (account.handle().isPresent()) {
+      return Button.builder(
+          Component.translatable(row.signedInButtonKey()), button -> account.signOut());
+    }
+    return Button.builder(
+        Component.translatable(row.buttonKey()), button -> account.signInFromSettings());
   }
 
   private Button.Builder<?> valueButton(SettingRow.Value row) {

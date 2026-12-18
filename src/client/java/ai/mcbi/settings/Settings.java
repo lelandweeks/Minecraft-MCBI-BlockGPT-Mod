@@ -1,5 +1,6 @@
 package ai.mcbi.settings;
 
+import ai.mcbi.account.AccountLink;
 import ai.mcbi.config.Config;
 import ai.mcbi.config.ConfigState;
 import ai.mcbi.journal.JournalStatus;
@@ -28,11 +29,14 @@ public final class Settings {
 
   private final ConfigState config;
   private final JournalStore store;
+  private final AccountLink account;
   private final KeyMapping openKey;
 
-  public Settings(ConfigState config, JournalStore store, KeyMapping.Category keys) {
+  public Settings(
+      ConfigState config, JournalStore store, AccountLink account, KeyMapping.Category keys) {
     this.config = config;
     this.store = store;
+    this.account = account;
     this.openKey =
         new KeyMapping("key.mcbi.open_settings", InputConstants.UNKNOWN.getValue(), keys);
   }
@@ -40,6 +44,7 @@ public final class Settings {
   public void register() {
     KeyMappingHelper.registerKeyMapping(openKey);
     ClientTickEvents.END_CLIENT_TICK.register(this::tick);
+    account.listen(Settings::showAccountChange);
     registered = Optional.of(this);
   }
 
@@ -61,7 +66,7 @@ public final class Settings {
   }
 
   private SettingsScreen create(Optional<Screen> parent) {
-    final var screen = new SettingsScreen(parent, config.readFile(), this::save);
+    final var screen = new SettingsScreen(parent, config.readFile(), this::save, account);
     if (config.current().isJournalEnabled()) {
       showWorldCountsWhenKnown(screen);
     }
@@ -83,6 +88,16 @@ public final class Settings {
         isSinglePlayer
             ? WorldCountsLine.describe(recording.counts())
             : WorldCountsLine.describeOnServer(recording.counts()));
+  }
+
+  // On a later task, since the change may come from a press of the screen's own button.
+  private static void showAccountChange() {
+    final Minecraft minecraft = Minecraft.getInstance();
+    minecraft.schedule(() -> {
+      if (minecraft.gui.screen() instanceof SettingsScreen screen) {
+        screen.showAccountChange();
+      }
+    });
   }
 
   // A toast, not chat, since the screen may have been opened from the title screen.

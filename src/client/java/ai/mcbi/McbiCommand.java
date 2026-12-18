@@ -1,5 +1,6 @@
 package ai.mcbi;
 
+import ai.mcbi.account.AccountLink;
 import ai.mcbi.answers.WorldAnswers;
 import ai.mcbi.ask.AskCommand;
 import ai.mcbi.journal.JournalCommand;
@@ -16,17 +17,10 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 public final class McbiCommand {
   private static final String INPUT_ARGUMENT = "question";
 
-  private final AskCommand ask;
-  private final JournalCommand journal;
-  private final WorldAnswers worldAnswers;
-  private final Settings settings;
+  private final Targets targets;
 
-  public McbiCommand(
-      AskCommand ask, JournalCommand journal, WorldAnswers worldAnswers, Settings settings) {
-    this.ask = ask;
-    this.journal = journal;
-    this.worldAnswers = worldAnswers;
-    this.settings = settings;
+  public McbiCommand(Targets targets) {
+    this.targets = targets;
   }
 
   public void register() {
@@ -41,12 +35,15 @@ public final class McbiCommand {
   private int run(CommandContext<FabricClientCommandSource> context) {
     final FabricClientCommandSource source = context.getSource();
     return switch (CommandInput.parse(StringArgumentType.getString(context, INPUT_ARGUMENT))) {
-      case CommandInput.ShowJournal showJournal -> succeed(journal::show);
-      case CommandInput.ShowStructures showStructures -> succeed(worldAnswers::showStructures);
-      case CommandInput.ShowDeath showDeath -> succeed(worldAnswers::showDeath);
-      case CommandInput.ShowPlaces showPlaces -> succeed(worldAnswers::showPlaces);
-      case CommandInput.OpenSettings openSettings -> succeed(settings::openFromCommand);
-      case CommandInput.Ask question -> ask.ask(source, question.question());
+      case CommandInput.ShowJournal showJournal -> succeed(targets.journal()::show);
+      case CommandInput.ShowStructures showStructures ->
+          succeed(targets.worldAnswers()::showStructures);
+      case CommandInput.ShowDeath showDeath -> succeed(targets.worldAnswers()::showDeath);
+      case CommandInput.ShowPlaces showPlaces -> succeed(targets.worldAnswers()::showPlaces);
+      case CommandInput.OpenSettings openSettings -> succeed(targets.settings()::openFromCommand);
+      case CommandInput.SignIn signIn -> succeed(targets.account()::signIn);
+      case CommandInput.SignOut signOut -> succeed(targets.account()::signOut);
+      case CommandInput.Ask question -> targets.ask().ask(source, question.question());
     };
   }
 
@@ -54,4 +51,11 @@ public final class McbiCommand {
     command.run();
     return Command.SINGLE_SUCCESS;
   }
+
+  public record Targets(
+      AskCommand ask,
+      JournalCommand journal,
+      WorldAnswers worldAnswers,
+      Settings settings,
+      AccountLink account) {}
 }
