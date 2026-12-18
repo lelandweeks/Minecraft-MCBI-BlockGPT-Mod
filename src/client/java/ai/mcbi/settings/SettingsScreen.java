@@ -89,6 +89,10 @@ public final class SettingsScreen extends Screen {
   // Runs again on every rebuild, so the layout starts empty each time.
   @Override
   protected void init() {
+    // Signing out turned sharing off; Done would save the draft's earlier value over that.
+    if (account.handle().isEmpty()) {
+      draft.turnSharingOff();
+    }
     layout = new HeaderAndFooterLayout(this, HEADER_HEIGHT, FOOTER_HEIGHT);
     layout.addTitleHeader(title, font);
     column = Optional.of(layout.addToContents(buildColumn()));
@@ -140,8 +144,10 @@ public final class SettingsScreen extends Screen {
       addSection(built, section, columnWidth, spaceAboveHeading);
       spaceAboveHeading = SPACE_ABOVE_HEADING;
     }
-    if (account.isAccountsRequired() || account.handle().isPresent()) {
-      addSection(built, SettingsList.ACCOUNT, columnWidth, SPACE_ABOVE_HEADING);
+    if (account.handle().isPresent()) {
+      addSection(built, SettingsList.SIGNED_IN_ACCOUNT, columnWidth, SPACE_ABOVE_HEADING);
+    } else if (account.isAccountsRequired()) {
+      addSection(built, SettingsList.SIGNED_OUT_ACCOUNT, columnWidth, SPACE_ABOVE_HEADING);
     }
     return built;
   }

@@ -1,9 +1,13 @@
 package ai.mcbi.ask;
 
 import ai.mcbi.net.Site;
+import ai.mcbi.share.PlayerDetails;
+import ai.mcbi.share.SharedDetails;
+import ai.mcbi.share.WorldSharing;
 import com.mojang.brigadier.Command;
 import java.net.URI;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
@@ -22,13 +26,16 @@ public final class AskCommand {
   private final Site site;
   // Runs on the client thread.
   private final Consumer<WorldAction> worldActions;
+  private final WorldSharing sharing;
   // Read and written on the client thread only.
   private boolean isAsking;
 
-  public AskCommand(OracleClient oracle, Site site, Consumer<WorldAction> worldActions) {
+  public AskCommand(
+      OracleClient oracle, Site site, Consumer<WorldAction> worldActions, WorldSharing sharing) {
     this.oracle = oracle;
     this.site = site;
     this.worldActions = worldActions;
+    this.sharing = sharing;
   }
 
   public int ask(FabricClientCommandSource source, String question) {
@@ -45,12 +52,14 @@ public final class AskCommand {
           Component.translatable(Failure.TOO_LONG.langKey(), OracleClient.QUESTION_MAX_CHARS));
       return 0;
     }
+    final Optional<SharedDetails> shared =
+        sharing.share(() -> PlayerDetails.read(source.getPlayer()));
     isAsking = true;
     source.sendFeedback(Component.translatable("mcbi.ask.asking").withStyle(ChatFormatting.GRAY));
     Thread.ofVirtual()
         .name("mcbi-ask")
         .start(() -> {
-          final AskOutcome outcome = oracle.ask(question);
+          final AskOutcome outcome = oracle.ask(question, shared);
           Minecraft.getInstance().execute(() -> show(question, outcome));
         });
     return Command.SINGLE_SUCCESS;

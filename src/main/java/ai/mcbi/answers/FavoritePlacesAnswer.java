@@ -1,14 +1,18 @@
 package ai.mcbi.answers;
 
 import ai.mcbi.journal.Place;
+import ai.mcbi.places.PlaceName;
+import ai.mcbi.places.SavedPlaceNames;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 public final class FavoritePlacesAnswer {
   private FavoritePlacesAnswer() {}
 
-  public static List<ChatText> describePlaces(List<FavoritePlace> places, Place player) {
+  public static List<ChatText> describePlaces(
+      List<FavoritePlace> places, SavedPlaceNames names, Place player) {
     if (places.isEmpty()) {
       return List.of(
           new ChatText.Translated(
@@ -18,28 +22,36 @@ public final class FavoritePlacesAnswer {
     final List<ChatText> lines = new ArrayList<>();
     lines.add(new ChatText.Translated("mcbi.answers.favorite_places.header"));
     for (int i = 0; i < places.size(); i++) {
-      lines.add(describePlace(i + 1, places.get(i), player));
+      final FavoritePlace place = places.get(i);
+      lines.add(describePlace(i + 1, place, names.nameOf(place), player));
     }
     return lines;
   }
 
-  private static ChatText describePlace(int rank, FavoritePlace place, Place player) {
-    final List<ChatText> args =
-        new ArrayList<>(
-            List.of(
-                new ChatText.Plain(rank),
-                new ChatText.Plain(place.x()),
-                new ChatText.Plain(place.z()),
-                DimensionNames.name(place.dimension()),
-                describeTimeSpent(Duration.ofSeconds(place.seconds())),
-                describeContainers(place.containerCount())));
+  private static ChatText describePlace(
+      int rank, FavoritePlace place, Optional<PlaceName> name, Place player) {
+    final String key =
+        name.isPresent()
+            ? "mcbi.answers.favorite_places.named_place"
+            : "mcbi.answers.favorite_places.place";
+    final List<ChatText> args = new ArrayList<>();
+    args.add(new ChatText.Plain(rank));
+    if (name.isPresent()) {
+      args.add(new ChatText.Plain(name.get().name()));
+      args.add(new ChatText.Translated(name.get().kind().langKey()));
+    }
+    args.add(new ChatText.Plain(place.x()));
+    args.add(new ChatText.Plain(place.z()));
+    args.add(DimensionNames.name(place.dimension()));
+    args.add(describeTimeSpent(Duration.ofSeconds(place.seconds())));
+    args.add(describeContainers(place.containerCount()));
     if (!place.dimension().equals(player.dimension())) {
-      return new ChatText.Translated("mcbi.answers.favorite_places.place_elsewhere", args);
+      return new ChatText.Translated(key + "_elsewhere", args);
     }
     args.add(
         GroundDistance.describeBlocks(
             GroundDistance.measureBetween(player.x(), player.z(), place.x(), place.z())));
-    return new ChatText.Translated("mcbi.answers.favorite_places.place", args);
+    return new ChatText.Translated(key, args);
   }
 
   private static ChatText describeTimeSpent(Duration spent) {

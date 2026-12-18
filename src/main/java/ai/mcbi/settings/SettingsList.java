@@ -40,18 +40,30 @@ public final class SettingsList {
                       "mcbi.settings.keys.description",
                       "mcbi.settings.keys.button"))));
 
-  // After SECTIONS, only while accounts are required or the player is signed in.
-  public static final SettingSection ACCOUNT =
+  private static final SettingRow MCBI_ACCOUNT =
+      new SettingRow.Account(
+          "mcbi.settings.mcbi_account",
+          "mcbi.settings.mcbi_account.description",
+          "mcbi.settings.mcbi_account.signin",
+          "mcbi.settings.mcbi_account.signed_in",
+          "mcbi.settings.mcbi_account.signout");
+
+  // After SECTIONS, only while accounts are required and the player is signed out.
+  public static final SettingSection SIGNED_OUT_ACCOUNT =
+      new SettingSection("mcbi.settings.account", false, List.of(MCBI_ACCOUNT));
+
+  // After SECTIONS, only while the player is signed in.
+  public static final SettingSection SIGNED_IN_ACCOUNT =
       new SettingSection(
           "mcbi.settings.account",
           false,
           List.of(
-              new SettingRow.Account(
-                  "mcbi.settings.mcbi_account",
-                  "mcbi.settings.mcbi_account.description",
-                  "mcbi.settings.mcbi_account.signin",
-                  "mcbi.settings.mcbi_account.signed_in",
-                  "mcbi.settings.mcbi_account.signout")));
+              MCBI_ACCOUNT,
+              new SettingRow.Value(
+                  "mcbi.settings.share_world_details",
+                  "mcbi.settings.share_world_details.description",
+                  config -> onOrOff(config.isSharingWorldDetails()),
+                  config -> config.withSharingWorldDetails(!config.isSharingWorldDetails()))));
 
   private SettingsList() {}
 

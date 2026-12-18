@@ -16,7 +16,9 @@ import ai.mcbi.journal.JournalRecorder;
 import ai.mcbi.journal.JournalStore;
 import ai.mcbi.net.Site;
 import ai.mcbi.net.UserAgent;
+import ai.mcbi.places.PlaceNaming;
 import ai.mcbi.settings.Settings;
+import ai.mcbi.share.WorldSharing;
 import ai.mcbi.structures.StructureNames;
 import ai.mcbi.structures.StructureStack;
 import java.nio.file.Path;
@@ -38,20 +40,31 @@ public final class McbiClient implements ClientModInitializer {
     final Path accountPath = configFolder.resolve(AccountFile.NAME);
     final var accountState = new AccountState(accountPath, AccountFile.read(accountPath));
     final var access = new FeatureAccess(accountState);
-    final var account = new AccountLink(new AccountClient(site), accountState);
+    final var accountClient = new AccountClient(site);
+    final var account = new AccountLink(accountClient, accountState);
     account.register();
+    final var sharing = new WorldSharing(accountState, config, site);
+    sharing.register();
     final var items = new ItemFormat();
     final var journal = new JournalStore(items);
     new JournalRecorder(journal, items, gameJournalFolder(), config).register();
     final KeyMapping.Category keys = KeyMapping.Category.register(KEY_CATEGORY);
     final StructureNames names = StructureNames.load();
     final var journalCommand = new JournalCommand(journal, config);
-    final var worldAnswers = new WorldAnswers(journal, config, names, access, journalCommand);
+    final var placeNaming =
+        new PlaceNaming(new PlaceNaming.Services(journal, sharing, accountClient, account, names));
+    final var worldAnswers =
+        new WorldAnswers(
+            new WorldAnswers.Sources(journal, config, names, access, journalCommand, placeNaming));
     final var settings = new Settings(config, journal, account, keys);
     settings.register();
     new McbiCommand(
             new McbiCommand.Targets(
-                new AskCommand(new OracleClient(site), site, worldAnswers::run),
+                new AskCommand(
+                    new OracleClient(site, account::tokenRefused),
+                    site,
+                    worldAnswers::run,
+                    sharing),
                 journalCommand,
                 worldAnswers,
                 settings,

@@ -29,6 +29,9 @@ public sealed interface ChatText {
   // key is in the game's own lang files, such as entity.minecraft.zombie.
   record GameName(String key, String fallback) implements ChatText {}
 
+  // Shown in gray, below the lines it is about.
+  record Note(ChatText text) implements ChatText {}
+
   // "A", "A and B", "A, B and C". items is not empty.
   static ChatText joined(List<ChatText> items) {
     ChatText joined = items.getLast();

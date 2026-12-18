@@ -4,6 +4,9 @@ import ai.mcbi.Mcbi;
 import ai.mcbi.net.ExceptionText;
 import ai.mcbi.net.RetryAfter;
 import ai.mcbi.net.Site;
+import ai.mcbi.places.PlaceDetails;
+import ai.mcbi.places.PlaceNamesAnswer;
+import ai.mcbi.places.PlaceNamesJson;
 import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.net.URI;
@@ -12,6 +15,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -25,6 +29,7 @@ public final class AccountClient {
   private static final String TOKEN = "token";
   private static final String ACCOUNT = "account";
   private static final String UNLINK = "unlink";
+  private static final String PLACE_NAMES = "places/names";
 
   // Chosen: Cloudflare connections open in well under a second; 10 s allows a slow network.
   private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
@@ -32,6 +37,9 @@ public final class AccountClient {
   // Chosen: longer than CONNECT_TIMEOUT, so a connection that never opens reads as offline; one
   // small JSON object needs far less. Counts from the request to the end of the body.
   private static final Duration ANSWER_TIMEOUT = Duration.ofSeconds(15);
+
+  // Chosen: as long as a question may take, since BlockGPT writes the names too.
+  private static final Duration PLACE_NAMES_TIMEOUT = Duration.ofSeconds(30);
 
   // Chosen: an answer is one short JSON object, and an error page from a gateway in front of
   // mcbi.ai runs to a few KiB; 64 KiB holds either.
@@ -118,8 +126,25 @@ public final class AccountClient {
     };
   }
 
+  public PlaceNamesAnswer namePlaces(String token, List<PlaceDetails> places) {
+    if (!canSendSecrets()) {
+      return new PlaceNamesAnswer.Failed();
+    }
+    final HttpRequest.Builder request =
+        withToken(request(PLACE_NAMES), token)
+            .header("Content-Type", "application/json")
+            .POST(
+                HttpRequest.BodyPublishers.ofString(
+                    PlaceNamesJson.request(places), StandardCharsets.UTF_8));
+    return switch (send(PLACE_NAMES, request, PLACE_NAMES_TIMEOUT)) {
+      case Reply.Answered answered ->
+          PlaceNamesJson.parse(answered.status(), answered.body(), places.size());
+      case Reply.Unanswered unanswered -> new PlaceNamesAnswer.Failed();
+    };
+  }
+
   private HttpRequest.Builder request(String endpoint) {
-    return site.request(site.modUri(endpoint)).timeout(ANSWER_TIMEOUT);
+    return site.request(site.modUri(endpoint));
   }
 
   private static HttpRequest.Builder withToken(HttpRequest.Builder request, String token) {
@@ -150,21 +175,24 @@ public final class AccountClient {
     return uri.getScheme().equals("https") ? HTTPS_PORT : HTTP_PORT;
   }
 
-  // Never logs the request or the reply, which can hold the token.
   private Reply send(String endpoint, HttpRequest.Builder request) {
+    return send(endpoint, request, ANSWER_TIMEOUT);
+  }
+
+  // Never logs the request or the reply, which can hold the token or world details.
+  private Reply send(String endpoint, HttpRequest.Builder request, Duration timeout) {
     final CompletableFuture<HttpResponse<String>> response =
         http.sendAsync(
-            request.build(),
+            request.timeout(timeout).build(),
             HttpResponse.BodyHandlers.limiting(
                 HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8), BODY_MAX_BYTES));
     try {
-      final HttpResponse<String> answered =
-          response.get(ANSWER_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
+      final HttpResponse<String> answered = response.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
       return new Reply.Answered(
           answered.statusCode(), answered.body(), RetryAfter.read(answered.headers()));
     } catch (TimeoutException exception) {
       response.cancel(true);
-      Mcbi.LOGGER.warn("mcbi.ai's /api/mod/{} took longer than {}", endpoint, ANSWER_TIMEOUT);
+      Mcbi.LOGGER.warn("mcbi.ai's /api/mod/{} took longer than {}", endpoint, timeout);
       return new Reply.Unanswered(AccountFailure.TIMED_OUT);
     } catch (ExecutionException exception) {
       Mcbi.LOGGER.warn(

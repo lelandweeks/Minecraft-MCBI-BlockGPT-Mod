@@ -98,14 +98,19 @@ public final class JournalStore {
   }
 
   // Both replies run on the journal thread, which alone may touch the journal.
-  public void read(Consumer<Journal> whenOpen, Consumer<JournalStatus> whenClosed) {
+  public void read(Consumer<OpenJournal> whenOpen, Consumer<JournalStatus> whenClosed) {
     onJournalThread(() -> {
       if (open.isPresent()) {
-        whenOpen.accept(open.get().journal());
+        whenOpen.accept(open.get());
       } else {
         whenClosed.accept(closedStatus);
       }
     });
+  }
+
+  // task runs on the journal thread, after the work already handed to it.
+  public void run(Runnable task) {
+    onJournalThread(task);
   }
 
   // Blocks until the last save is written, or SHUTDOWN_WAIT has passed.
@@ -284,6 +289,4 @@ public final class JournalStore {
       hasSaveFailed = true;
     }
   }
-
-  private record OpenJournal(Path folder, Journal journal) {}
 }

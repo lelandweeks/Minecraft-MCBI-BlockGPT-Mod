@@ -14,7 +14,7 @@ In folder names, letters, digits, `.`, `_` and `-` are kept as they are. Every o
 written as `%` and two hex digits for each of its UTF-8 bytes, so `play.example.com:25566`
 becomes `server_play.example.com%3A25566`.
 
-Each folder holds two files:
+Each folder holds two files, and [`place_names.json`](#place-names) once names were asked for:
 
 | File | Holds |
 | --- | --- |
@@ -171,18 +171,40 @@ The format changes between game versions, and `data_version` says which one wrot
 upgrades items from an older data version through the game's data fixer, and keeps items from a
 newer one as they are.
 
+## Place names
+
+`place_names.json` holds the names BlockGPT suggested for the world's favorite places. It is not
+part of the journal: the journal is read and rebuilt without it. The mod writes it when it asks for
+names, which it does only while the player shares world details, and when the answer comes. A
+missing file, or one that does not match this table, holds no names, and the next write replaces it.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `schema_version` | integer | `1`. |
+| `last_request` | time | When the mod last asked mcbi.ai to name places in this world, whether or not an answer came. Missing when it never did. |
+| `names` | list | One object per named place: `dimension` and chunk `x` and `z` of the chunk the place had the most time in, `name`, and `kind`. |
+
+A `name` is 1 to 24 letters, digits, spaces, hyphens and apostrophes, and not only spaces. A `kind` is one of `base`,
+`mine`, `farm`, `storage`, `village`, `portal`, `outpost` and `other`.
+
+The game tells the client the type of only the dimension the player is in. The Overworld, the Nether
+and the End have types with their own ids. mcbi.ai is sent a place's dimension type and never its
+id, so a place in any other dimension is sent only when the player lists their places from inside
+that dimension. Once it has a name, the name shows from anywhere.
+
 ## Settings
 
 `config/mcbi.json` in the game's config folder holds the mod's settings. The mod reads it when the
 game starts and when the settings screen opens. Done on that screen writes it and applies the
-settings. The structure stack's toggle key also writes it, replacing edits made by hand while the
-game runs.
+settings. The structure stack's toggle key, and signing out with sharing on, also write it, replacing edits
+made by hand while the game runs.
 
 | Setting | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `journal_enabled` | boolean | `true` | Whether the mod keeps a journal. "Remember your worlds" on the settings screen. |
 | `structure_stack_corner` | string | `lower_left` | The screen corner the structure stack is drawn in: `lower_left`, `lower_right`, `upper_left` or `upper_right`. "Corner" on the settings screen. |
 | `structure_stack_shown` | boolean | `true` | Whether the structure stack is shown. "Show the stack" on the settings screen. The toggle key also changes it. |
+| `share_world_details` | boolean | `false` | Whether the mod may send world details to mcbi.ai while the player is signed in. "Share with BlockGPT" on the settings screen, shown only while signed in. Signing out sets it to `false`, and so does starting the game signed out. |
 
 The mod writes the file with the defaults when it is missing. A missing setting takes its default.
 When the file is not a JSON object, or a setting has the wrong type or an unknown value, every

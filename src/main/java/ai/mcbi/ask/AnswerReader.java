@@ -1,6 +1,7 @@
 package ai.mcbi.ask;
 
 import ai.mcbi.Mcbi;
+import ai.mcbi.account.AccountJson;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.util.Optional;
@@ -60,7 +61,8 @@ public final class AnswerReader {
   }
 
   private static AskOutcome failed(String code) {
-    Mcbi.LOGGER.warn("BlockGPT failed the question with error {}", code);
+    Mcbi.LOGGER.warn(
+        "BlockGPT failed the question with error {}", AccountJson.loggedName(Optional.of(code)));
     return new AskOutcome.Failed(Failure.forStreamError(code));
   }
 

@@ -38,14 +38,15 @@ When the game starts, the mod asks `https://mcbi.ai/api/mod/settings` whether mc
 MCBI account for the world features. That request carries nothing but the `User-Agent`. Apart from
 that and signing in, the mod sends nothing until you type `/mcbi`. Then it sends the question you
 typed to `https://mcbi.ai/api/oracle` and nothing else: no account, no player name, no world or game
-data, no telemetry. The request names the mod and its version in its `User-Agent`. The mod closes the
-connection once the first paragraph has arrived, or once BlockGPT asks for an answer from your
-journal.
+data, no telemetry. The one exception is [sharing world details](#sharing-world-details), which is
+off until you turn it on. The request names the mod and its version in its `User-Agent`. The mod
+closes the connection once the first paragraph has arrived, or once BlockGPT asks for an answer from
+your journal.
 
 Signing in links the mod to an MCBI account and sends nothing from the game.
 
-mcbi.ai keeps the questions it is asked, with their answers, for 90 days, and nothing about who
-asked them. Answers are written by AI and can be wrong.
+mcbi.ai keeps the questions it is asked, with their answers, for 90 days. Without sharing, a
+question holds nothing about who asked it. Answers are written by AI and can be wrong.
 
 ## World journal
 
@@ -61,7 +62,8 @@ inside your game folder. It records:
 - how long you spend in each chunk, not counting time paused in single-player
 - what is inside each container you open, including shulker boxes inside it, and your ender chest
 
-Nothing in the journal leaves your computer. Type `/mcbi journal` to see what it holds for the
+Nothing in the journal leaves your computer unless you turn on
+[sharing world details](#sharing-world-details). Type `/mcbi journal` to see what it holds for the
 world you are in and where its folder is. The file format is in
 [docs/journal-format.md](docs/journal-format.md).
 
@@ -87,7 +89,9 @@ recorded, so they know only chunks loaded while the mod was installed.
 - `/mcbi places` lists up to five places where you spend the most time, with the time you spent
   there, how many recorded containers stand there, and how far away they are when you are in the
   same dimension. A chunk counts once you have spent 10 minutes in it, and chunks that touch form
-  one place. Time is counted only since the version of the mod that added this command.
+  one place. Time is counted only since the version of the mod that added this command. With
+  [sharing](#sharing-world-details) on, a place can also show a name and a kind that BlockGPT
+  suggested, such as "Main base (base)".
 
 Type the word alone. With more words after it, or with capital letters, it is a question for
 BlockGPT.
@@ -123,6 +127,24 @@ and the journal never need one.
 The settings have a button for both. The mod keeps your sign-in in `config/mcbi-account.json` and
 sends it only to mcbi.ai. Do not share that file: anyone who has it is signed in as you.
 
+## Sharing world details
+
+"Share with BlockGPT" in the settings lets BlockGPT use details of your world. It is off until you
+turn it on, works only while you are signed in, and turns off when you sign out. With it on, the mod
+sends your account token and:
+
+- with each question: your game version, dimension type and biome, the id of the item in your main
+  hand, and how many of each item id you carry, armor and offhand included
+- when you list your favorite places, at most once a day for each world, so BlockGPT can name them:
+  each place's dimension type, the time you spent there, how many containers of each kind stand
+  there, the 20 most common items in them with their counts, its biomes and its kinds of structure
+
+It never sends coordinates, a world's name, the server's address, or your items' custom names and
+enchantments.
+
+With sharing on, mcbi.ai saves your question and its answer to your account. It does not keep your
+inventory or the other details.
+
 ## Settings
 
 Type `/mcbi settings`, or press the key you set for "Open the MCBI BlockGPT settings" in Key Binds,
@@ -136,7 +158,8 @@ mod has:
 - Structure stack: "Show the stack" and "Corner".
 - Controls: "Keys" opens the game's Key Binds screen.
 - Account, shown only while mcbi.ai requires an account or you are signed in: "MCBI account"
-  signs you in or out at once, without Done.
+  signs you in or out at once, without Done. While you are signed in, "Share with BlockGPT" below
+  it turns [sharing world details](#sharing-world-details) on or off.
 
 Done saves your changes to `config/mcbi.json` and applies them at once. If the file cannot be
 written, a notice in the top right corner of the screen says so, and the changes last until the

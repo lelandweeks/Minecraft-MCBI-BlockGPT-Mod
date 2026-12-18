@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -51,7 +52,7 @@ class SettingsListTest {
   @Test
   void cancelLeavesTheConfigFileAsItWas() throws IOException {
     final Path path = folder.resolve(ConfigFile.NAME);
-    final var inUse = new Config(false, Corner.UPPER_LEFT, true);
+    final var inUse = new Config(false, Corner.UPPER_LEFT, true, false);
     ConfigFile.save(path, inUse);
     final String before = Files.readString(path);
     final var state = new ConfigState(path, ConfigFile.load(path));
@@ -65,9 +66,18 @@ class SettingsListTest {
   }
 
   @Test
+  void aSignOutWhileTheScreenIsOpenLeavesSharingOffOnDone() {
+    final var draft = new SettingsDraft(new Config(false, Corner.UPPER_LEFT, true, true));
+
+    draft.turnSharingOff();
+
+    assertEquals(new Config(false, Corner.UPPER_LEFT, true, false), draft.current());
+  }
+
+  @Test
   void aFileBrokenByHandOpensWithTheSettingsInUse() throws IOException {
     final Path path = folder.resolve(ConfigFile.NAME);
-    final var inUse = new Config(false, Corner.UPPER_RIGHT, false);
+    final var inUse = new Config(false, Corner.UPPER_RIGHT, false, false);
     final var state = new ConfigState(path, inUse);
     Files.writeString(path, "{\"journal_enabled\": \"no\"}");
 
@@ -87,7 +97,7 @@ class SettingsListTest {
   }
 
   private static List<SettingRow.Value> valueRows() {
-    return SettingsList.SECTIONS.stream()
+    return Stream.concat(SettingsList.SECTIONS.stream(), Stream.of(SettingsList.SIGNED_IN_ACCOUNT))
         .flatMap(section -> section.rows().stream())
         .filter(row -> row instanceof SettingRow.Value)
         .map(row -> (SettingRow.Value) row)
