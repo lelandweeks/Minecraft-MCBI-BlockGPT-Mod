@@ -35,9 +35,9 @@ public final class AnswerReader {
     return switch (event.get()) {
       case AnswerEvent.AnswerId id -> keep(id.id());
       case AnswerEvent.Text piece -> append(piece.text());
-      case AnswerEvent.End _ -> Optional.of(ended());
+      case AnswerEvent.End end -> Optional.of(ended());
       case AnswerEvent.Error error -> Optional.of(failed(error.code()));
-      case AnswerEvent.Other _ -> Optional.empty();
+      case AnswerEvent.Other other -> Optional.empty();
     };
   }
 

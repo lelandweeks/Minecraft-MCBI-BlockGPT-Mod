@@ -1,82 +1,165 @@
 plugins {
-	id 'net.fabricmc.fabric-loom' version "${loom_version}"
-	id 'maven-publish'
+	id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" apply false
 	id 'com.diffplug.spotless' version "${spotless_version}"
+	id 'com.modrinth.minotaur' version "${minotaur_version}" apply false
 }
 
+// The repository Spotless downloads google-java-format from.
 repositories {
 	mavenCentral()
 }
 
-loom {
-	splitEnvironmentSourceSets()
-
-	mods {
-		"mcbi" {
-			sourceSet sourceSets.main
-			sourceSet sourceSets.client
-		}
-	}
-}
-
-dependencies {
-	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-
-	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
-
-	testImplementation platform("org.junit:junit-bom:${project.junit_version}")
-	testImplementation "org.junit.jupiter:junit-jupiter"
-	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
-}
-
-processResources {
-	def version = project.version
-	inputs.property "version", version
-
-	filesMatching("fabric.mod.json") {
-		expand "version": version
-	}
-}
-
-tasks.withType(JavaCompile).configureEach {
-	it.options.release = 25
-}
-
-java {
-	withSourcesJar()
-
-	sourceCompatibility = JavaVersion.VERSION_25
-	targetCompatibility = JavaVersion.VERSION_25
-}
-
-jar {
-	def projectName = project.name
-	inputs.property "projectName", projectName
-
-	from("LICENSE") {
-		rename { "${it}_$projectName"}
-	}
-}
-
-test {
-	useJUnitPlatform()
-}
-
 spotless {
 	java {
-		target 'src/*/java/**/*.java'
+		target 'src/*/java/**/*.java', 'versions/*/src/*/java/**/*.java'
 		googleJavaFormat(project.google_java_format_version)
 	}
 }
 
-publishing {
-	publications {
-		create("mavenJava", MavenPublication) {
-			from components.java
+// Every line builds the shared code in src/ together with its own classes in versions/<line>/src/.
+subprojects {
+	def line = project.name
+	def isObfuscated = project.findProperty('obfuscated') == 'true'
+	def javaVersion = project.java_version as int
+
+	apply plugin: isObfuscated ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
+	apply plugin: 'maven-publish'
+	apply plugin: 'com.modrinth.minotaur'
+
+	version = "${project.mod_version}+${line}"
+	base.archivesName = rootProject.name
+
+	repositories {
+		mavenCentral()
+	}
+
+	loom {
+		splitEnvironmentSourceSets()
+
+		mods {
+			"mcbi" {
+				sourceSet sourceSets.main
+				sourceSet sourceSets.client
+			}
 		}
 	}
 
-	repositories {
+	// The client game test, run with runClientGameTest. Its world is made fresh on every run.
+	fabricApi {
+		configureTests {
+			createSourceSet = true
+			modId = 'mcbi-gametest'
+			enableGameTests = false
+		}
+	}
+
+	// The game test's stub of mcbi.ai listens at this address. The port is an arbitrary free one.
+	loom.runs.matching { it.name == 'clientGameTest' }.configureEach {
+		vmArg '-Dmcbi.address=http://127.0.0.1:47613'
+	}
+
+	sourceSets {
+		main {
+			java.srcDir rootProject.file('src/main/java')
+			resources.srcDir rootProject.file('src/main/resources')
+		}
+		client {
+			java.srcDir rootProject.file('src/client/java')
+		}
+		test {
+			java.srcDir rootProject.file('src/test/java')
+		}
+		gametest {
+			java.srcDir rootProject.file('src/gametest/java')
+			resources.srcDir rootProject.file('src/gametest/resources')
+		}
+	}
+
+	dependencies {
+		minecraft "com.mojang:minecraft:${project.minecraft_version}"
+		if (isObfuscated) {
+			mappings loom.officialMojangMappings()
+			modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+			modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+		} else {
+			implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+			implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+		}
+
+		testImplementation platform("org.junit:junit-bom:${project.junit_version}")
+		testImplementation "org.junit.jupiter:junit-jupiter"
+		testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+	}
+
+	processResources {
+		def properties = [
+			"version": project.version,
+			"loader_version": project.loader_version,
+			"minecraft_dependency": "~${line}",
+			"java_version": javaVersion
+		]
+		inputs.properties properties
+
+		filesMatching("fabric.mod.json") {
+			expand properties
+		}
+	}
+
+	tasks.withType(JavaCompile).configureEach {
+		it.options.release = javaVersion
+	}
+
+	java {
+		withSourcesJar()
+
+		sourceCompatibility = JavaVersion.toVersion(javaVersion)
+		targetCompatibility = JavaVersion.toVersion(javaVersion)
+	}
+
+	jar {
+		def projectName = rootProject.name
+		inputs.property "projectName", projectName
+
+		from(rootProject.file("LICENSE")) {
+			rename { "${it}_$projectName"}
+		}
+	}
+
+	test {
+		useJUnitPlatform()
+	}
+
+	// Keeps the game test compiling on every build, though the build does not run it.
+	tasks.named('check') {
+		dependsOn 'gametestClasses'
+	}
+
+	// The release workflow's script sets the modrinth_ properties. Minotaur reads MODRINTH_TOKEN.
+	modrinth {
+		projectId = project.modrinth_project
+		versionType = project.findProperty('modrinth_channel') ?: 'release'
+		uploadFile = isObfuscated ? remapJar : jar
+		gameVersions = (project.findProperty('modrinth_game_versions') ?: line).tokenize(',')
+		loaders = ['fabric']
+		def changelogFile = project.findProperty('modrinth_changelog')
+		if (changelogFile) {
+			changelog = rootProject.file(changelogFile).text
+		}
+		debugMode = project.findProperty('modrinth_dry_run') == 'true'
+		dependencies {
+			required.project 'fabric-api'
+		}
+	}
+
+	publishing {
+		publications {
+			create("mavenJava", MavenPublication) {
+				from components.java
+			}
+		}
+
+		repositories {
+		}
 	}
 }

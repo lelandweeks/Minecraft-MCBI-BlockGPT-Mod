@@ -1,7 +1,10 @@
 name: build
 on:
   pull_request:
-    branches: [develop, main]
+    branches: [develop, main, "epic/**"]
+  # setup-gradle saves its cache only from the default branch. Pull request runs restore it.
+  push:
+    branches: [develop]
 
 jobs:
   build:
@@ -20,5 +23,16 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
       - name: make gradle wrapper executable
         run: chmod +x ./gradlew
+      # A dry run downloads every plugin and dependency the build uses and runs none of its tasks.
+      - name: download dependencies
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew build --dry-run && exit 0
+            echo "dependency download failed, attempt $attempt of 3"
+            if [ "$attempt" -lt 3 ]; then sleep 15; fi
+          done
+          exit 1
       - name: build
         run: ./gradlew build
+      - name: test the release script
+        run: python3 -m unittest discover -s .github/scripts
