@@ -43,6 +43,10 @@ replay_*.log
 *.hprof
 *.jfr
 
+# python, from the release script's tests
+
+__pycache__/
+
 # local instructions and scratch files, never committed
 
 CLAUDE.local.md

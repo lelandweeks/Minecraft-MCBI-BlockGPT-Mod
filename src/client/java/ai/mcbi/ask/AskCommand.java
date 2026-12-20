@@ -1,17 +1,18 @@
 package ai.mcbi.ask;
 
 import ai.mcbi.net.Site;
+import ai.mcbi.port.ClientGameCalls;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import java.net.URI;
 import java.time.Duration;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
@@ -35,9 +36,10 @@ public final class AskCommand {
   public void register() {
     ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) ->
         dispatcher.register(
-            ClientCommands.literal("mcbi")
+            LiteralArgumentBuilder.<FabricClientCommandSource>literal("mcbi")
                 .then(
-                    ClientCommands.argument(QUESTION_ARGUMENT, StringArgumentType.greedyString())
+                    RequiredArgumentBuilder.<FabricClientCommandSource, String>argument(
+                            QUESTION_ARGUMENT, StringArgumentType.greedyString())
                         .executes(this::ask))));
   }
 
@@ -70,14 +72,13 @@ public final class AskCommand {
 
   private void show(String question, AskOutcome outcome) {
     isAsking = false;
-    final ChatComponent chat = Minecraft.getInstance().gui.hud.getChat();
     switch (outcome) {
       case AskOutcome.Answered answered -> {
-        chat.addClientSystemMessage(Component.literal(answered.paragraph()));
-        chat.addClientSystemMessage(fullAnswerLink(fullAnswerUri(question, answered)));
+        ClientGameCalls.showInChat(Component.literal(answered.paragraph()));
+        ClientGameCalls.showInChat(fullAnswerLink(fullAnswerUri(question, answered)));
       }
       case AskOutcome.Failed failed ->
-          chat.addClientSystemMessage(failureMessage(failed).withStyle(ChatFormatting.RED));
+          ClientGameCalls.showInChat(failureMessage(failed).withStyle(ChatFormatting.RED));
     }
   }
 

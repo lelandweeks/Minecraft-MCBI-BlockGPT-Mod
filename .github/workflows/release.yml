@@ -1,0 +1,85 @@
+name: release
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build and print what would be uploaded, upload nothing
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    env:
+      # Read only through these, never written into a command.
+      TAG: ${{ github.event.release.tag_name }}
+      RELEASE_NOTES: ${{ github.event.release.body }}
+      PRERELEASE: ${{ github.event.release.prerelease }}
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+      MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: check the Modrinth token
+        run: |
+          if [ -z "$MODRINTH_TOKEN" ]; then
+            echo "::error::The MODRINTH_TOKEN secret is missing. Add a Modrinth token that can create versions as a repository secret."
+            exit 1
+          fi
+      - name: refuse an upload without a release
+        if: github.event_name == 'workflow_dispatch' && !inputs.dry_run
+        run: |
+          echo "::error::A manual run only does a dry run. Publish a GitHub release to upload."
+          exit 1
+      - name: checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: check the tag and its branch
+        if: github.event_name == 'release'
+        run: |
+          MOD_VERSION=$(sed -n 's/^mod_version=//p' gradle.properties)
+          if [ "$TAG" != "v$MOD_VERSION" ]; then
+            echo "::error::The tag is $TAG, but mod_version in gradle.properties is $MOD_VERSION. The tag must be v$MOD_VERSION."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$TAG is not on main. Make the release from main."
+            exit 1
+          fi
+      - name: setup jdk
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - name: setup gradle with its cache
+        uses: gradle/actions/setup-gradle@v6
+      - name: make gradle wrapper executable
+        run: chmod +x ./gradlew
+      - name: download dependencies
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew build --dry-run && exit 0
+            echo "dependency download failed, attempt $attempt of 3"
+            if [ "$attempt" -lt 3 ]; then sleep 15; fi
+          done
+          exit 1
+      - name: build
+        run: ./gradlew build
+      - name: attach the jars to the release
+        if: github.event_name == 'release'
+        run: |
+          MOD_VERSION=$(sed -n 's/^mod_version=//p' gradle.properties)
+          gh release upload "$TAG" --clobber \
+            $(for line in $(ls versions); do echo "versions/$line/build/libs/mcbi-$MOD_VERSION+$line.jar"; done)
+      - name: upload to Modrinth
+        run: |
+          printf '%s' "$RELEASE_NOTES" > "$RUNNER_TEMP/changelog.md"
+          python3 .github/scripts/release.py --repository . \
+            --channel "$([ "$PRERELEASE" = true ] && echo beta || echo release)" \
+            --changelog-file "$RUNNER_TEMP/changelog.md" \
+            $([ "$DRY_RUN" = true ] && echo --dry-run)
