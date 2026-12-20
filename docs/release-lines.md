@@ -30,12 +30,42 @@ it.
 ```sh
 ./gradlew -Pline=26.4 build
 ./gradlew :26.4:runClient
+./gradlew :26.4:runClientGameTest
 ```
 
 `-Pline` includes only that line's project, so Gradle downloads only its Minecraft.
 
+`runClientGameTest` starts the game, makes a new world, asks one question with `/mcbi` and checks
+that a stub of mcbi.ai on this computer was asked it. The test is in `src/gametest/`. Its screenshot
+is in `versions/<line>/build/run/clientGameTest/screenshots/`.
+
 ## Adding a line
 
 Copy the newest line's folder to `versions/<line>/`, set its versions in `gradle.properties`, and
-set `minecraft_version` in the root `gradle.properties` to the new line. Build it and fix what fails
-in that line's `ai.mcbi.port` classes.
+set `minecraft_version` in the root `gradle.properties` to the new line. Build it, run its game test,
+and fix what fails in that line's `ai.mcbi.port` classes.
+
+## The version check
+
+`.github/workflows/version-check.yml` runs when a `minecraft-version` repository dispatch arrives,
+with a payload of `{ version, kind, released_at, fabric: { loader_version, fabric_api_version } }`.
+`.github/scripts/version_check.py` decides what to do, and its tests are in the same folder.
+
+- A version on a supported line builds and tests that line against the payload's Minecraft, Loader
+  and Fabric API versions, then runs its game test.
+- A version on a newer line does the same with the newest line's code.
+- A failure opens the issue "Breaks on <version>", or comments on the open one when the result is
+  new.
+- A snapshot, pre-release or release candidate compiles against the line's pinned Mod Menu. A
+  release compiles against the newest Mod Menu build Modrinth lists for it. "No Mod Menu build for
+  <version>" opens when a release has no build, or when the Mod Menu version fails to compile. A
+  build stopped by Mod Menu alone is not a break.
+- A full release on a new line opens the draft pull request "Add <line>" into `develop`, with the
+  new line's folder copied from the newest line.
+
+Each hour the workflow reads `https://mcbi.ai/api/minecraft-versions` and marks each "Add <line>"
+draft ready for review once the `versions` list holds a full release on its line.
+
+Repository dispatches run the workflow from the default branch. Pull requests opened with
+GITHUB_TOKEN start no other workflows, so the build check runs on "Add <line>" only when the
+repository has a `VERSION_CHECK_TOKEN` secret that can open pull requests.

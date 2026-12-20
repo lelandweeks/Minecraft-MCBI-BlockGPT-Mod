@@ -51,6 +51,20 @@ subprojects {
 		}
 	}
 
+	// The client game test the version check runs. Its world is made fresh on every run.
+	fabricApi {
+		configureTests {
+			createSourceSet = true
+			modId = 'mcbi-gametest'
+			enableGameTests = false
+		}
+	}
+
+	// The game test's stub of mcbi.ai listens at this address. The port is an arbitrary free one.
+	loom.runs.matching { it.name == 'clientGameTest' }.configureEach {
+		vmArg '-Dmcbi.address=http://127.0.0.1:47613'
+	}
+
 	sourceSets {
 		main {
 			java.srcDir rootProject.file('src/main/java')
@@ -61,6 +75,10 @@ subprojects {
 		}
 		test {
 			java.srcDir rootProject.file('src/test/java')
+		}
+		gametest {
+			java.srcDir rootProject.file('src/gametest/java')
+			resources.srcDir rootProject.file('src/gametest/resources')
 		}
 	}
 
@@ -125,6 +143,11 @@ subprojects {
 
 	test {
 		useJUnitPlatform()
+	}
+
+	// Keeps the game test compiling on every build, though only the version check runs it.
+	tasks.named('check') {
+		dependsOn 'gametestClasses'
 	}
 
 	publishing {

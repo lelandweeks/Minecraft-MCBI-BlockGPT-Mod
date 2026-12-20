@@ -1,0 +1,155 @@
+name: version check
+on:
+  # Sent for each new Minecraft version, with the Fabric Loader and Fabric API versions for it.
+  repository_dispatch:
+    types: [minecraft-version]
+  # Marks "Add <line>" drafts ready for review once mcbi.ai supports their release.
+  schedule:
+    - cron: '23 * * * *'
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  check:
+    if: github.event_name == 'repository_dispatch'
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: version-check-${{ github.event.client_payload.version }}
+    env:
+      # The payload is read only through these, never written into a command.
+      VERSION: ${{ github.event.client_payload.version }}
+      KIND: ${{ github.event.client_payload.kind }}
+      LOADER_VERSION: ${{ github.event.client_payload.fabric.loader_version }}
+      FABRIC_API_VERSION: ${{ github.event.client_payload.fabric.fabric_api_version }}
+      # Pull requests opened with GITHUB_TOKEN start no workflows, so the build check needs this
+      # secret to run on "Add <line>" pull requests.
+      GH_TOKEN: ${{ secrets.VERSION_CHECK_TOKEN || github.token }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v6
+        with:
+          token: ${{ secrets.VERSION_CHECK_TOKEN || github.token }}
+      - name: decide what to check
+        id: plan
+        run: >
+          python3 .github/scripts/version_check.py plan --repository .
+          --version "$VERSION" --kind "$KIND"
+          --loader-version "$LOADER_VERSION" --fabric-api-version "$FABRIC_API_VERSION"
+      - name: setup jdk
+        if: steps.plan.outputs.mode != 'none'
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - name: setup gradle with its cache
+        if: steps.plan.outputs.mode != 'none'
+        uses: gradle/actions/setup-gradle@v6
+      - name: install a virtual display for the game
+        if: steps.plan.outputs.mode != 'none'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb mesa-vulkan-drivers libgl1-mesa-dri
+      # A new line builds the newest supported line's code. The version check runs that code on a
+      # version outside the range its jar declares, so the declared range is lifted.
+      - name: set the versions to build against
+        if: steps.plan.outputs.mode != 'none'
+        env:
+          BUILD_LINE: ${{ steps.plan.outputs.build_line }}
+          MOD_MENU_VERSION: ${{ steps.plan.outputs.mod_menu_version }}
+        run: |
+          chmod +x ./gradlew
+          echo "GRADLE_ARGUMENTS=-Pline=$BUILD_LINE -Pminecraft_version=$VERSION -Ploader_version=$LOADER_VERSION -Pfabric_api_version=$FABRIC_API_VERSION -Pmodmenu_version=$MOD_MENU_VERSION -Pminecraft_dependency=*" >> "$GITHUB_ENV"
+      - name: download dependencies
+        if: steps.plan.outputs.mode != 'none'
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew $GRADLE_ARGUMENTS build --dry-run && exit 0
+            echo "dependency download failed, attempt $attempt of 3"
+            if [ "$attempt" -lt 3 ]; then sleep 15; fi
+          done
+          exit 1
+      - name: build and test
+        id: build
+        if: steps.plan.outputs.mode != 'none'
+        continue-on-error: true
+        # The log tells the report whether Mod Menu alone stopped the build.
+        run: |
+          set -o pipefail
+          ./gradlew $GRADLE_ARGUMENTS build 2>&1 | tee build.log
+      - name: start the game and ask one question
+        id: game_test
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        # Fabric's docs: the network synchronizer can fail game tests on GitHub Actions.
+        env:
+          JAVA_TOOL_OPTIONS: -Dfabric.client.gametest.disableNetworkSynchronizer=true
+        run: xvfb-run --auto-servernum ./gradlew $GRADLE_ARGUMENTS runClientGameTest
+      - name: look for mixin errors in the game's log
+        id: mixins
+        if: steps.game_test.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          BUILD_LINE: ${{ steps.plan.outputs.build_line }}
+        run: >
+          python3 .github/scripts/version_check.py mixin-errors
+          --log "versions/$BUILD_LINE/build/run/clientGameTest/logs/latest.log"
+      - name: keep the reports, logs and screenshots
+        if: steps.plan.outputs.mode != 'none' && !cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: version-check-${{ github.run_id }}
+          path: |
+            build.log
+            versions/*/build/reports/
+            versions/*/build/run/clientGameTest/logs/
+            versions/*/build/run/clientGameTest/screenshots/
+          if-no-files-found: ignore
+      - name: report failures and Mod Menu problems
+        if: steps.plan.outputs.mode != 'none'
+        env:
+          BUILD_LINE: ${{ steps.plan.outputs.build_line }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+          GAME_TEST_OUTCOME: ${{ steps.game_test.outcome }}
+          MIXIN_OUTCOME: ${{ steps.mixins.outcome }}
+          MOD_MENU_MISSING: ${{ steps.plan.outputs.mod_menu_missing }}
+          MOD_MENU_VERSION: ${{ steps.plan.outputs.mod_menu_version }}
+        run: >
+          python3 .github/scripts/version_check.py report
+          --version "$VERSION" --loader-version "$LOADER_VERSION"
+          --fabric-api-version "$FABRIC_API_VERSION" --build-line "$BUILD_LINE"
+          --build-outcome "$BUILD_OUTCOME" --game-test-outcome "$GAME_TEST_OUTCOME"
+          --mixin-outcome "$MIXIN_OUTCOME" --run-url "$RUN_URL"
+          --mod-menu-version "$MOD_MENU_VERSION" --mod-menu-missing "$MOD_MENU_MISSING"
+          --build-log build.log
+      - name: open the draft pull request that adds the line
+        if: steps.plan.outputs.opens_pull_request == 'true'
+        env:
+          BUILD_LINE: ${{ steps.plan.outputs.build_line }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+          GAME_TEST_OUTCOME: ${{ steps.game_test.outcome }}
+          MIXIN_OUTCOME: ${{ steps.mixins.outcome }}
+          MOD_MENU_VERSION: ${{ steps.plan.outputs.mod_menu_version }}
+        run: |
+          git fetch origin develop
+          git worktree add ../develop origin/develop
+          python3 .github/scripts/version_check.py add-line --repository ../develop --base develop \
+            --version "$VERSION" --loader-version "$LOADER_VERSION" \
+            --fabric-api-version "$FABRIC_API_VERSION" --build-line "$BUILD_LINE" \
+            --build-outcome "$BUILD_OUTCOME" --game-test-outcome "$GAME_TEST_OUTCOME" \
+            --mixin-outcome "$MIXIN_OUTCOME" --run-url "$RUN_URL" \
+            --mod-menu-version "$MOD_MENU_VERSION" --build-log build.log
+
+  mark-ready:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v6
+      - name: mark drafts ready that mcbi.ai supports
+        run: python3 .github/scripts/version_check.py mark-ready
