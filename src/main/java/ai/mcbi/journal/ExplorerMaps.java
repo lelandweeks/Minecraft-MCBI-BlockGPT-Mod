@@ -41,6 +41,23 @@ public final class ExplorerMaps {
           "filled_map.swamp_camp_map", "minecraft:on_abandoned_camp_swamp",
           "filled_map.windswept_forest_camp_map", "minecraft:on_abandoned_camp_windswept_forest");
 
+  // Before 26.3 every explorer map is a filled_map, and each of these markers is on one kind only.
+  private static final String FILLED_MAP_ITEM = "minecraft:filled_map";
+
+  private static final Map<String, String> FILLED_MAP_TAGS_BY_MARKER =
+      Map.ofEntries(
+          filledMapTag("monument", "on_ocean_explorer_maps"),
+          filledMapTag("mansion", "on_woodland_explorer_maps"),
+          filledMapTag("trial_chambers", "on_trial_chambers_maps"),
+          filledMapTag("jungle_temple", "on_jungle_explorer_maps"),
+          filledMapTag("swamp_hut", "on_swamp_explorer_maps"),
+          filledMapTag("village_desert", "on_desert_village_maps"),
+          filledMapTag("village_plains", "on_plains_village_maps"),
+          filledMapTag("village_savanna", "on_savanna_village_maps"),
+          filledMapTag("village_snowy", "on_snowy_village_maps"),
+          filledMapTag("village_taiga", "on_taiga_village_maps"),
+          filledMapTag("red_x", "on_treasure_maps"));
+
   private ExplorerMaps() {}
 
   // The tag has no #. nameKey is the translation key of the item's name, not of a name a player
@@ -50,6 +67,9 @@ public final class ExplorerMaps {
     if (CAMP_ITEM.equals(itemId) && CAMP_MARKER.equals(markerId)) {
       return nameKey.map(CAMP_TAGS_BY_NAME_KEY::get);
     }
+    if (FILLED_MAP_ITEM.equals(itemId)) {
+      return Optional.ofNullable(FILLED_MAP_TAGS_BY_MARKER.get(markerId));
+    }
     return Optional.ofNullable(TARGETS_BY_ITEM.get(itemId))
         .filter(target -> target.markerId().equals(markerId))
         .map(Target::tag);
@@ -57,6 +77,10 @@ public final class ExplorerMaps {
 
   private static Map.Entry<String, Target> target(String item, String marker, String tag) {
     return Map.entry("minecraft:" + item, new Target("minecraft:" + marker, "minecraft:" + tag));
+  }
+
+  private static Map.Entry<String, String> filledMapTag(String marker, String tag) {
+    return Map.entry("minecraft:" + marker, "minecraft:" + tag);
   }
 
   private record Target(String markerId, String tag) {}

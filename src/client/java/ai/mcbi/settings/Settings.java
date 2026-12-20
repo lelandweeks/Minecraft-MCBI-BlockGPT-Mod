@@ -5,11 +5,11 @@ import ai.mcbi.config.Config;
 import ai.mcbi.config.ConfigState;
 import ai.mcbi.journal.JournalStatus;
 import ai.mcbi.journal.JournalStore;
+import ai.mcbi.port.ClientGameCalls;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.time.Duration;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.toasts.SystemToast;
@@ -42,7 +42,7 @@ public final class Settings {
   }
 
   public void register() {
-    KeyMappingHelper.registerKeyMapping(openKey);
+    ClientGameCalls.registerKey(openKey);
     ClientTickEvents.END_CLIENT_TICK.register(this::tick);
     account.listen(Settings::showAccountChange);
     registered = Optional.of(this);
@@ -51,7 +51,7 @@ public final class Settings {
   // The chat screen closes after the command runs, so the settings open on a later task.
   public void openFromCommand() {
     final Minecraft minecraft = Minecraft.getInstance();
-    minecraft.schedule(() -> minecraft.gui.setScreen(create(Optional.empty())));
+    minecraft.schedule(() -> ClientGameCalls.setScreen(Optional.of(create(Optional.empty()))));
   }
 
   // For Mod Menu's Configure button, which Mod Menu shows only after the mod has started.
@@ -61,7 +61,7 @@ public final class Settings {
 
   private void tick(Minecraft minecraft) {
     while (openKey.consumeClick()) {
-      minecraft.gui.setScreen(create(Optional.empty()));
+      ClientGameCalls.setScreen(Optional.of(create(Optional.empty())));
     }
   }
 
@@ -94,7 +94,7 @@ public final class Settings {
   private static void showAccountChange() {
     final Minecraft minecraft = Minecraft.getInstance();
     minecraft.schedule(() -> {
-      if (minecraft.gui.screen() instanceof SettingsScreen screen) {
+      if (ClientGameCalls.screen().orElse(null) instanceof SettingsScreen screen) {
         screen.showAccountChange();
       }
     });
@@ -104,7 +104,7 @@ public final class Settings {
   private void save(Config changed) {
     if (!config.change(changed)) {
       SystemToast.addOrUpdate(
-          Minecraft.getInstance().gui.toastManager(),
+          ClientGameCalls.toasts(),
           SAVE_FAILED_TOAST,
           Component.translatable("mcbi.settings.save_failed.title"),
           Component.translatable("mcbi.settings.save_failed"));

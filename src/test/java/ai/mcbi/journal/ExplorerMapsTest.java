@@ -3,6 +3,7 @@ package ai.mcbi.journal;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumingThat;
 
 import java.util.Optional;
 import net.minecraft.SharedConstants;
@@ -45,7 +46,7 @@ class ExplorerMapsTest {
   void findsTheStructureTagOfEachExplorerMap(String item, String marker, String tag) {
     final String nameKey = "item.minecraft." + item;
 
-    assertIsInTheGame(item, marker, tag);
+    assumingThat(hasExplorerMapItems(), () -> assertIsInTheGame(item, marker, tag));
     assertEquals(
         Optional.of("minecraft:" + tag),
         ExplorerMaps.structureTag(
@@ -66,10 +67,31 @@ class ExplorerMapsTest {
   void tellsCampMapsApartByTheNameTheGameGivesThem(String name, String biome) {
     final String tag = "on_abandoned_camp_" + biome;
 
-    assertIsInTheGame("abandoned_camp_map", "abandoned_camp", tag);
+    assumingThat(
+        hasExplorerMapItems(),
+        () -> assertIsInTheGame("abandoned_camp_map", "abandoned_camp", tag));
     assertEquals(
         Optional.of("minecraft:" + tag),
         ExplorerMaps.structureTag(CAMP_ITEM, CAMP_MARKER, Optional.of("filled_map." + name)));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "monument, on_ocean_explorer_maps",
+    "mansion, on_woodland_explorer_maps",
+    "trial_chambers, on_trial_chambers_maps",
+    "jungle_temple, on_jungle_explorer_maps",
+    "swamp_hut, on_swamp_explorer_maps",
+    "village_desert, on_desert_village_maps",
+    "village_plains, on_plains_village_maps",
+    "village_savanna, on_savanna_village_maps",
+    "village_snowy, on_snowy_village_maps",
+    "village_taiga, on_taiga_village_maps",
+    "red_x, on_treasure_maps"
+  })
+  void findsTheStructureTagOfEachFilledMapByItsMarker(String marker, String tag) {
+    assumingThat(!hasExplorerMapItems(), () -> assertIsInTheGame("filled_map", marker, tag));
+    assertEquals(Optional.of("minecraft:" + tag), structureTag("filled_map", marker));
   }
 
   @Test
@@ -84,8 +106,6 @@ class ExplorerMapsTest {
 
   @Test
   void aMarkerOnAnotherItemIsLeftOut() {
-    assertEquals(Optional.empty(), structureTag("filled_map", "mansion"));
-    assertEquals(Optional.empty(), structureTag("filled_map", "red_x"));
     assertEquals(Optional.empty(), structureTag("desert_village_map", "village_plains"));
     assertEquals(Optional.empty(), structureTag("plains_village_map", "mansion"));
   }
@@ -99,6 +119,12 @@ class ExplorerMapsTest {
   private static Optional<String> structureTag(String item, String marker) {
     return ExplorerMaps.structureTag(
         "minecraft:" + item, "minecraft:" + marker, Optional.of("item.minecraft." + item));
+  }
+
+  // Since 26.3 each explorer map is its own item.
+  private static boolean hasExplorerMapItems() {
+    return BuiltInRegistries.ITEM.containsKey(
+        Identifier.withDefaultNamespace("ocean_monument_map"));
   }
 
   private static void assertIsInTheGame(String item, String marker, String tag) {

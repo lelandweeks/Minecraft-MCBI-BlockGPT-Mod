@@ -3,13 +3,13 @@ package ai.mcbi.account;
 import ai.mcbi.Mcbi;
 import ai.mcbi.answers.ChatComponents;
 import ai.mcbi.answers.ChatText;
+import ai.mcbi.port.ClientGameCalls;
 import java.net.URI;
 import java.time.Duration;
 import java.util.Optional;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.network.chat.ClickEvent;
@@ -173,13 +173,12 @@ public final class AccountLink {
     final ChatText lasts =
         ChatText.counted(
             code.expiresIn().toMinutes(), "mcbi.duration.minute", "mcbi.duration.minutes");
-    final ChatComponent chat = Minecraft.getInstance().gui.hud.getChat();
-    chat.addClientSystemMessage(
+    ClientGameCalls.showInChat(
         Component.translatable(
             "mcbi.account.signin.code",
             Component.literal(code.userCode()).withStyle(ChatFormatting.YELLOW),
             ChatComponents.toComponent(lasts)));
-    chat.addClientSystemMessage(approveLink(code.verificationUrlComplete()));
+    ClientGameCalls.showInChat(approveLink(code.verificationUrlComplete()));
     if (!isChatVisible()) {
       toast("mcbi.account.signin.code_in_chat.title", "mcbi.account.signin.code_in_chat");
     }
@@ -215,7 +214,7 @@ public final class AccountLink {
   // A toast, not chat, since it may come while no world is open.
   private static void toast(String titleKey, String messageKey) {
     SystemToast.addOrUpdate(
-        Minecraft.getInstance().gui.toastManager(),
+        ClientGameCalls.toasts(),
         TOAST,
         Component.translatable(titleKey),
         Component.translatable(messageKey));
@@ -226,23 +225,21 @@ public final class AccountLink {
   }
 
   private static void say(Component message) {
-    final Minecraft minecraft = Minecraft.getInstance();
     if (!isChatVisible()) {
       SystemToast.add(
-          minecraft.gui.toastManager(),
+          ClientGameCalls.toasts(),
           TOAST,
           Component.translatable("mcbi.account.toast.title"),
           message);
       return;
     }
-    minecraft.gui.hud.getChat().addClientSystemMessage(message);
+    ClientGameCalls.showInChat(message);
   }
 
   // Chat does not show outside a world, and other screens, such as the settings, cover it.
   private static boolean isChatVisible() {
-    final Minecraft minecraft = Minecraft.getInstance();
     final boolean isCovered =
-        minecraft.gui.screen() != null && !(minecraft.gui.screen() instanceof ChatScreen);
-    return minecraft.player != null && !isCovered;
+        ClientGameCalls.screen().filter(screen -> !(screen instanceof ChatScreen)).isPresent();
+    return Minecraft.getInstance().player != null && !isCovered;
   }
 }

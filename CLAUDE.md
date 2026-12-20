@@ -3,10 +3,10 @@
 ## Repo overview
 MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai into the game. Mod id `mcbi`. MIT licensed, public source.
 
-- Minecraft 26.4, Fabric Loader, Fabric API. Java 25.
-- Build with the Gradle wrapper only: `./gradlew build`. Never a system Gradle.
-- Run the game: `./gradlew runClient`. Format: `./gradlew spotlessApply`. Test: `./gradlew test`.
-- Before writing code that depends on Fabric or Minecraft APIs, read the current Fabric documentation and the 26.4 template for the exact names. Do not write from memory; these APIs change every Minecraft version.
+- Minecraft 1.21.11 and 26.1 to 26.4, one jar per release line, Fabric Loader, Fabric API. Java 21 for 1.21.11, Java 25 for the 26.x lines. Each line's versions and its own classes are in `versions/<line>/`; see `docs/release-lines.md`.
+- Build with the Gradle wrapper only: `./gradlew build` builds every line, `-Pline=26.4` one. Never a system Gradle.
+- Run the game: `./gradlew :26.4:runClient`. Format: `./gradlew spotlessApply`. Test: `./gradlew test`.
+- Before writing code that depends on Fabric or Minecraft APIs, read the current Fabric documentation and each line's template for the exact names. Do not write from memory; these APIs change every Minecraft version.
 
 ## Features
 - `/mcbi <question>` sends the question to mcbi.ai's BlockGPT and shows the first paragraph of the answer in chat, followed by a link to the full answer on mcbi.ai.
@@ -46,7 +46,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - Pure logic, such as reading the streamed answer and cutting the first paragraph, lives in plain Java classes with no Minecraft imports.
 
 ## Network and privacy
-- Send requests only to mcbi.ai. The address lives in one constant. A JVM system property may override it for local development, and the override is logged at startup. To use it: `JAVA_TOOL_OPTIONS="-Dmcbi.address=http://localhost:3000" ./gradlew runClient`.
+- Send requests only to mcbi.ai. The address lives in one constant. A JVM system property may override it for local development, and the override is logged at startup. To use it: `JAVA_TOOL_OPTIONS="-Dmcbi.address=http://localhost:3000" ./gradlew :26.4:runClient`.
 - Never make a web request on the client or server thread. Every request has a timeout.
 - One question at a time per player. A second `/mcbi` while one is in flight says so in chat and sends nothing.
 - Close the connection once the first paragraph has arrived, so mcbi.ai stops writing the rest.

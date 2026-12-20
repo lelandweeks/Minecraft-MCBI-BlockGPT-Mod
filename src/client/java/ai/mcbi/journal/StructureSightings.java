@@ -1,5 +1,6 @@
 package ai.mcbi.journal;
 
+import ai.mcbi.port.GameCalls;
 import ai.mcbi.structures.ChunkStructures;
 import ai.mcbi.structures.EndCityShips;
 import ai.mcbi.structures.ReachingStructure;
@@ -51,8 +52,8 @@ final class StructureSightings {
         seenAt,
         structure.id(),
         dimension,
-        start.getChunkPos().x(),
-        start.getChunkPos().z(),
+        GameCalls.chunkX(start.getChunkPos()),
+        GameCalls.chunkZ(start.getChunkPos()),
         new BlockBox(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()),
         hasShip);
   }

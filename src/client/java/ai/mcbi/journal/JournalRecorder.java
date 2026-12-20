@@ -2,6 +2,7 @@ package ai.mcbi.journal;
 
 import ai.mcbi.config.Config;
 import ai.mcbi.config.ConfigState;
+import ai.mcbi.port.GameCalls;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
@@ -163,7 +164,9 @@ public final class JournalRecorder {
     }
     final var center =
         new ChunkPosition(
-            id(level.dimension()), player.chunkPosition().x(), player.chunkPosition().z());
+            id(level.dimension()),
+            GameCalls.chunkX(player.chunkPosition()),
+            GameCalls.chunkZ(player.chunkPosition()));
     for (ChunkPosition position :
         HeldChunks.around(center, minecraft.options.getEffectiveRenderDistance())) {
       final LevelChunk chunk =
@@ -255,7 +258,9 @@ public final class JournalRecorder {
     }
     final ChunkPosition chunk =
         new ChunkPosition(
-            id(player.level().dimension()), player.chunkPosition().x(), player.chunkPosition().z());
+            id(player.level().dimension()),
+            GameCalls.chunkX(player.chunkPosition()),
+            GameCalls.chunkZ(player.chunkPosition()));
     recordDueTime(chunkTimer.count(chunk, now));
   }
 
@@ -325,7 +330,10 @@ public final class JournalRecorder {
       return;
     }
     final var position =
-        new ChunkPosition(id(level.dimension()), chunk.getPos().x(), chunk.getPos().z());
+        new ChunkPosition(
+            id(level.dimension()),
+            GameCalls.chunkX(chunk.getPos()),
+            GameCalls.chunkZ(chunk.getPos()));
     if (!newChunks.markLoaded(position)) {
       return;
     }
@@ -343,7 +351,8 @@ public final class JournalRecorder {
     for (LevelChunkSection section : chunk.getSections()) {
       section
           .getBiomes()
-          .getAll(biome -> biome.getRegisteredNameIfPresent().ifPresent(biomes::add));
+          .getAll(
+              biome -> biome.unwrapKey().ifPresent(key -> biomes.add(key.identifier().toString())));
     }
     return List.copyOf(biomes);
   }

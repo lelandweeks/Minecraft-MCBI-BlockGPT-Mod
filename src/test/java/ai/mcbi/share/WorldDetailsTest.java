@@ -2,15 +2,13 @@ package ai.mcbi.share;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import ai.mcbi.port.TestRegistries;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponentInitializers;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.ItemStack;
@@ -27,11 +25,7 @@ class WorldDetailsTest {
   static void startGame() {
     SharedConstants.tryDetectVersion();
     Bootstrap.bootStrap();
-    registries = VanillaRegistries.createWorldLookup();
-    // Item components are bound once registries load, as the game does when a world starts.
-    BuiltInRegistries.DATA_COMPONENT_INITIALIZERS
-        .build(registries)
-        .forEach(DataComponentInitializers.PendingComponents::apply);
+    registries = TestRegistries.load();
   }
 
   @Test
@@ -72,7 +66,7 @@ class WorldDetailsTest {
 
   private static WorldDetails details(ItemStack held, List<ItemStack> inventory) {
     return new WorldDetails(
-        SharedConstants.getCurrentVersion().name(),
+        "26.4",
         "minecraft:overworld",
         Optional.of("minecraft:plains"),
         ItemCounts.itemId(held),

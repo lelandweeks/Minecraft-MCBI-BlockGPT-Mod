@@ -1,5 +1,6 @@
 package ai.mcbi.journal;
 
+import ai.mcbi.port.GameCalls;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -83,7 +84,7 @@ public final class CarriedMaps {
   // Whether the structure starts in that chunk and /locate shows it at position.
   private static boolean startsAt(
       Holder<Structure> structure, BlockPos position, ServerLevel level) {
-    final ChunkPos chunk = ChunkPos.containing(position);
+    final ChunkPos chunk = GameCalls.chunkContaining(position);
     return level.getChunkSource().getGeneratorState().getPlacementsForStructure(structure).stream()
         .filter(placement -> placement.getLocatePos(chunk).equals(position))
         .anyMatch(placement -> hasStart(structure.value(), placement, chunk, level));
@@ -99,8 +100,11 @@ public final class CarriedMaps {
       case START_NOT_PRESENT -> false;
       case CHUNK_LOAD_NEEDED -> {
         final ChunkAccess chunk =
-            level.getChunk(position.x(), position.z(), ChunkStatus.STRUCTURE_STARTS);
-        yield structures.getStartForStructure(structure, chunk) != null;
+            level.getChunk(
+                GameCalls.chunkX(position),
+                GameCalls.chunkZ(position),
+                ChunkStatus.STRUCTURE_STARTS);
+        yield GameCalls.hasStart(structures, structure, chunk);
       }
     };
   }

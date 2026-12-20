@@ -16,9 +16,9 @@
 		"modmenu": ["ai.mcbi.settings.ModMenuSettings"]
 	},
 	"depends": {
-		"fabricloader": ">=0.20.1",
-		"minecraft": "~26.4",
-		"java": ">=25",
+		"fabricloader": ">=${loader_version}",
+		"minecraft": "${minecraft_dependency}",
+		"java": ">=${java_version}",
 		"fabric-api": "*"
 	},
 	"suggests": {

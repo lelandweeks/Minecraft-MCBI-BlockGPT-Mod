@@ -4,6 +4,7 @@ import ai.mcbi.account.AccountLink;
 import ai.mcbi.answers.ChatComponents;
 import ai.mcbi.answers.ChatText;
 import ai.mcbi.config.Config;
+import ai.mcbi.port.ClientGameCalls;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -72,7 +73,7 @@ public final class SettingsScreen extends Screen {
   // Rebuilds only while shown; otherwise init picks the counts up.
   public void showWorldCounts(ChatText counts) {
     worldCounts = Optional.of(counts);
-    if (minecraft.gui.screen() == this) {
+    if (ClientGameCalls.screen().equals(Optional.of(this))) {
       rebuildKeepingScroll();
     }
   }
@@ -83,7 +84,7 @@ public final class SettingsScreen extends Screen {
 
   @Override
   public void onClose() {
-    minecraft.gui.setScreen(parent.orElse(null));
+    ClientGameCalls.setScreen(parent);
   }
 
   // Runs again on every rebuild, so the layout starts empty each time.
@@ -206,32 +207,36 @@ public final class SettingsScreen extends Screen {
 
   // Narrated with the row's name, since the button shows only the value.
   private Button button(SettingRow row, Component name) {
-    final Button.Builder<?> builder =
+    final ButtonAction action =
         switch (row) {
-          case SettingRow.Value value -> valueButton(value);
+          case SettingRow.Value value -> valueAction(value);
           case SettingRow.Keys keys ->
-              Button.builder(
+              new ButtonAction(
                   Component.translatable(keys.buttonKey()),
-                  button -> minecraft.gui.setScreen(new KeyBindsScreen(this, minecraft.options)));
-          case SettingRow.Account accountRow -> accountButton(accountRow);
+                  button ->
+                      ClientGameCalls.setScreen(
+                          Optional.of(new KeyBindsScreen(this, minecraft.options))));
+          case SettingRow.Account accountRow -> accountAction(accountRow);
         };
-    return builder
+    return Button.builder(action.message(), action.onPress())
         .size(VALUE_BUTTON_WIDTH, VALUE_BUTTON_HEIGHT)
         .createNarration(message -> CommonComponents.optionNameValue(name, message.get()))
         .build();
   }
 
-  private Button.Builder<?> accountButton(SettingRow.Account row) {
+  private record ButtonAction(Component message, Button.OnPress onPress) {}
+
+  private ButtonAction accountAction(SettingRow.Account row) {
     if (account.handle().isPresent()) {
-      return Button.builder(
+      return new ButtonAction(
           Component.translatable(row.signedInButtonKey()), button -> account.signOut());
     }
-    return Button.builder(
+    return new ButtonAction(
         Component.translatable(row.buttonKey()), button -> account.signInFromSettings());
   }
 
-  private Button.Builder<?> valueButton(SettingRow.Value row) {
-    return Button.builder(
+  private ButtonAction valueAction(SettingRow.Value row) {
+    return new ButtonAction(
         valueText(row),
         button -> {
           draft.press(row);

@@ -3,21 +3,18 @@ package ai.mcbi.structures;
 import ai.mcbi.Mcbi;
 import ai.mcbi.access.FeatureAccess;
 import ai.mcbi.config.ConfigState;
+import ai.mcbi.port.ClientGameCalls;
+import ai.mcbi.port.Drawing;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElement;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -27,7 +24,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 
-public final class StructureStack implements HudElement {
+public final class StructureStack {
   private static final Identifier ID =
       Identifier.fromNamespaceAndPath(Mcbi.MOD_ID, "structure_stack");
 
@@ -77,37 +74,36 @@ public final class StructureStack implements HudElement {
   }
 
   public void register() {
-    KeyMappingHelper.registerKeyMapping(toggleKey);
+    ClientGameCalls.registerKey(toggleKey);
     ClientTickEvents.END_CLIENT_TICK.register(this::tick);
-    HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, ID, this);
+    ClientGameCalls.drawBeforeChat(ID, this::draw);
   }
 
-  @Override
-  public void extractRenderState(GuiGraphicsExtractor graphics) {
+  private void draw(Drawing drawing) {
     if (lines.isEmpty()) {
       return;
     }
     final int stackHeight = lines.size() * LINE_HEIGHT;
     final int top =
         config.current().structureStackCorner().isLower()
-            ? graphics.guiHeight() - EDGE_MARGIN - chatOffset - stackHeight
+            ? drawing.height() - EDGE_MARGIN - chatOffset - stackHeight
             : EDGE_MARGIN;
     final Font font = Minecraft.getInstance().font;
     for (int i = 0; i < lines.size(); i++) {
-      draw(graphics, font, lines.get(i), top + i * LINE_HEIGHT);
+      draw(drawing, font, lines.get(i), top + i * LINE_HEIGHT);
     }
   }
 
   // Icon and width resolved ahead of time, so a frame only draws.
   private record DrawnLine(String name, Optional<ItemStack> icon, int width) {}
 
-  private void draw(GuiGraphicsExtractor graphics, Font font, DrawnLine line, int top) {
+  private void draw(Drawing drawing, Font font, DrawnLine line, int top) {
     final int left =
         config.current().structureStackCorner().isLeft()
             ? EDGE_MARGIN
-            : graphics.guiWidth() - EDGE_MARGIN - line.width();
-    line.icon().ifPresent(icon -> graphics.item(icon, left, top));
-    graphics.text(font, line.name(), left + ICON_SIZE + ICON_GAP, top + TEXT_TOP, WHITE, true);
+            : drawing.width() - EDGE_MARGIN - line.width();
+    line.icon().ifPresent(icon -> drawing.item(icon, left, top));
+    drawing.text(font, line.name(), left + ICON_SIZE + ICON_GAP, top + TEXT_TOP, WHITE, true);
   }
 
   private void tick(Minecraft minecraft) {
@@ -124,7 +120,7 @@ public final class StructureStack implements HudElement {
       sayAccountNeededOnce(minecraft);
       return;
     }
-    chatOffset = minecraft.gui.hud.getChat().isChatFocused() ? chatHeight(minecraft) : 0;
+    chatOffset = ClientGameCalls.chat().isChatFocused() ? chatHeight(minecraft) : 0;
     ticksSinceScan++;
     final ChunkPos chunk = minecraft.player.chunkPosition();
     final boolean isDue =
@@ -136,25 +132,21 @@ public final class StructureStack implements HudElement {
 
   private void toggle(Minecraft minecraft) {
     if (!access.isAllowed()) {
-      minecraft.gui.hud.setOverlayMessage(Component.translatable("mcbi.access.not_allowed"), false);
+      ClientGameCalls.showOverlay(Component.translatable("mcbi.access.not_allowed"));
       return;
     }
     final boolean hasSaved =
         config.change(
             config.current().withStructureStackShown(!config.current().isStructureStackShown()));
     if (!hasSaved) {
-      minecraft
-          .gui
-          .hud
-          .getChat()
-          .addClientSystemMessage(
-              Component.translatable("mcbi.settings.save_failed").withStyle(ChatFormatting.RED));
+      ClientGameCalls.showInChat(
+          Component.translatable("mcbi.settings.save_failed").withStyle(ChatFormatting.RED));
     }
     final String message =
         config.current().isStructureStackShown()
             ? "mcbi.structure_stack.shown"
             : "mcbi.structure_stack.hidden";
-    minecraft.gui.hud.setOverlayMessage(Component.translatable(message), false);
+    ClientGameCalls.showOverlay(Component.translatable(message));
   }
 
   // Once per game session, so a refused stack does not fill chat.
@@ -163,13 +155,8 @@ public final class StructureStack implements HudElement {
       return;
     }
     hasSaidAccountNeeded = true;
-    minecraft
-        .gui
-        .hud
-        .getChat()
-        .addClientSystemMessage(
-            Component.translatable("mcbi.structure_stack.needs_account")
-                .withStyle(ChatFormatting.RED));
+    ClientGameCalls.showInChat(
+        Component.translatable("mcbi.structure_stack.needs_account").withStyle(ChatFormatting.RED));
   }
 
   private void clear() {

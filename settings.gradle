@@ -9,5 +9,13 @@ pluginManagement {
 	}
 }
 
-// Names the jar: mcbi-<version>.jar.
 rootProject.name = 'mcbi'
+
+// One project per Minecraft release line, each in versions/<line>. -Pline=<line> includes only that
+// one, so a build of one line does not download every line's Minecraft.
+def onlyLine = providers.gradleProperty('line')
+def lines = onlyLine.present ? [onlyLine.get()] : file('versions').list().sort()
+lines.each { line ->
+	include line
+	project(":$line").projectDir = file("versions/$line")
+}
