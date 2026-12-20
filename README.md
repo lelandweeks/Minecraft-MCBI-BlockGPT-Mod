@@ -201,6 +201,14 @@ game with `-Dmcbi.address=http://localhost:3000`. The mod signs in over `http` o
 `localhost`, `127.0.0.1` or `[::1]`, and says so in the log at startup. Any other address needs
 `https` for signing in.
 
+## Releasing
+
+1. Merge `develop` into `main` with `mod_version` in `gradle.properties` set to the new version.
+2. Publish a GitHub release from `main` tagged `v` and that version, such as `v0.2.0`, with the
+   changelog as its notes. Mark it pre-release to publish to Modrinth's Beta channel.
+3. Watch the release workflow in the Actions tab. It builds every version, attaches the jars to
+   the release and uploads them to Modrinth, and lists which versions uploaded.
+
 ## License
 
 MIT
