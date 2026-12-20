@@ -1,5 +1,6 @@
 package ai.mcbi.structures;
 
+import ai.mcbi.port.GameCalls;
 import com.google.gson.Gson;
 import java.io.IOException;
 import java.io.InputStream;
@@ -12,14 +13,12 @@ import java.util.Set;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.PackType;
-import net.minecraft.server.packs.repository.ServerPacksSource;
 import net.minecraft.server.packs.resources.IoSupplier;
 
 // The structures in each of the game's own tags. A server does not send its structure tags to the
 // client, and the game's own data pack leaves out what other mods add to them.
 final class GameStructureTags {
-  private static final PackResources GAME_DATA =
-      ServerPacksSource.createVanillaPackSource().fullResources();
+  private static final PackResources GAME_DATA = GameCalls.gameData();
 
   private GameStructureTags() {}
 

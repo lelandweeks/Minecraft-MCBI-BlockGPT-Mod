@@ -10,6 +10,7 @@ import ai.mcbi.journal.JournalStore;
 import ai.mcbi.journal.OpenJournal;
 import ai.mcbi.journal.Place;
 import ai.mcbi.places.PlaceNaming;
+import ai.mcbi.port.ClientGameCalls;
 import ai.mcbi.structures.StructureKind;
 import ai.mcbi.structures.StructureNames;
 import java.time.Instant;
@@ -164,6 +165,6 @@ public final class WorldAnswers {
   }
 
   private static void say(Component message) {
-    Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(message);
+    ClientGameCalls.showInChat(message);
   }
 }

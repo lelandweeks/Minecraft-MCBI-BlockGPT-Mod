@@ -2,6 +2,7 @@ package ai.mcbi.account;
 
 import ai.mcbi.Mcbi;
 import ai.mcbi.net.ExceptionText;
+import ai.mcbi.net.LimitedBody;
 import ai.mcbi.net.RetryAfter;
 import ai.mcbi.net.Site;
 import ai.mcbi.places.PlaceDetails;
@@ -182,10 +183,7 @@ public final class AccountClient {
   // Never logs the request or the reply, which can hold the token or world details.
   private Reply send(String endpoint, HttpRequest.Builder request, Duration timeout) {
     final CompletableFuture<HttpResponse<String>> response =
-        http.sendAsync(
-            request.timeout(timeout).build(),
-            HttpResponse.BodyHandlers.limiting(
-                HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8), BODY_MAX_BYTES));
+        http.sendAsync(request.timeout(timeout).build(), LimitedBody.text(BODY_MAX_BYTES));
     try {
       final HttpResponse<String> answered = response.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
       return new Reply.Answered(

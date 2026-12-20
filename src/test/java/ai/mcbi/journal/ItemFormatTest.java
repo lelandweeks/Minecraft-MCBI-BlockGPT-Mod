@@ -3,16 +3,14 @@ package ai.mcbi.journal;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import ai.mcbi.port.TestRegistries;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.util.List;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponentInitializers;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.item.ItemStack;
@@ -33,11 +31,7 @@ class ItemFormatTest {
   static void startGame() {
     SharedConstants.tryDetectVersion();
     Bootstrap.bootStrap();
-    registries = VanillaRegistries.createWorldLookup();
-    // Item components are bound once registries load, as the game does when a world starts.
-    BuiltInRegistries.DATA_COMPONENT_INITIALIZERS
-        .build(registries)
-        .forEach(DataComponentInitializers.PendingComponents::apply);
+    registries = TestRegistries.load();
   }
 
   @Test

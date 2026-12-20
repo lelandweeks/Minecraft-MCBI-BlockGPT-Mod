@@ -7,14 +7,16 @@ Free answers to Minecraft questions, right in chat. No API key or account needed
 <!-- Replace with the Modrinth project page once it exists. -->
 [Download from Modrinth](https://modrinth.com/mod/mcbi-blockgpt)
 
-A Fabric mod for Minecraft: Java Edition 26.4. The answers come from BlockGPT on
-[mcbi.ai](https://mcbi.ai).
+A Fabric mod for Minecraft: Java Edition 1.21.11 and 26.1 to 26.4. Every feature works on every
+one of them. The answers come from BlockGPT on [mcbi.ai](https://mcbi.ai).
 
 ## Install
 
-1. Install [Fabric Loader](https://fabricmc.net/use/) for Minecraft 26.4.
-2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 26.4 in your `mods` folder.
-3. Put the MCBI BlockGPT jar in your `mods` folder.
+1. Install [Fabric Loader](https://fabricmc.net/use/) for your Minecraft version.
+2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for that version in your `mods` folder.
+3. Put the MCBI BlockGPT jar for your version in your `mods` folder. Its name ends in the version's
+   first two numbers: `mcbi-0.2.0+26.4.jar` is for 26.4 and 26.4.1, `mcbi-0.2.0+1.21.11.jar` for
+   1.21.11. 1.21.11 needs Java 21 or newer, the 26 versions Java 25.
 4. Start Minecraft with the Fabric profile.
 
 ## Ask a question
@@ -188,13 +190,14 @@ server does not need it installed.
 You need Java 25. Use the Gradle wrapper:
 
 ```sh
-./gradlew build       # formatting check, tests and the jar in build/libs
-./gradlew runClient   # the game with the mod
+./gradlew build             # formatting check, tests and a jar for every version
+./gradlew -Pline=26.4 build # the same for one version
+./gradlew :26.4:runClient   # the game with the mod, for one version
 ./gradlew spotlessApply
 ```
 
-To test against a local copy of mcbi.ai, start the game with
-`-Dmcbi.address=http://localhost:3000`. The mod signs in over `http` only when that address is
+Each jar is in `versions/<version>/build/libs`. To test against a local copy of mcbi.ai, start the
+game with `-Dmcbi.address=http://localhost:3000`. The mod signs in over `http` only when that address is
 `localhost`, `127.0.0.1` or `[::1]`, and says so in the log at startup. Any other address needs
 `https` for signing in.
 

@@ -1,5 +1,6 @@
 package ai.mcbi.structures;
 
+import ai.mcbi.port.GameCalls;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,7 +21,7 @@ public final class ChunkStructures {
   // Server thread only. Empty when the server does not have the chunk loaded, so nothing is read
   // from disk for it.
   public static List<ReachingStructure> reaching(ServerLevel level, ChunkPos chunk) {
-    if (!level.getChunkSource().hasChunk(chunk.x(), chunk.z())) {
+    if (!level.getChunkSource().hasChunk(GameCalls.chunkX(chunk), GameCalls.chunkZ(chunk))) {
       return List.of();
     }
     // A reference only says the start's whole box covers the chunk; its pieces may not.

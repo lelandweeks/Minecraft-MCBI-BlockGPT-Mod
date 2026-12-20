@@ -1,6 +1,7 @@
 package ai.mcbi.ask;
 
 import ai.mcbi.net.Site;
+import ai.mcbi.port.ClientGameCalls;
 import ai.mcbi.share.PlayerDetails;
 import ai.mcbi.share.SharedDetails;
 import ai.mcbi.share.WorldSharing;
@@ -12,7 +13,6 @@ import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
@@ -67,15 +67,14 @@ public final class AskCommand {
 
   private void show(String question, AskOutcome outcome) {
     isAsking = false;
-    final ChatComponent chat = Minecraft.getInstance().gui.hud.getChat();
     switch (outcome) {
       case AskOutcome.Answered answered -> {
-        chat.addClientSystemMessage(Component.literal(answered.paragraph()));
-        chat.addClientSystemMessage(fullAnswerLink(fullAnswerUri(question, answered)));
+        ClientGameCalls.showInChat(Component.literal(answered.paragraph()));
+        ClientGameCalls.showInChat(fullAnswerLink(fullAnswerUri(question, answered)));
       }
       case AskOutcome.Acted acted -> worldActions.accept(acted.action());
       case AskOutcome.Failed failed ->
-          chat.addClientSystemMessage(failureMessage(failed).withStyle(ChatFormatting.RED));
+          ClientGameCalls.showInChat(failureMessage(failed).withStyle(ChatFormatting.RED));
     }
   }
 

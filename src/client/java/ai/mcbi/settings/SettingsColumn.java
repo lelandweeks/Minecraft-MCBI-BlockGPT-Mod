@@ -1,9 +1,10 @@
 package ai.mcbi.settings;
 
+import ai.mcbi.port.Drawing;
+import ai.mcbi.port.ListEntry;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.ContainerObjectSelectionList;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -34,7 +35,7 @@ final class SettingsColumn extends ContainerObjectSelectionList<SettingsColumn.L
   record ColumnSize(int width, int height, int top, int rowWidth, int scrollStepHeight) {}
 
   // The game's list needs its entries to extend its own Entry class.
-  abstract static class Line extends ContainerObjectSelectionList.Entry<Line> {}
+  abstract static class Line extends ListEntry<Line> {}
 
   // A heading or a counts line, already wrapped. topSpace is blank space above the text.
   static final class TextLine extends Line {
@@ -51,10 +52,10 @@ final class SettingsColumn extends ContainerObjectSelectionList<SettingsColumn.L
     }
 
     @Override
-    public void extractContent(GuiGraphicsExtractor graphics, boolean isHovered) {
+    protected void draw(Drawing drawing) {
       final int top = getContentY() + topSpace;
       for (int i = 0; i < text.size(); i++) {
-        graphics.text(
+        drawing.text(
             font,
             text.get(i),
             getContentX(),
@@ -90,16 +91,16 @@ final class SettingsColumn extends ContainerObjectSelectionList<SettingsColumn.L
     }
 
     @Override
-    public void extractContent(GuiGraphicsExtractor graphics, boolean isHovered) {
+    protected void draw(Drawing drawing) {
       final int left = getContentX();
       final int top = getContentY();
       final int nameHeight = text.name().size() * font.lineHeight;
       final int textHeight =
           nameHeight + style.nameToDescriptionGap() + text.description().size() * font.lineHeight;
       final int textTop = top + (style.bodyHeight() - textHeight) / 2;
-      drawLines(graphics, text.name(), left, textTop, style.nameColor(), true);
+      drawLines(drawing, text.name(), left, textTop, style.nameColor(), true);
       drawLines(
-          graphics,
+          drawing,
           text.description(),
           left,
           textTop + nameHeight + style.nameToDescriptionGap(),
@@ -107,7 +108,7 @@ final class SettingsColumn extends ContainerObjectSelectionList<SettingsColumn.L
           false);
       button.setX(left + getContentWidth() - button.getWidth());
       button.setY(top + (style.bodyHeight() - button.getHeight()) / 2);
-      button.extractRenderState(graphics);
+      drawing.widget(button);
     }
 
     @Override
@@ -116,14 +117,14 @@ final class SettingsColumn extends ContainerObjectSelectionList<SettingsColumn.L
     }
 
     private void drawLines(
-        GuiGraphicsExtractor graphics,
+        Drawing drawing,
         List<FormattedCharSequence> lines,
         int left,
         int top,
         int color,
         boolean hasShadow) {
       for (int i = 0; i < lines.size(); i++) {
-        graphics.text(font, lines.get(i), left, top + i * font.lineHeight, color, hasShadow);
+        drawing.text(font, lines.get(i), left, top + i * font.lineHeight, color, hasShadow);
       }
     }
 

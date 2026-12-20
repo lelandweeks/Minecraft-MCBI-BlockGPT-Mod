@@ -7,9 +7,10 @@ import ai.mcbi.journal.JournalCommand;
 import ai.mcbi.settings.Settings;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 
 // One greedy argument, since a literal node for a command word would also claim questions that
@@ -26,9 +27,10 @@ public final class McbiCommand {
   public void register() {
     ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) ->
         dispatcher.register(
-            ClientCommands.literal("mcbi")
+            LiteralArgumentBuilder.<FabricClientCommandSource>literal("mcbi")
                 .then(
-                    ClientCommands.argument(INPUT_ARGUMENT, StringArgumentType.greedyString())
+                    RequiredArgumentBuilder.<FabricClientCommandSource, String>argument(
+                            INPUT_ARGUMENT, StringArgumentType.greedyString())
                         .executes(this::run))));
   }
 

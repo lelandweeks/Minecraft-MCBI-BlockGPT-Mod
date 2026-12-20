@@ -1,5 +1,6 @@
 package ai.mcbi.journal;
 
+import ai.mcbi.port.GameCalls;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -102,7 +103,9 @@ final class ContainerOrigins {
       ServerLevel level, ChunkPos center, CompoundContainer doubleChest) {
     for (ChunkPos chunk : ChunkPos.rangeClosed(center, SEARCH_RADIUS_CHUNKS).toList()) {
       final Optional<BlockEntity> half =
-          halfIn(level.getChunkSource().getChunkNow(chunk.x(), chunk.z()), doubleChest);
+          halfIn(
+              level.getChunkSource().getChunkNow(GameCalls.chunkX(chunk), GameCalls.chunkZ(chunk)),
+              doubleChest);
       if (half.isPresent()) {
         return half;
       }

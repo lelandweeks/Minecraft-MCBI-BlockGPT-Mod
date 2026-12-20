@@ -42,7 +42,9 @@ public final class PlayerDetails {
                 SectionPos.blockToSectionCoord(position.getZ()),
                 ChunkStatus.FULL,
                 false);
-    return chunk == null ? Optional.empty() : level.getBiome(position).getRegisteredNameIfPresent();
+    return chunk == null
+        ? Optional.empty()
+        : level.getBiome(position).unwrapKey().map(key -> key.identifier().toString());
   }
 
   // The hotbar, the rest of the inventory, the armor and the offhand, whose slot is the last.
