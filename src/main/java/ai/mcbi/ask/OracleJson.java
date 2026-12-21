@@ -32,7 +32,10 @@ public final class OracleJson {
     return switch (type.get()) {
       case "answer_id" -> Optional.of(answerId(object.get()));
       case "text" -> stringField(object.get(), "text").map(AnswerEvent.Text::new);
-      case "answered", "done" -> Optional.of(new AnswerEvent.End());
+      case "answered" -> Optional.of(new AnswerEvent.TextEnd());
+      case "done" -> Optional.of(new AnswerEvent.End());
+      case "blocks", "query", "making", "making-object", "anvil-order" ->
+          Optional.of(new AnswerEvent.Pictures());
       case "error" ->
           Optional.of(new AnswerEvent.Error(stringField(object.get(), "error").orElse("")));
       case "world_action" -> Optional.of(new AnswerEvent.Action(worldAction(object.get())));

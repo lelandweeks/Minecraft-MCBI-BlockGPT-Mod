@@ -9,7 +9,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - Before writing code that depends on Fabric or Minecraft APIs, read the current Fabric documentation and each line's template for the exact names. Do not write from memory; these APIs change every Minecraft version.
 
 ## Features
-- `/mcbi <question>` sends the question to mcbi.ai's BlockGPT and shows the first paragraph of the answer in chat, followed by a link to the full answer on mcbi.ai.
+- `/mcbi <question>` sends the question to mcbi.ai's BlockGPT with what the player carries and where they are. A player who is not linked sees the first paragraph in chat and a link to the full answer on mcbi.ai. A linked player sees the whole answer, and the link only when mcbi.ai draws pictures or tables with it.
 - A stack in the lower-left corner of the screen lists every structure whose pieces touch the player's current chunk: one line per structure, the game's icon and the structure's name, no distances. Single-player only for now. It reads the structure data from the game running on the player's computer, never from the seed. It moves up or hides while chat is open. A key turns it on or off, and its corner can be changed in the config.
 
 ## Branching
@@ -49,9 +49,9 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - Send requests only to mcbi.ai. The address lives in one constant. A JVM system property may override it for local development, and the override is logged at startup. To use it: `JAVA_TOOL_OPTIONS="-Dmcbi.address=http://localhost:3000" ./gradlew :26.4:runClient`.
 - Never make a web request on the client or server thread. Every request has a timeout.
 - One question at a time per player. A second `/mcbi` while one is in flight says so in chat and sends nothing.
-- Close the connection once the first paragraph has arrived, so mcbi.ai stops writing the rest.
+- For a player who is not linked, close the connection once the first paragraph has arrived. For a linked player, read the stream to its end.
 - Requests identify the mod and its version in the `User-Agent`.
-- Without sharing, BlockGPT questions send only the question typed, and account requests send only the account token, and only to mcbi.ai's /api/mod/ endpoints. No telemetry. World details are sent only while the player is signed in and has turned on sharing in settings. Sharing is off until the player turns it on, and signing out turns it off. Every detail that can be sent is listed in the README.
+- Every BlockGPT question carries what the player carries, their position, dimension, biome and game version, from every player, and the account token when the player is linked. Account requests send only the account token. No telemetry. Details of favorite places are sent only while the player is linked and has turned on sharing in settings. Sharing is off until the player turns it on, and unlinking turns it off. Every detail that can be sent is listed in the README.
 - The mod makes one request at startup to read whether the world features need a linked account, plus one to check the saved token when the player is signed in.
 - Never write question or answer text to the log.
 
@@ -69,7 +69,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 
 ## Testing
 - Unit tests are regression guards for critical logic, not a way to anchor behavior.
-- Write tests only for critical pure logic, to keep CI time down: the streamed-answer reader, the first-paragraph cut, response parsing and error mapping.
+- Write tests only for critical pure logic, to keep CI time down: the streamed-answer readers, the first-paragraph cut, response parsing and error mapping.
 - JUnit. The build fails when a test fails.
 
 ## Docs

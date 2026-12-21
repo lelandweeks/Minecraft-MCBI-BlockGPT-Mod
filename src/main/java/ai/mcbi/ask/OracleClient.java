@@ -5,7 +5,7 @@ import ai.mcbi.account.AccountJson;
 import ai.mcbi.net.ExceptionText;
 import ai.mcbi.net.RetryAfter;
 import ai.mcbi.net.Site;
-import ai.mcbi.share.SharedDetails;
+import ai.mcbi.share.WorldDetails;
 import com.google.gson.JsonObject;
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -31,8 +31,12 @@ public final class OracleClient {
   // Chosen: Cloudflare connections open in well under a second; 10 s allows a slow network.
   private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
 
-  // Service p90 is 7.96 s (protocol.ts); a real question took 14.0 s; 30 s is about twice that.
-  private static final Duration ANSWER_TIMEOUT = Duration.ofSeconds(30);
+  // For the first paragraph. Service p90 is 7.96 s (protocol.ts); a real question took 14.0 s; 30 s
+  // is about twice that.
+  private static final Duration FIRST_PARAGRAPH_TIMEOUT = Duration.ofSeconds(30);
+
+  // Chosen: twice the first paragraph's, since the rest of the text and its pictures come after it.
+  private static final Duration WHOLE_ANSWER_TIMEOUT = Duration.ofSeconds(60);
 
   // Chosen: a refusal is one short JSON object; anything past 4 KiB is not one.
   private static final int REFUSAL_BODY_MAX_BYTES = 4096;
@@ -55,18 +59,25 @@ public final class OracleClient {
             .build();
   }
 
-  // Blocks until the first paragraph or a world action arrives, or the question fails. When
-  // mcbi.ai refuses the token, asks once more without it or the details.
-  public AskOutcome ask(String question, Optional<SharedDetails> shared) {
-    if (shared.isEmpty()) {
-      return send(plainRequest(question));
-    }
-    final AskOutcome outcome = send(sharedRequest(question, shared.get()));
+  // For a player who is not linked. Blocks until the first paragraph or a world action arrives, or
+  // the question fails.
+  public AskOutcome askFirstParagraph(String question, WorldDetails details) {
+    return send(
+        request(question, details), new Reading(AnswerReader::read, FIRST_PARAGRAPH_TIMEOUT));
+  }
+
+  // For a linked player. Blocks until the answer has ended. When mcbi.ai refuses the token, asks
+  // once more as a player who is not linked.
+  public AskOutcome askWhole(String question, WorldDetails details, String token) {
+    final HttpRequest.Builder request =
+        request(question, details).header("Authorization", "Bearer " + token);
+    final AskOutcome outcome =
+        send(request, new Reading(WholeAnswerReader::read, WHOLE_ANSWER_TIMEOUT));
     if (!isUnauthorized(outcome)) {
       return outcome;
     }
-    tokenRefused.accept(shared.get().token());
-    return send(plainRequest(question));
+    tokenRefused.accept(token);
+    return askFirstParagraph(question, details);
   }
 
   private static boolean isUnauthorized(AskOutcome outcome) {
@@ -74,17 +85,19 @@ public final class OracleClient {
         && failed.failure() == Failure.SIGN_IN_REQUIRED;
   }
 
-  private AskOutcome send(HttpRequest request) {
+  private AskOutcome send(HttpRequest.Builder request, Reading reading) {
     final long startedAt = System.nanoTime();
     try {
       final HttpResponse<InputStream> response =
-          http.send(request, HttpResponse.BodyHandlers.ofInputStream());
+          http.send(
+              request.timeout(reading.timeout()).build(),
+              HttpResponse.BodyHandlers.ofInputStream());
       // Closing the body early closes the connection, so mcbi.ai stops writing the answer.
       try (InputStream body = response.body()) {
         if (response.statusCode() != HTTP_OK) {
           return refused(response.statusCode(), response.headers(), body);
         }
-        return readAnswer(body, ANSWER_TIMEOUT.minusNanos(System.nanoTime() - startedAt));
+        return readAnswer(body, reading, System.nanoTime() - startedAt);
       }
     } catch (IOException exception) {
       Mcbi.LOGGER.warn(
@@ -97,22 +110,11 @@ public final class OracleClient {
     }
   }
 
-  private HttpRequest plainRequest(String question) {
+  private HttpRequest.Builder request(String question, WorldDetails details) {
     final var body = new JsonObject();
     body.addProperty("question", question);
-    return request(body).build();
-  }
-
-  private HttpRequest sharedRequest(String question, SharedDetails shared) {
-    final var body = new JsonObject();
-    body.addProperty("question", question);
-    body.add("context", shared.details().toJson());
-    return request(body).header("Authorization", "Bearer " + shared.token()).build();
-  }
-
-  private HttpRequest.Builder request(JsonObject body) {
+    body.add("context", details.toJson());
     return site.request(site.oracleUri())
-        .timeout(ANSWER_TIMEOUT)
         .header("Content-Type", "application/json")
         .POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8));
   }
@@ -126,7 +128,9 @@ public final class OracleClient {
   }
 
   // The request timeout ends at the headers, so another thread closes the body at the deadline.
-  private static AskOutcome readAnswer(InputStream body, Duration remaining) throws IOException {
+  private static AskOutcome readAnswer(InputStream body, Reading reading, long elapsedNanos)
+      throws IOException {
+    final Duration remaining = reading.timeout().minusNanos(elapsedNanos);
     final var hasTimedOut = new AtomicBoolean();
     final CompletableFuture<Void> deadline =
         CompletableFuture.runAsync(
@@ -136,15 +140,16 @@ public final class OracleClient {
     // A closed body can read as an error or as the end of the stream, so both count as the timeout.
     try {
       final AskOutcome outcome =
-          AnswerReader.read(
-              new BufferedReader(new InputStreamReader(body, StandardCharsets.UTF_8)));
+          reading
+              .reader()
+              .read(new BufferedReader(new InputStreamReader(body, StandardCharsets.UTF_8)));
       if (hasTimedOut.get() && outcome instanceof AskOutcome.Failed) {
-        throw timeout();
+        throw timedOut(reading);
       }
       return outcome;
     } catch (IOException exception) {
       if (hasTimedOut.get()) {
-        throw timeout();
+        throw timedOut(reading);
       }
       throw exception;
     } finally {
@@ -152,8 +157,8 @@ public final class OracleClient {
     }
   }
 
-  private static HttpTimeoutException timeout() {
-    return new HttpTimeoutException("No answer within " + ANSWER_TIMEOUT);
+  private static HttpTimeoutException timedOut(Reading reading) {
+    return new HttpTimeoutException("No answer within " + reading.timeout());
   }
 
   private static void closeAtDeadline(InputStream body, AtomicBoolean hasTimedOut) {
@@ -165,4 +170,11 @@ public final class OracleClient {
           "Could not close the answer stream at its deadline: {}", exception.toString());
     }
   }
+
+  private interface StreamReader {
+    AskOutcome read(BufferedReader stream) throws IOException;
+  }
+
+  // timeout counts from the request to the end of the reading.
+  private record Reading(StreamReader reader, Duration timeout) {}
 }

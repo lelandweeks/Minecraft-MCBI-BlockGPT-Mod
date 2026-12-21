@@ -2,6 +2,7 @@
   "mcbi.ask.asking": "Asking BlockGPT…",
   "mcbi.ask.still_answering": "BlockGPT is still answering your last question. Wait for it to finish.",
   "mcbi.ask.full_answer": "Full answer on mcbi.ai",
+  "mcbi.ask.see_whole_answers": "See the whole answer in chat next time: /mcbi signin",
   "mcbi.ask.failure.question_missing": "Type a question after /mcbi.",
   "mcbi.ask.failure.too_long": "That question is too long. Keep it to %s characters.",
   "mcbi.ask.failure.sign_in_required": "mcbi.ai wants a sign-in before BlockGPT answers, which the mod cannot do. Ask on mcbi.ai instead.",

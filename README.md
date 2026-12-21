@@ -23,7 +23,8 @@ one of them. The answers come from BlockGPT on [mcbi.ai](https://mcbi.ai).
 ## Ask a question
 
 Type `/mcbi` and your question. The first paragraph of the answer shows up in chat, with a link to
-the full answer on mcbi.ai.
+the full answer on mcbi.ai. With your [MCBI account](#mcbi-account) linked, the whole answer shows
+up in chat, and the link comes with it only when mcbi.ai has pictures or tables to show.
 
 Some questions to try:
 
@@ -39,19 +40,28 @@ wait.
 
 ## What the mod sends
 
+The mod sends requests only to mcbi.ai. Each one names the mod and its version in its `User-Agent`.
+There is no telemetry.
+
 When the game starts, the mod asks `https://mcbi.ai/api/mod/settings` whether its world features
-need a linked MCBI account. That request carries nothing but the `User-Agent`. Apart from
-that and signing in, the mod sends nothing until you type `/mcbi`. Then it sends the question you
-typed to `https://mcbi.ai/api/oracle` and nothing else: no account, no player name, no world or game
-data, no telemetry. The one exception is [sharing world details](#sharing-world-details), which is
-off until you turn it on. The request names the mod and its version in its `User-Agent`. The mod
-closes the connection once the first paragraph has arrived, or once BlockGPT asks for an answer from
-your world memory.
+need a linked MCBI account. With an account linked, it also checks that the link still works.
 
-Signing in links the mod to an MCBI account and sends nothing from the game.
+Every question you ask with `/mcbi` goes to `https://mcbi.ai/api/oracle`, with or without an
+account, and carries:
 
-mcbi.ai keeps the questions it is asked, with their answers, for 90 days. Without sharing, a
-question holds nothing about who asked it. Answers are written by AI and can be wrong.
+- the question you typed
+- your game version
+- the type of dimension you are in, and your position in it as block x, y and z
+- the biome you are in
+- the id of the item in your main hand
+- how many of each item id you carry, armor and offhand included
+- your account token, when your account is linked
+
+mcbi.ai uses these details for that answer and does not keep them. It keeps the questions it is
+asked, with their answers, for 90 days. Answers are written by AI and can be wrong.
+
+Without a linked account, the mod closes the connection once the first paragraph has arrived. It
+also does so once BlockGPT asks for an answer from your world memory.
 
 ## World memory
 
@@ -135,21 +145,12 @@ sends it only to mcbi.ai. Do not share that file: anyone who has it is signed in
 
 ## Sharing world details
 
-"Share with BlockGPT" in the settings lets BlockGPT use details of your world. It is off until you
+"Share with BlockGPT" in the settings lets BlockGPT name your favorite places. It is off until you
 turn it on, works only while you are signed in, and turns off when you sign out. With it on, the mod
-sends your account token and:
-
-- with each question: your game version, dimension type and biome, the id of the item in your main
-  hand, and how many of each item id you carry, armor and offhand included
-- when you list your favorite places, at most once a day for each world, so BlockGPT can name them:
-  each place's dimension type, the time you spent there, how many containers of each kind stand
-  there, the 20 most common items in them with their counts, its biomes and its kinds of structure
-
-It never sends coordinates, a world's name, the server's address, or your items' custom names and
-enchantments.
-
-With sharing on, mcbi.ai saves your question and its answer to your account. It does not keep your
-inventory or the other details.
+sends your account token and, when you list your favorite places, at most once a day for each world,
+so BlockGPT can name them: each place's dimension type, the time you spent there, how many containers
+of each kind stand there, the 20 most common items in them with their counts, its biomes and its
+kinds of structure.
 
 ## Settings
 

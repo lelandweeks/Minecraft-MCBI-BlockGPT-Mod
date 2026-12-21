@@ -22,6 +22,7 @@ public final class PlayerDetails {
     return new WorldDetails(
         SharedConstants.getCurrentVersion().name(),
         dimensionType(level),
+        player.blockPosition(),
         biome(level, player.blockPosition()),
         ItemCounts.itemId(player.getMainHandItem()),
         ItemCounts.addUp(stacks(player.getInventory())));
