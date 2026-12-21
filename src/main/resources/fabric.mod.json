@@ -10,6 +10,7 @@
 		"sources": "https://github.com/lelandweeks/Minecraft-MCBI-BlockGPT-Mod"
 	},
 	"license": "MIT",
+	"icon": "assets/mcbi/icon.png",
 	"environment": "client",
 	"entrypoints": {
 		"client": ["ai.mcbi.McbiClient"],
