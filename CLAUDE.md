@@ -10,7 +10,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 
 ## Features
 - `/mcbi <question>` sends the question to mcbi.ai's BlockGPT with what the player carries and where they are. A player who is not linked sees the first paragraph in chat and a link to the full answer on mcbi.ai. A linked player sees the whole answer, and the link only when mcbi.ai draws pictures or tables with it.
-- "Back up your worlds to mcbi.ai" syncs the journal's world memory to mcbi.ai and back, for a linked player who turns it on.
+- "Back up your worlds to mcbi.ai" syncs the journal's world memory to mcbi.ai and back, for a player who is signed in. It is on once they sign in, unless they turn it off.
 - A stack in the lower-left corner of the screen lists every structure whose pieces touch the player's current chunk: one line per structure, the game's icon and the structure's name, no distances. Single-player only for now. It reads the structure data from the game running on the player's computer, never from the seed. It moves up or hides while chat is open. A key turns it on or off, and its corner can be changed in the config.
 
 ## Branching
@@ -52,7 +52,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - One question at a time per player. A second `/mcbi` while one is in flight says so in chat and sends nothing.
 - For a player who is not linked, close the connection once the first paragraph has arrived. For a linked player, read the stream to its end.
 - Requests identify the mod, its version and the Minecraft version in the `User-Agent`.
-- Every BlockGPT question carries what the player carries, their position, dimension, biome and game version, from every player, and the account token when the player is linked. Every request with the token also carries this computer's random id. Account requests send nothing more, except that linking sends the operating system and that id. No telemetry. World memory and details of favorite places are sent only while the player is linked and has "Back up your worlds to mcbi.ai" on. It is off until the player turns it on, and unlinking turns it off. Every request that carries world memory goes through `SyncClient`. The journal's containers, whose they are, their items and the ender chest are never synced. Every detail that can be sent is listed in the README.
+- Every BlockGPT question carries what the player carries, their position, dimension, biome and game version, from every player, and the account token when the player is linked. Every request with the token also carries this computer's random id. Account requests send nothing more, except that linking sends the operating system and that id. No telemetry. World memory and details of favorite places are sent only while the player is linked and has "Back up your worlds to mcbi.ai" on. Signing in turns it on, unless the player turns it off while approving the code, and signing out turns it off. Every request that carries world memory goes through `SyncClient`. The journal's containers, whose they are, their items and the ender chest are never synced. Every detail that can be sent is listed in the README.
 - The mod makes one request at startup to read whether the world features need a linked account, plus one to check the saved token when the player is signed in.
 - Never write question or answer text to the log.
 
@@ -74,9 +74,10 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - JUnit. The build fails when a test fails.
 
 ## Docs
-- The README is for players: what the mod does, how to install it, its commands, what it sends, its settings, how to build it. A feature adds a row or a line, not a section.
+- The README is for players: what the mod does, how to install it, its commands, what it sends, its settings. Everything in it is something a player can see or do. It says "signed in", not "linked", and holds no endpoint addresses. A feature adds a row or a line, not a section.
+- `CONTRIBUTING.md` says how to build and release the mod. The README does not link to it.
 - `docs/` holds what a contributor needs that the code does not show. It describes what is true now.
-- Neither holds history, decisions, research or plans.
+- None of them holds history, decisions, research or plans.
 
 ## Versioning and release
 - Mod version is semantic version plus Minecraft version: `0.2.0+26.4`.
