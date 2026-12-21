@@ -65,7 +65,7 @@ inside your game folder. It records:
 - what is inside each container you open, including shulker boxes inside it, and your ender chest
 
 Nothing in world memory leaves your computer unless you turn on
-[sharing world details](#sharing-world-details). Type `/mcbi journal` to see what it holds for the
+[sharing world details](#sharing-world-details). Type `/mcbi memory` to see what it holds for the
 world you are in and where its folder is. The file format is in
 [docs/journal-format.md](docs/journal-format.md).
 
