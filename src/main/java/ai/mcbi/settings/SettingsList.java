@@ -2,20 +2,21 @@ package ai.mcbi.settings;
 
 import ai.mcbi.config.Corner;
 import java.util.List;
+import java.util.Optional;
 
 // Every setting the screen shows, in order.
 public final class SettingsList {
   private static final SettingRow REMEMBER_YOUR_WORLDS =
       new SettingRow.Value(
           "mcbi.settings.remember_your_worlds",
-          "mcbi.settings.remember_your_worlds.description",
+          Optional.of("mcbi.settings.remember_your_worlds.description"),
           config -> onOrOff(config.isJournalEnabled()),
           config -> config.withJournalEnabled(!config.isJournalEnabled()));
 
   private static final SettingRow BLOCKGPT_REMEMBERS_YOUR_WORLDS =
       new SettingRow.Value(
           "mcbi.settings.world_history",
-          "mcbi.settings.world_history.description",
+          Optional.empty(),
           config -> onOrOff(config.isWorldHistoryOn()),
           config -> config.withWorldHistoryOn(!config.isWorldHistoryOn()));
 
@@ -26,12 +27,12 @@ public final class SettingsList {
           List.of(
               new SettingRow.Value(
                   "mcbi.settings.structure_stack_shown",
-                  "mcbi.settings.structure_stack_shown.description",
+                  Optional.of("mcbi.settings.structure_stack_shown.description"),
                   config -> shownOrHidden(config.isStructureStackShown()),
                   config -> config.withStructureStackShown(!config.isStructureStackShown())),
               new SettingRow.Value(
                   "mcbi.settings.structure_stack_corner",
-                  "mcbi.settings.structure_stack_corner.description",
+                  Optional.of("mcbi.settings.structure_stack_corner.description"),
                   config -> cornerKey(config.structureStackCorner()),
                   config ->
                       config.withStructureStackCorner(config.structureStackCorner().next()))));

@@ -214,7 +214,8 @@ public final class SettingsScreen extends Screen {
 
   private Component description(SettingRow row) {
     return switch (row) {
-      case SettingRow.Value value -> Component.translatable(value.descriptionKey());
+      case SettingRow.Value value ->
+          value.descriptionKey().map(Component::translatable).orElseGet(Component::empty);
       case SettingRow.Keys keys -> Component.translatable(keys.descriptionKey());
       case SettingRow.LinkPrompt prompt -> Component.empty();
       case SettingRow.StoredWorld world ->

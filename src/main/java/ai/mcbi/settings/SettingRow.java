@@ -1,6 +1,7 @@
 package ai.mcbi.settings;
 
 import ai.mcbi.config.Config;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
@@ -11,7 +12,7 @@ public sealed interface SettingRow {
   // A setting in config/mcbi.json. Pressing its button changes the value in place.
   record Value(
       String nameKey,
-      String descriptionKey,
+      Optional<String> descriptionKey,
       Function<Config, String> valueKey,
       UnaryOperator<Config> press)
       implements SettingRow {}

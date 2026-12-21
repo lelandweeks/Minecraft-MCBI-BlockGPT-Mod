@@ -126,7 +126,6 @@
   "mcbi.settings.remember_your_worlds": "Remember your worlds",
   "mcbi.settings.remember_your_worlds.description": "/mcbi tells you where you found structures, where you last died and where you spend the most time.",
   "mcbi.settings.world_history": "BlockGPT remembers your worlds",
-  "mcbi.settings.world_history.description": "Your world memory follows you to any computer, and you can ask BlockGPT about your world on mcbi.ai.",
   "mcbi.settings.world_history.not_linked": "Link your account to ask BlockGPT about your worlds and see them on mcbi.ai.",
   "mcbi.settings.stored_world": "Delete this world from mcbi.ai",
   "mcbi.settings.stored_world.synced": "This world is synced with mcbi.ai.",
