@@ -121,16 +121,22 @@ class PlaceDetailsTest {
     final Place placed = new Place(OVERWORLD, 1, 64, 1);
     final Place filled = new Place(OVERWORLD, 3, 64, 1);
     final Place lookedInto = new Place(OVERWORLD, 5, 64, 1);
+    journal.apply(new ContainerPlaced(TIME, placed, Optional.empty(), "minecraft:chest"));
     journal.apply(contents("minecraft:chest", placed, item("minecraft:coal", 1)));
     journal.apply(contents("minecraft:barrel", filled, item("minecraft:stone", 2)));
     journal.apply(contents("minecraft:hopper", lookedInto, item("minecraft:diamond", 3)));
-    journal.apply(new ContainerPlaced(TIME, placed));
     journal.apply(new ContainerFilled(TIME, List.of(filled)));
+    journal.apply(
+        new ContainerPlaced(
+            TIME, new Place(OVERWORLD, 7, 64, 1), Optional.empty(), "minecraft:dropper"));
 
     final PlaceDetails sent =
         PlaceDetails.describe(favorites(journal).getFirst(), OVERWORLD, journal, NAMES);
 
-    assertEquals(Map.of("minecraft:chest", 1, "minecraft:barrel", 1), sent.containers());
+    assertEquals(3, favorites(journal).getFirst().containerCount());
+    assertEquals(
+        Map.of("minecraft:chest", 1, "minecraft:barrel", 1, "minecraft:dropper", 1),
+        sent.containers());
     assertEquals(
         List.of(new ItemCount("minecraft:stone", 2), new ItemCount("minecraft:coal", 1)),
         sent.items());

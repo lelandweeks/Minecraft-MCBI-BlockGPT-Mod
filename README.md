@@ -91,7 +91,7 @@ inside your game folder. It records:
 - when you start and stop playing, and how long the game was paused
 - the trades of each villager whose trade screen you open: who it is, where it stands and what it
   offers. Not wandering traders.
-- which containers you place or put an item into
+- which containers you place, and their kind, and which you put an item into
 - what is inside each container you open, including the shulker boxes and bundles in it, and your
   ender chest. On a server, a Realm or a world open to LAN, only containers you placed or put an item
   into, never one you only look into.
@@ -121,9 +121,11 @@ recorded, so they know only chunks loaded while the mod was installed.
   `/locate structure` or on explorer maps you carry are listed.
 - `/mcbi death` shows where and how long ago you last died, and in single-player what killed you.
 - `/mcbi places` lists up to five places where you spend the most time, with the time you spent
-  there, how many of your recorded containers stand there, and how far away they are when you are in
-  the same dimension. A chunk counts once you have spent 10 minutes in it, and chunks that touch form
-  one place. Time is counted only since the version of the mod that added this command. With
+  there, how many of your containers stand there, and how far away they are when you are in the same
+  dimension. Containers the journal recorded count, and those you placed even before you open them.
+  On a server or Realm, only those you placed or put an item into count. A chunk counts once you
+  have spent 10 minutes in it, and chunks that touch form one place. Time is counted only since the
+  version of the mod that added this command. With
   [Back up your worlds to mcbi.ai](#back-up-your-worlds-to-mcbiai) on, a place can also show a name
   and a kind that BlockGPT suggested, such as "Main base (base)".
 
@@ -194,8 +196,8 @@ journal. `/mcbi structures`, `/mcbi death` and `/mcbi places` then answer from a
 When you list your favorite places, at most once a day for each world, the mod also asks BlockGPT to
 name them. It sends each place's dimension type, the time you spent there, how many containers of
 each kind stand there, the 20 most common items in them with their counts, its biomes and its kinds
-of structure. On a server or Realm, only containers you placed or put an item into count. mcbi.ai
-does not keep these.
+of structure. On a server or Realm, only containers you placed or put an item into count. For a
+container you placed and have not opened, only its kind is sent. mcbi.ai does not keep these.
 
 Turning the switch off, or signing out, stops all of this at once. What is already on mcbi.ai stays
 until you delete it. "Delete this world from mcbi.ai" in the settings deletes the world you are in,

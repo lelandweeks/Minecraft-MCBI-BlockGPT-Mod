@@ -40,8 +40,8 @@ class JournalTest {
   @Test
   void breakingOneHalfOfADoubleChestKeepsTheSignOfTheOther() {
     final var journal = new Journal();
-    journal.apply(new ContainerPlaced(EARLIER, LEFT_HALF));
-    journal.apply(new ContainerPlaced(EARLIER, RIGHT_HALF));
+    journal.apply(placed(EARLIER, LEFT_HALF, Optional.empty()));
+    journal.apply(placed(EARLIER, RIGHT_HALF, Optional.of(LEFT_HALF)));
 
     journal.apply(new ContainerGone(LATER, List.of(LEFT_HALF, RIGHT_HALF)));
     assertTrue(journal.apply(new ContainerGone(LATER, List.of(LEFT_HALF))));
@@ -49,6 +49,63 @@ class JournalTest {
     assertFalse(journal.hasPlayerSign(List.of(LEFT_HALF)));
     assertTrue(journal.hasPlayerSign(List.of(RIGHT_HALF)));
     assertEquals(List.of(List.of(RIGHT_HALF)), journal.containerPlaces());
+  }
+
+  @Test
+  void aPlacedContainerCountsBeforeItIsOpenedAndOnlyOnceAfter() {
+    final var journal = new Journal();
+    journal.apply(placed(EARLIER, LEFT_HALF, Optional.empty()));
+
+    assertEquals(
+        List.of(new ContainerContents(EARLIER, List.of(LEFT_HALF), CHEST, List.of())),
+        journal.playersContainers());
+
+    journal.apply(contents(LATER, List.of(LEFT_HALF), "dirt"));
+    assertEquals(journal.containers(), journal.playersContainers());
+
+    journal.apply(new ContainerGone(LATER, List.of(LEFT_HALF)));
+    assertEquals(List.of(), journal.playersContainers());
+  }
+
+  @Test
+  void anUnopenedDoubleChestIsOneContainerUntilAHalfIsBroken() {
+    final var journal = new Journal();
+    journal.apply(placed(EARLIER, LEFT_HALF, Optional.empty()));
+    journal.apply(placed(LATER, RIGHT_HALF, Optional.of(LEFT_HALF)));
+
+    assertEquals(
+        List.of(List.of(RIGHT_HALF, LEFT_HALF)),
+        journal.playersContainers().stream().map(ContainerContents::places).toList());
+
+    journal.apply(new ContainerGone(LATER, List.of(LEFT_HALF)));
+    assertEquals(
+        List.of(List.of(RIGHT_HALF)),
+        journal.playersContainers().stream().map(ContainerContents::places).toList());
+  }
+
+  @Test
+  void aContainerPlacedWhereAnotherStoodReplacesWhatWasKnownThere() {
+    final var journal = new Journal();
+    journal.apply(contents(EARLIER, List.of(LEFT_HALF), "diamond"));
+    final var barrel = new ContainerPlaced(LATER, LEFT_HALF, Optional.empty(), "minecraft:barrel");
+
+    journal.apply(barrel);
+
+    assertEquals(List.of(barrel.unopened()), journal.playersContainers());
+  }
+
+  @Test
+  void aContainerPlacedWhereTheOtherHalfStoodLeavesTheChestBesideItCounted() {
+    final var journal = new Journal();
+    journal.apply(placed(EARLIER, RIGHT_HALF, Optional.of(LEFT_HALF)));
+
+    journal.apply(placed(LATER, LEFT_HALF, Optional.empty()));
+
+    assertEquals(2, journal.playersContainers().size());
+  }
+
+  private static ContainerPlaced placed(Instant time, Place place, Optional<Place> otherHalf) {
+    return new ContainerPlaced(time, place, otherHalf, CHEST);
   }
 
   @Test

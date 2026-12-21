@@ -89,8 +89,20 @@ class JournalFileTest {
             + "\"uses\":12,\"max_uses\":12,\"sold_out\":true}]}",
         line(TRADES));
     assertEquals(
-        start + "\"container_placed\"," + time + ",\"place\":" + place + "}",
-        line(new ContainerPlaced(TIME, new Place(OVERWORLD, 1, 64, 2))));
+        start
+            + "\"container_placed\","
+            + time
+            + ",\"place\":"
+            + place
+            + ",\"other_half\":"
+            + place
+            + ",\"block\":\"minecraft:chest\"}",
+        line(
+            new ContainerPlaced(
+                TIME,
+                new Place(OVERWORLD, 1, 64, 2),
+                Optional.of(new Place(OVERWORLD, 1, 64, 2)),
+                "minecraft:chest")));
     assertEquals(
         start + "\"container_filled\"," + time + ",\"places\":[" + place + "]}",
         line(new ContainerFilled(TIME, List.of(new Place(OVERWORLD, 1, 64, 2)))));
@@ -467,7 +479,15 @@ class JournalFileTest {
             TIME, new ChunkPosition(OVERWORLD, -3, 7), new PlaceName("Main base", PlaceKind.BASE)),
         new SessionStart(TIME),
         TRADES,
-        new ContainerPlaced(TIME, new Place(OVERWORLD, 5, 64, 5)),
+        new ContainerPlaced(
+            TIME, new Place(OVERWORLD, 5, 64, 5), Optional.empty(), "minecraft:hopper"),
+        new ContainerContents(
+            LATER, List.of(new Place(OVERWORLD, 5, 64, 5)), "minecraft:hopper", List.of(book)),
+        new ContainerPlaced(
+            LATER,
+            new Place(OVERWORLD, 6, 64, 9),
+            Optional.of(new Place(OVERWORLD, 7, 64, 9)),
+            "minecraft:chest"),
         new ContainerFilled(TIME, doubleChest),
         new SessionEnd(LATER, 95),
         new ChunkTime(TIME, List.of(new ChunkSeconds(new ChunkPosition(OVERWORLD, -3, 7), 80))));

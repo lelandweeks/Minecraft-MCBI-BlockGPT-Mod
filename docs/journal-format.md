@@ -62,7 +62,7 @@ Every line has these fields, followed by the fields of its type:
 | `death` | `place`, `cause` and `killer` | The player dies. |
 | `portal_trip` | `from`, `to` | The player travels through a nether portal. |
 | `container_seen` | `places`, `block`, `items` | The player closes a container whose contents differ from its record. On a shared world, only when the container is the player's. See [Containers](#containers). |
-| `container_placed` | `place` | The player places a container's block where none was recorded as placed. |
+| `container_placed` | `place`, `other_half` and `block` | The player places a container's block. `other_half` only when it is a chest that joined another. |
 | `container_filled` | `places` | The player puts an item into a container that has a place not recorded as filled. |
 | `container_gone` | `places` | A recorded container's block is seen to be gone. `places` are its record's places, or the one place of a `container_placed` or `container_filled` line. |
 | `ender_chest_seen` | `items` | The player closes their ender chest and its contents differ from its record. |
@@ -93,13 +93,13 @@ Every line has these fields, followed by the fields of its type:
 | `chunk_seconds` | list | The total `seconds` spent in each chunk, one chunk time object per chunk. |
 | `favorite_places` | list | The latest `favorite_place` of each chunk. |
 | `villager_trades` | list | The latest `villager_trades` of each `villager_id`. |
-| `placed_containers` | list of place | The place of each `container_placed` line whose container is not gone. |
+| `placed_containers` | list | The latest `container_placed` of each `place` whose container is not gone, latest last. |
 | `filled_containers` | list of place | Each place of the `container_filled` lines whose container is not gone. |
 | `world` | object | The latest `world`. Missing until a version of the mod that writes it opens the world. |
 
 Each object in these lists has the same fields as its event line, without `schema_version`,
 `data_version` and `type`, except `chunk_seconds`, whose chunk time objects are described under
-Fields, and the two lists of places.
+Fields, and `filled_containers`, a list of places.
 
 ## Fields
 
@@ -118,6 +118,8 @@ Fields, and the two lists of places.
 | `place`, `from`, `to` | place | A block position: `dimension`, and `x`, `y`, `z` block coordinates. |
 | `places` | list of place | The container's block, or both halves of a double chest. Never empty. |
 | `block` | string | Block id, such as `minecraft:chest`. |
+| `place` on a `container_placed` line | place | Where the placed block stands. |
+| `other_half` | place | The chest the placed one joined into a double chest. |
 | `items` | list of item | What the container held when the player closed it. |
 | `paused_seconds` | integer | How long the game was paused in the session, in whole seconds. Always 0 on a server, and in a world while it is open to LAN. |
 | `villager_id` | string | The villager's UUID. |
@@ -230,9 +232,16 @@ on every world, so a container placed before a world is opened to LAN is still t
   Items the player took from it in the 2 seconds before and put back do not count, unless they had
   put them in, since a server that refuses a take gives them back the same way.
 
+A placed container is the player's before they open it. When none of its places is in a
+`container_seen` record that counts as the player's, a reader counts it as a container of its
+`block`, with contents not known. The two halves of a double chest are one container.
+
 In the world memory of a server or Realm, a `container_seen` record with no sign at any of its places is from
 before version 6 and is not the player's. A reader must treat it so. A `container_gone` line with two
-places ends the record of a double chest, and one with a single place also ends the signs there.
+places ends the record of a double chest, and one with a single place also ends the signs there, and
+that place is no longer the `other_half` of a chest beside it. A `container_placed` line does the
+same for its `place` and ends every `container_seen` record that holds it, since a container is
+placed only where none stood.
 
 A double chest lists both halves, in the same order whichever one was opened.
 

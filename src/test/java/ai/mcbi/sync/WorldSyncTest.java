@@ -111,7 +111,7 @@ class WorldSyncTest {
         List.of(
             new ContainerContents(TIME, List.of(HOME), "minecraft:chest", List.of(sword)),
             new EnderChestContents(TIME, List.of(sword)),
-            new ContainerPlaced(TIME, HOME),
+            new ContainerPlaced(TIME, HOME, Optional.empty(), "minecraft:chest"),
             new ContainerFilled(TIME, List.of(HOME)),
             death(),
             new TrailPoint(TIME, HOME),

@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -53,7 +54,7 @@ class JournalStoreTest {
 
     store.recordIfPlayers(contents(chest));
     store.recordIfPlayers(contents(barrel));
-    store.record(new ContainerPlaced(Instant.now(), chest));
+    store.record(new ContainerPlaced(Instant.now(), chest, Optional.empty(), "minecraft:chest"));
     store.recordIfPlayers(contents(chest));
     store.record(new ContainerFilled(Instant.now(), List.of(barrel)));
     store.recordIfPlayers(contents(barrel));

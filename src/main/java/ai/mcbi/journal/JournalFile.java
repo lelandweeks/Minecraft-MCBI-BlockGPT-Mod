@@ -136,7 +136,8 @@ public final class JournalFile {
     root.add("chunk_seconds", arrayOf(journal.chunkSeconds(), JournalFile::chunkSeconds));
     root.add("favorite_places", arrayOf(journal.namedPlaces(), JournalFile::namedPlace));
     root.add("villager_trades", arrayOf(journal.villagerTrades(), JournalFile::villagerTrades));
-    root.add("placed_containers", arrayOf(journal.placedContainers(), JournalFile::place));
+    root.add(
+        "placed_containers", arrayOf(journal.placedContainers(), JournalFile::containerPlaced));
     root.add("filled_containers", arrayOf(journal.filledContainers(), JournalFile::place));
     journal.world().ifPresent(world -> root.add("world", world(world)));
     return new GsonBuilder().setPrettyPrinting().create().toJson(root);
@@ -239,8 +240,7 @@ public final class JournalFile {
       case CONTAINER_SEEN -> readContainer(line, dataVersion, items);
       case CONTAINER_GONE -> readContainerGone(line);
       case ENDER_CHEST_SEEN -> readEnderChest(line, dataVersion, items);
-      case CONTAINER_PLACED ->
-          new ContainerPlaced(instant(line, "time"), readPlace(object(line, "place")));
+      case CONTAINER_PLACED -> readContainerPlaced(line);
       case CONTAINER_FILLED -> new ContainerFilled(instant(line, "time"), readPlaces(line));
       case WORLD -> readWorld(line);
       default -> syncedEvent(line, schemaVersion);
@@ -284,6 +284,10 @@ public final class JournalFile {
       }
       list(root, "deaths", JournalFile::readDeath).forEach(journal::apply);
       list(root, "portal_trips", JournalFile::readPortalTrip).forEach(journal::apply);
+      // Before the containers, since placing one ends the record of what stood there.
+      if (version >= SESSION_SCHEMA_VERSION) {
+        list(root, "placed_containers", JournalFile::readContainerPlaced).forEach(journal::apply);
+      }
       list(root, "containers", object -> readContainer(object, dataVersion, items))
           .forEach(journal::apply);
       if (root.has("ender_chest")) {
@@ -297,8 +301,6 @@ public final class JournalFile {
       }
       if (version >= SESSION_SCHEMA_VERSION) {
         list(root, "villager_trades", JournalFile::readVillagerTrades).forEach(journal::apply);
-        list(root, "placed_containers", JournalFile::readPlace)
-            .forEach(place -> journal.apply(new ContainerPlaced(Instant.EPOCH, place)));
         list(root, "filled_containers", JournalFile::readPlace)
             .forEach(place -> journal.apply(new ContainerFilled(Instant.EPOCH, List.of(place))));
       }
@@ -486,6 +488,8 @@ public final class JournalFile {
   private static JsonObject containerPlaced(ContainerPlaced placed) {
     final JsonObject object = timed(placed);
     object.add("place", place(placed.place()));
+    placed.otherHalf().ifPresent(half -> object.add("other_half", place(half)));
+    object.addProperty("block", placed.blockId());
     return object;
   }
 
@@ -649,6 +653,16 @@ public final class JournalFile {
         new ChunkPosition(string(object, "dimension"), integer(object, "x"), integer(object, "z")),
         PlaceName.read(object)
             .orElseThrow(() -> new JsonParseException("name or kind is not one the mod shows")));
+  }
+
+  private static ContainerPlaced readContainerPlaced(JsonObject object) {
+    return new ContainerPlaced(
+        instant(object, "time"),
+        readPlace(object(object, "place")),
+        object.has("other_half")
+            ? Optional.of(readPlace(object(object, "other_half")))
+            : Optional.empty(),
+        string(object, "block"));
   }
 
   private static VillagerTrades readVillagerTrades(JsonObject object) {

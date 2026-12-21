@@ -4,6 +4,7 @@ import ai.mcbi.places.PlaceName;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -24,8 +25,9 @@ public final class Journal {
   private final Map<ChunkPosition, Integer> secondsByChunk = new LinkedHashMap<>();
   private final Map<ChunkPosition, NamedPlace> namedPlaces = new LinkedHashMap<>();
   private final Map<String, VillagerTrades> tradesByVillager = new LinkedHashMap<>();
-  // The blocks of containers the player placed, and of those they put an item into.
-  private final Set<Place> placedContainers = new LinkedHashSet<>();
+  // Latest last.
+  private final Map<Place, ContainerPlaced> placedContainers = new LinkedHashMap<>();
+  // The blocks of containers the player put an item into.
   private final Set<Place> filledContainers = new LinkedHashSet<>();
   private Optional<EnderChestContents> enderChest = Optional.empty();
   private Optional<WorldRecord> world = Optional.empty();
@@ -46,7 +48,7 @@ public final class Journal {
       case PortalTrip trip -> portalTrips.add(trip);
       case ContainerContents contents -> putContainer(contents);
       case ContainerGone gone -> removeContainer(gone.places());
-      case ContainerPlaced placed -> placedContainers.add(placed.place());
+      case ContainerPlaced placed -> putPlacedContainer(placed);
       case ContainerFilled filled -> filledContainers.addAll(filled.places());
       case EnderChestContents contents -> putEnderChest(contents);
       case ChunkTime time -> addSeconds(time.chunkSeconds());
@@ -97,7 +99,7 @@ public final class Journal {
   public List<List<Place>> containerPlaces() {
     return Stream.of(
             containers.stream().map(ContainerContents::places),
-            placedContainers.stream().map(List::of),
+            placedContainers.keySet().stream().map(List::of),
             filledContainers.stream().map(List::of))
         .flatMap(places -> places)
         .distinct()
@@ -109,24 +111,35 @@ public final class Journal {
     return world().isEmpty() || world().get().world().kind() == WorldKind.SINGLE_PLAYER;
   }
 
-  // On a server or Realm, those with a sign that they are the player's. A journal from before the
+  // The recorded containers and, without items, those the player placed and has not opened. On a
+  // server or Realm, only those with a sign that they are the player's: a journal from before the
   // signs also holds containers the player only looked into.
   public List<ContainerContents> playersContainers() {
-    if (isSinglePlayer()) {
-      return containers();
+    final List<ContainerContents> players = new ArrayList<>(containers);
+    if (!isSinglePlayer()) {
+      players.removeIf(container -> !hasPlayerSign(container.places()));
     }
-    return containers.stream().filter(container -> hasPlayerSign(container.places())).toList();
+    final Set<Place> counted = new HashSet<>();
+    players.forEach(container -> counted.addAll(container.places()));
+    // Latest first: the second half of a double chest names both halves, the first only itself.
+    for (ContainerPlaced placed : placedContainers().reversed()) {
+      if (Collections.disjoint(counted, placed.places())) {
+        players.add(placed.unopened());
+        counted.addAll(placed.places());
+      }
+    }
+    return List.copyOf(players);
   }
 
   // Whether the player placed the container or put an item into it. On a shared world, only such a
   // container is the player's.
   public boolean hasPlayerSign(List<Place> places) {
     return places.stream()
-        .anyMatch(place -> placedContainers.contains(place) || filledContainers.contains(place));
+        .anyMatch(place -> placedContainers.containsKey(place) || filledContainers.contains(place));
   }
 
-  public List<Place> placedContainers() {
-    return List.copyOf(placedContainers);
+  public List<ContainerPlaced> placedContainers() {
+    return List.copyOf(placedContainers.values());
   }
 
   public List<Place> filledContainers() {
@@ -238,10 +251,28 @@ public final class Journal {
     boolean isChanged =
         containers.removeIf(existing -> !Collections.disjoint(existing.places(), places));
     if (places.size() == 1) {
-      isChanged |= placedContainers.remove(places.getFirst());
+      isChanged |= placedContainers.remove(places.getFirst()) != null;
+      forgetOtherHalf(places.getFirst());
       isChanged |= filledContainers.remove(places.getFirst());
     }
     return isChanged;
+  }
+
+  // Always logged: a container is placed only where none stood, so what was known there is out of
+  // date.
+  private boolean putPlacedContainer(ContainerPlaced placed) {
+    containers.removeIf(existing -> existing.places().contains(placed.place()));
+    forgetOtherHalf(placed.place());
+    filledContainers.remove(placed.place());
+    placedContainers.remove(placed.place());
+    placedContainers.put(placed.place(), placed);
+    return true;
+  }
+
+  // The chest at place no longer joins the one beside it.
+  private void forgetOtherHalf(Place place) {
+    placedContainers.replaceAll((position, placed) ->
+        placed.otherHalf().equals(Optional.of(place)) ? placed.withoutOtherHalf() : placed);
   }
 
   // Always logged: each opening of a villager's screen is an event of its own.
