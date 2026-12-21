@@ -1,14 +1,15 @@
-# Journal format
+# World memory format
 
-The mod keeps one journal folder per world. This page describes schema version 5.
+World memory is called the journal in the mod's code, folders and files. The mod keeps one folder per
+world. This page describes schema version 5.
 
 ## Folders
 
-| World | Journal folder |
+| World | World memory folder |
 | --- | --- |
 | Single-player | `mcbi/journal/` inside the world's save folder, so it moves with the world |
 | Server | `mcbi/journal/server_<address>/` in the game folder, the address as it is saved in the server list, lowercased |
-| Realm | `mcbi/journal/realm_<name>/` in the game folder. Renaming a Realm starts a new journal. |
+| Realm | `mcbi/journal/realm_<name>/` in the game folder. Renaming a Realm starts a new world memory. |
 
 In folder names, letters, digits, `.`, `_` and `-` are kept as they are. Every other character is
 written as `%` and two hex digits for each of its UTF-8 bytes, so `play.example.com:25566`
@@ -18,10 +19,10 @@ Each folder holds two files, and [`place_names.json`](#place-names) once names w
 
 | File | Holds |
 | --- | --- |
-| `events.jsonl` | Every change to the journal, one JSON object per line, oldest first. Lines are only ever added. |
-| `state.json` | The journal as it stands after the first `event_count` lines of `events.jsonl`. |
+| `events.jsonl` | Every change to the world memory, one JSON object per line, oldest first. Lines are only ever added. |
+| `state.json` | The world memory as it stands after the first `event_count` lines of `events.jsonl`. |
 
-Applying every line of `events.jsonl` in order gives the same journal as `state.json`. When
+Applying every line of `events.jsonl` in order gives the same world memory as `state.json`. When
 `state.json` is missing, cannot be read, or reflects fewer lines than the log holds, the mod applies
 the lines it does not reflect and writes it again. A last line without a line break was cut off
 mid-write and is removed.
@@ -37,8 +38,8 @@ versions.
 | Version | Adds | In a lower version |
 | --- | --- | --- |
 | 3 | `chunk_time` lines and the state's `chunk_seconds` | No time is recorded. |
-| 4 | `has_ship` on End Cities | Whether an End City has a ship is not known. A `has_ship` makes the journal invalid. |
-| 5 | `structure_located` lines and the state's `located_structures` | No structure is located. A `structure_located` line makes the journal invalid. |
+| 4 | `has_ship` on End Cities | Whether an End City has a ship is not known. A `has_ship` makes the world memory invalid. |
+| 5 | `structure_located` lines and the state's `located_structures` | No structure is located. A `structure_located` line makes the world memory invalid. |
 
 ## Event lines
 
@@ -53,7 +54,7 @@ Every line has these fields, followed by the fields of its type:
 
 | Type | Fields | Written when |
 | --- | --- | --- |
-| `chunk_loaded` | `dimension`, `x`, `z`, `biomes` | The client loads a chunk for the first time: every chunk within render distance, not only those the player enters. When the journal is turned on in a world, every chunk the client already holds counts as loaded then. |
+| `chunk_loaded` | `dimension`, `x`, `z`, `biomes` | The client loads a chunk for the first time: every chunk within render distance, not only those the player enters. When world memory is turned on in a world, every chunk the client already holds counts as loaded then. |
 | `structure_seen` | `id`, `dimension`, `start_chunk`, `box`, and `has_ship` on an End City | A structure's piece first reaches a chunk the client loaded, or an End City recorded without `has_ship` has a piece in a chunk the client loads. Single-player only. |
 | `structure_located` | `id`, `dimension`, `x`, `z`, `source` | The game names a structure and gives its position. No line is written when one with the same `id`, `dimension`, `x` and `z` is recorded. |
 | `death` | `place`, and `cause` and `killer` in single-player | The player dies. |
@@ -111,7 +112,7 @@ only in single-player.
 
 The client looks up the structures reaching each chunk the first time it loads in a session. An
 End City recorded without `has_ship` is recorded again, with it, by the next such lookup that finds
-it. The journal keeps the time the city was first seen.
+it. World memory keeps the time the city was first seen.
 
 A `structure_located` line has one of two sources:
 
@@ -174,7 +175,7 @@ newer one as they are.
 ## Place names
 
 `place_names.json` holds the names BlockGPT suggested for the world's favorite places. It is not
-part of the journal: the journal is read and rebuilt without it. The mod writes it when it asks for
+part of the world memory, which is read and rebuilt without it. The mod writes it when it asks for
 names, which it does only while the player shares world details, and when the answer comes. A
 missing file, or one that does not match this table, holds no names, and the next write replaces it.
 
@@ -201,7 +202,7 @@ made by hand while the game runs.
 
 | Setting | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `journal_enabled` | boolean | `true` | Whether the mod keeps a journal. "Remember your worlds" on the settings screen. |
+| `journal_enabled` | boolean | `true` | Whether the mod keeps world memory. "Remember your worlds" on the settings screen. |
 | `structure_stack_corner` | string | `lower_left` | The screen corner the structure stack is drawn in: `lower_left`, `lower_right`, `upper_left` or `upper_right`. "Corner" on the settings screen. |
 | `structure_stack_shown` | boolean | `true` | Whether the structure stack is shown. "Show the stack" on the settings screen. The toggle key also changes it. |
 | `share_world_details` | boolean | `false` | Whether the mod may send world details to mcbi.ai while the player is signed in. "Share with BlockGPT" on the settings screen, shown only while signed in. Signing out sets it to `false`, and so does starting the game signed out. |

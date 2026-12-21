@@ -43,16 +43,16 @@ typed to `https://mcbi.ai/api/oracle` and nothing else: no account, no player na
 data, no telemetry. The one exception is [sharing world details](#sharing-world-details), which is
 off until you turn it on. The request names the mod and its version in its `User-Agent`. The mod
 closes the connection once the first paragraph has arrived, or once BlockGPT asks for an answer from
-your journal.
+your world memory.
 
 Signing in links the mod to an MCBI account and sends nothing from the game.
 
 mcbi.ai keeps the questions it is asked, with their answers, for 90 days. Without sharing, a
 question holds nothing about who asked it. Answers are written by AI and can be wrong.
 
-## World journal
+## World memory
 
-The mod keeps a journal of each world you play in, saved on your computer: for a single-player
+The mod keeps a memory of each world you play in, saved on your computer: for a single-player
 world in `mcbi/journal/` inside its save folder, and for a server or Realm in `mcbi/journal/`
 inside your game folder. It records:
 
@@ -64,18 +64,18 @@ inside your game folder. It records:
 - how long you spend in each chunk, not counting time paused in single-player
 - what is inside each container you open, including shulker boxes inside it, and your ender chest
 
-Nothing in the journal leaves your computer unless you turn on
+Nothing in world memory leaves your computer unless you turn on
 [sharing world details](#sharing-world-details). Type `/mcbi journal` to see what it holds for the
 world you are in and where its folder is. The file format is in
 [docs/journal-format.md](docs/journal-format.md).
 
-To turn the journal off, open the settings with `/mcbi settings`, set "Remember your worlds" to
-Off and press Done. The journal closes at once, and turning it back on starts recording in the
+To turn world memory off, open the settings with `/mcbi settings`, set "Remember your worlds" to
+Off and press Done. Recording stops at once, and turning it back on starts recording in the
 world you are in, including the chunks already loaded around you.
 
 ## World answers
 
-These answer from the journal of the world you are in, in chat. They read only what the journal
+These answer from the memory of the world you are in, in chat. They read only what world memory
 recorded, so they know only chunks loaded while the mod was installed.
 
 - `/mcbi structures` lists the kinds of structure found in your dimension, nearest first: how many
@@ -154,8 +154,8 @@ to open the settings screen. With [Mod Menu](https://modrinth.com/mod/modmenu) i
 Configure button opens it too; the mod works without Mod Menu. The screen holds every setting the
 mod has:
 
-- Your world: "Remember your worlds" turns the journal on or off. Inside a world, while the
-  journal is on, the screen also shows how many structures, deaths and portal trips it holds for
+- Your world: "Remember your worlds" turns world memory on or off. Inside a world, while
+  world memory is on, the screen also shows how many structures, deaths and portal trips it holds for
   it.
 - Structure stack: "Show the stack" and "Corner".
 - Controls: "Keys" opens the game's Key Binds screen.
