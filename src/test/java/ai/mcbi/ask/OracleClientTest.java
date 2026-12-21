@@ -71,7 +71,7 @@ class OracleClientTest {
   void aRefusalOfTheRetryIsNotRetried() throws IOException {
     try (var server = new RecordingServer(TOKEN_INVALID, TOKEN_INVALID, ANSWER)) {
       assertEquals(
-          new AskOutcome.Failed(Failure.SIGN_IN_REQUIRED),
+          new AskOutcome.Failed(Failure.REFUSED),
           client(server).askWhole(QUESTION, DETAILS, TOKEN));
 
       assertEquals(List.of(linkedRequest(), unlinkedRequest()), server.requests());

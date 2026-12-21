@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test;
 class FailureTest {
   @Test
   void mapsEachRefusalOfTheRoute() {
-    assertEquals(Failure.SIGN_IN_REQUIRED, refusal(401, "sign-in-required"));
     assertEquals(Failure.REFUSED, refusal(403, "handle-required"));
     assertEquals(Failure.QUESTION_IN_FLIGHT, refusal(409, "question-in-flight"));
     assertEquals(Failure.RATE_LIMITED, refusal(429, "rate-limited"));

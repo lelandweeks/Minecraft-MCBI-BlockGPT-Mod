@@ -9,7 +9,6 @@ import java.util.Optional;
 public enum Failure {
   QUESTION_MISSING,
   TOO_LONG,
-  SIGN_IN_REQUIRED,
   REFUSED,
   QUESTION_IN_FLIGHT,
   RATE_LIMITED,
@@ -28,7 +27,6 @@ public enum Failure {
     final String code = error.orElse("");
     return switch (status) {
       case 400 -> forBadRequest(code);
-      case 401 -> SIGN_IN_REQUIRED;
       case 403 -> REFUSED;
       case 409 -> QUESTION_IN_FLIGHT;
       case 429 -> RATE_LIMITED;

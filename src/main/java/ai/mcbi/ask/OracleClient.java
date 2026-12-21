@@ -42,6 +42,7 @@ public final class OracleClient {
   private static final int REFUSAL_BODY_MAX_BYTES = 4096;
 
   private static final int HTTP_OK = 200;
+  private static final int HTTP_UNAUTHORIZED = 401;
 
   private final Site site;
   private final HttpClient http;
@@ -63,7 +64,8 @@ public final class OracleClient {
   // the question fails.
   public AskOutcome askFirstParagraph(String question, WorldDetails details) {
     return send(
-        request(question, details), new Reading(AnswerReader::read, FIRST_PARAGRAPH_TIMEOUT));
+            request(question, details), new Reading(AnswerReader::read, FIRST_PARAGRAPH_TIMEOUT))
+        .orElseGet(() -> new AskOutcome.Failed(Failure.REFUSED));
   }
 
   // For a linked player. Blocks until the answer has ended. When mcbi.ai refuses the token, asks
@@ -71,21 +73,17 @@ public final class OracleClient {
   public AskOutcome askWhole(String question, WorldDetails details, String token) {
     final HttpRequest.Builder request =
         request(question, details).header("Authorization", "Bearer " + token);
-    final AskOutcome outcome =
+    final Optional<AskOutcome> outcome =
         send(request, new Reading(WholeAnswerReader::read, WHOLE_ANSWER_TIMEOUT));
-    if (!isUnauthorized(outcome)) {
-      return outcome;
+    if (outcome.isPresent()) {
+      return outcome.get();
     }
     tokenRefused.accept(token);
     return askFirstParagraph(question, details);
   }
 
-  private static boolean isUnauthorized(AskOutcome outcome) {
-    return outcome instanceof AskOutcome.Failed failed
-        && failed.failure() == Failure.SIGN_IN_REQUIRED;
-  }
-
-  private AskOutcome send(HttpRequest.Builder request, Reading reading) {
+  // Empty when mcbi.ai answers 401, as it does to a token that no longer works.
+  private Optional<AskOutcome> send(HttpRequest.Builder request, Reading reading) {
     final long startedAt = System.nanoTime();
     try {
       final HttpResponse<InputStream> response =
@@ -94,19 +92,23 @@ public final class OracleClient {
               HttpResponse.BodyHandlers.ofInputStream());
       // Closing the body early closes the connection, so mcbi.ai stops writing the answer.
       try (InputStream body = response.body()) {
-        if (response.statusCode() != HTTP_OK) {
-          return refused(response.statusCode(), response.headers(), body);
+        if (response.statusCode() == HTTP_UNAUTHORIZED) {
+          Mcbi.LOGGER.warn("mcbi.ai refused the question: {}", HTTP_UNAUTHORIZED);
+          return Optional.empty();
         }
-        return readAnswer(body, reading, System.nanoTime() - startedAt);
+        if (response.statusCode() != HTTP_OK) {
+          return Optional.of(refused(response.statusCode(), response.headers(), body));
+        }
+        return Optional.of(readAnswer(body, reading, System.nanoTime() - startedAt));
       }
     } catch (IOException exception) {
       Mcbi.LOGGER.warn(
           "Could not get an answer from mcbi.ai: {}", ExceptionText.describe(exception));
-      return new AskOutcome.Failed(Failure.forException(exception));
+      return Optional.of(new AskOutcome.Failed(Failure.forException(exception)));
     } catch (InterruptedException exception) {
       Thread.currentThread().interrupt();
       Mcbi.LOGGER.warn("Asking mcbi.ai was interrupted");
-      return new AskOutcome.Failed(Failure.UNEXPECTED);
+      return Optional.of(new AskOutcome.Failed(Failure.UNEXPECTED));
     }
   }
 
