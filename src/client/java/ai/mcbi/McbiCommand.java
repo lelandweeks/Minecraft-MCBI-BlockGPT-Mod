@@ -16,6 +16,8 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 // One greedy argument, since a literal node for a command word would also claim questions that
 // start with it.
 public final class McbiCommand {
+  private static final String NAME = "mcbi";
+  private static final String SHORT_NAME = "bi";
   private static final String INPUT_ARGUMENT = "question";
 
   private final Targets targets;
@@ -25,13 +27,18 @@ public final class McbiCommand {
   }
 
   public void register() {
-    ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) ->
-        dispatcher.register(
-            LiteralArgumentBuilder.<FabricClientCommandSource>literal("mcbi")
-                .then(
-                    RequiredArgumentBuilder.<FabricClientCommandSource, String>argument(
-                            INPUT_ARGUMENT, StringArgumentType.greedyString())
-                        .executes(this::run))));
+    ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> {
+      dispatcher.register(command(NAME));
+      dispatcher.register(command(SHORT_NAME));
+    });
+  }
+
+  private LiteralArgumentBuilder<FabricClientCommandSource> command(String name) {
+    return LiteralArgumentBuilder.<FabricClientCommandSource>literal(name)
+        .then(
+            RequiredArgumentBuilder.<FabricClientCommandSource, String>argument(
+                    INPUT_ARGUMENT, StringArgumentType.greedyString())
+                .executes(this::run));
   }
 
   private int run(CommandContext<FabricClientCommandSource> context) {

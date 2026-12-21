@@ -1,7 +1,7 @@
 package ai.mcbi;
 
-// What follows /mcbi. A command word alone runs its command, matched exactly; with more words, or
-// in another letter case, it is a question.
+// What follows /mcbi or /bi. A command word alone runs its command, matched exactly; with more
+// words, or in another letter case, it is a question.
 public sealed interface CommandInput {
   String MEMORY = "memory";
   // Does what MEMORY does. Left out of the README.

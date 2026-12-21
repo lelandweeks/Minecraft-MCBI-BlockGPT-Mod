@@ -31,6 +31,8 @@ Some questions to try:
 - `/mcbi how do I make a piston door`
 - `/mcbi which blocks can endermen pick up`
 
+`/bi` is a short form of `/mcbi`.
+
 You can ask one question at a time. If you ask again before the answer arrives, the mod tells you to
 wait.
 
