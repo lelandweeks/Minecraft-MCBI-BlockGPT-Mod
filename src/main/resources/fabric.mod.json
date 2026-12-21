@@ -3,13 +3,15 @@
 	"id": "mcbi",
 	"version": "${version}",
 	"name": "MCBI BlockGPT",
-	"description": "Free answers to Minecraft questions, right in chat. No API key or account needed. Type /mcbi and ask.",
+	"description": "Free answers in chat about Minecraft and about your own world. Remembers the structures you find, where you die and where you spend your time. No API key needed.",
 	"authors": ["Leland"],
 	"contact": {
 		"homepage": "https://mcbi.ai",
-		"sources": "https://github.com/lelandweeks/Minecraft-MCBI-BlockGPT-Mod"
+		"sources": "https://github.com/lelandweeks/Minecraft-MCBI-BlockGPT-Mod",
+		"issues": "https://github.com/lelandweeks/Minecraft-MCBI-BlockGPT-Mod/issues"
 	},
 	"license": "MIT",
+	"icon": "assets/mcbi/icon.png",
 	"environment": "client",
 	"entrypoints": {
 		"client": ["ai.mcbi.McbiClient"],

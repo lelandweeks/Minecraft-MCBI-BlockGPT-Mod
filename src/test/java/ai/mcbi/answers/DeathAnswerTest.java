@@ -31,9 +31,7 @@ class DeathAnswerTest {
         List.of(
             new ChatText.Translated(
                 "mcbi.answers.death.place",
-                new ChatText.Plain(-4),
-                new ChatText.Plain(70),
-                new ChatText.Plain(8),
+                Position.describe(-4, 70, 8),
                 new ChatText.Translated("mcbi.dimension.the_nether"),
                 new ChatText.Translated("mcbi.time.hour")),
             new ChatText.Translated("mcbi.answers.death.cause", new ChatText.Plain("mob attack")),
