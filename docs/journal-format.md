@@ -1,6 +1,7 @@
 # World memory format
 
-The mod keeps one journal folder per world. This page describes schema version 6.
+World memory is called the journal in the mod's code, folders and files. The mod keeps one folder per
+world. This page describes schema version 6.
 
 ## Folders
 

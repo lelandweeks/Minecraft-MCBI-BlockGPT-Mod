@@ -72,7 +72,7 @@ each place's container counts and most common items, for that request only. See
 [world memory](#back-up-your-worlds-to-mcbiai). The mod never sends what is in your ender chest,
 your player name, or your items' custom names and enchantments.
 
-## World journal
+## World memory
 
 The mod keeps a memory of each world you play in, saved on your computer: for a single-player
 world in `mcbi/journal/` inside its save folder, and for a server or Realm in `mcbi/journal/`
@@ -122,7 +122,7 @@ recorded, so they know only chunks loaded while the mod was installed.
 - `/mcbi death` shows where and how long ago you last died, and in single-player what killed you.
 - `/mcbi places` lists up to five places where you spend the most time, with the time you spent
   there, how many of your containers stand there, and how far away they are when you are in the same
-  dimension. Containers the journal recorded count, and those you placed even before you open them.
+  dimension. Containers in world memory count, and those you placed even before you open them.
   On a server or Realm, only those you placed or put an item into count. A chunk counts once you
   have spent 10 minutes in it, and chunks that touch form one place. Time is counted only since the
   version of the mod that added this command. With
@@ -155,7 +155,7 @@ anywhere else.
 ## MCBI account
 
 Signing in links the mod to your MCBI account. You then see whole answers in chat, and can turn on
-"Back up your worlds to mcbi.ai". BlockGPT questions and the journal never need an account.
+"Back up your worlds to mcbi.ai". BlockGPT questions and world memory never need one.
 mcbi.ai can require a linked account for world answers and the structure stack. The mod asks when
 the game starts and uses the last answer when it cannot reach mcbi.ai.
 
@@ -185,13 +185,14 @@ token and, for each world you play in:
 - the villager trades you opened, with who each villager is and where it stands
 
 It sends what is new at most once a minute, and once when you leave the world. What does not arrive
-is sent again later. The containers the journal records, which of them are yours, what is in them and
+is sent again later. The containers world memory holds, which of them are yours, what is in them and
 your ender chest are never stored on mcbi.ai.
 Each computer sends only what it recorded itself, so history from a computer you never link stays in
 the save it is in.
 
 When you open a world, the mod downloads what your other computers recorded there and adds it to the
-journal. `/mcbi structures`, `/mcbi death` and `/mcbi places` then answer from all of them.
+world memory on this computer. `/mcbi structures`, `/mcbi death` and `/mcbi places` then answer from
+all of them.
 
 When you list your favorite places, at most once a day for each world, the mod also asks BlockGPT to
 name them. It sends each place's dimension type, the time you spent there, how many containers of
@@ -236,7 +237,7 @@ When you reach one, the mod says so in chat.
 
 ### Do I need an account?
 
-Not for BlockGPT questions or the journal, and no API key ever. See [MCBI account](#mcbi-account).
+Not for BlockGPT questions or world memory, and no API key ever. See [MCBI account](#mcbi-account).
 
 ### I copied a world to another computer and now play both. Why do they show as one world on mcbi.ai?
 
