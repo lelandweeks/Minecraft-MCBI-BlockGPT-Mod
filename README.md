@@ -1,6 +1,7 @@
 # MCBI BlockGPT
 
-Free answers to Minecraft questions, right in chat. No API key or account needed.
+Free answers in chat about Minecraft and about your own world. Remembers the structures you find,
+where you die and where you spend your time. No API key needed.
 
 ![Asking BlockGPT a question in Minecraft chat](docs/screenshot.png)
 
