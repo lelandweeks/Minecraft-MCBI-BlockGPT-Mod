@@ -67,9 +67,10 @@ also does so once BlockGPT asks for an answer from your world memory.
 With "BlockGPT remembers your worlds" on, the mod also sends your
 [world memory](#blockgpt-remembers-your-worlds). It is off until you turn it on.
 
-The mod never sends what is in your containers or your ender chest, except the counts listed under
-[world memory](#blockgpt-remembers-your-worlds) that BlockGPT names your favorite places from. It
-never sends your player name, or your items' custom names and enchantments.
+Your containers and what is in them are never stored on mcbi.ai. Naming your favorite places sends
+each place's container counts and most common items, for that request only. See
+[world memory](#blockgpt-remembers-your-worlds). The mod never sends what is in your ender chest,
+your player name, or your items' custom names and enchantments.
 
 ## World journal
 
@@ -183,7 +184,7 @@ token and, for each world you play in:
 
 It sends what is new at most once a minute, and once when you leave the world. What does not arrive
 is sent again later. The containers the journal records, which of them are yours, what is in them and
-your ender chest are never part of it.
+your ender chest are never stored on mcbi.ai.
 Each computer sends only what it recorded itself, so history from a computer you never link stays in
 the save it is in.
 
@@ -193,7 +194,8 @@ journal. `/mcbi structures`, `/mcbi death` and `/mcbi places` then answer from a
 When you list your favorite places, at most once a day for each world, the mod also asks BlockGPT to
 name them. It sends each place's dimension type, the time you spent there, how many containers of
 each kind stand there, the 20 most common items in them with their counts, its biomes and its kinds
-of structure. mcbi.ai does not keep these.
+of structure. On a server or Realm, only containers you placed or put an item into count. mcbi.ai
+does not keep these.
 
 Turning the switch off, or signing out, stops all of this at once. What is already on mcbi.ai stays
 until you delete it. "Delete this world from mcbi.ai" in the settings deletes the world you are in,
