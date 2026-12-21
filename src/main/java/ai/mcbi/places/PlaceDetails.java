@@ -54,7 +54,7 @@ public record PlaceDetails(
   public static PlaceDetails describe(
       FavoritePlace place, String dimensionType, Journal journal, StructureNames names) {
     final List<ContainerContents> containers =
-        FavoritePlaces.containersIn(place.chunks(), journal.containers());
+        FavoritePlaces.containersIn(place.chunks(), journal.playersContainers());
     final SortedMap<String, Integer> containersByBlock = new TreeMap<>();
     for (ContainerContents container : containers) {
       containersByBlock.merge(container.blockId(), 1, Integer::sum);

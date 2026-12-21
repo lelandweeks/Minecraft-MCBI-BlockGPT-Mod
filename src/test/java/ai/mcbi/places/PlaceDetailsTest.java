@@ -12,10 +12,15 @@ import ai.mcbi.journal.ChunkPosition;
 import ai.mcbi.journal.ChunkSeconds;
 import ai.mcbi.journal.ChunkTime;
 import ai.mcbi.journal.ContainerContents;
+import ai.mcbi.journal.ContainerFilled;
+import ai.mcbi.journal.ContainerPlaced;
 import ai.mcbi.journal.Journal;
 import ai.mcbi.journal.Place;
 import ai.mcbi.journal.StoredItem;
 import ai.mcbi.journal.StructureSighting;
+import ai.mcbi.journal.WorldInfo;
+import ai.mcbi.journal.WorldKind;
+import ai.mcbi.journal.WorldRecord;
 import ai.mcbi.net.RecordingServer;
 import ai.mcbi.share.ItemCount;
 import ai.mcbi.structures.StructureNames;
@@ -24,6 +29,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
@@ -102,6 +108,38 @@ class PlaceDetailsTest {
     assertEquals(new ItemCount("test:item_15", 15), sent.getLast());
   }
 
+  @Test
+  void onAServerOnlyContainersWithASignThatTheyAreThePlayersAreSent() {
+    final var journal = new Journal();
+    journal.apply(
+        new WorldRecord(
+            TIME,
+            "computer-1",
+            new WorldInfo(
+                "play.example.org", WorldKind.SERVER, "Server", "26.4", Optional.empty())));
+    journal.apply(time(OVERWORLD, 0, 900));
+    final Place placed = new Place(OVERWORLD, 1, 64, 1);
+    final Place filled = new Place(OVERWORLD, 3, 64, 1);
+    final Place lookedInto = new Place(OVERWORLD, 5, 64, 1);
+    journal.apply(contents("minecraft:chest", placed, item("minecraft:coal", 1)));
+    journal.apply(contents("minecraft:barrel", filled, item("minecraft:stone", 2)));
+    journal.apply(contents("minecraft:hopper", lookedInto, item("minecraft:diamond", 3)));
+    journal.apply(new ContainerPlaced(TIME, placed));
+    journal.apply(new ContainerFilled(TIME, List.of(filled)));
+
+    final PlaceDetails sent =
+        PlaceDetails.describe(favorites(journal).getFirst(), OVERWORLD, journal, NAMES);
+
+    assertEquals(Map.of("minecraft:chest", 1, "minecraft:barrel", 1), sent.containers());
+    assertEquals(
+        List.of(new ItemCount("minecraft:stone", 2), new ItemCount("minecraft:coal", 1)),
+        sent.items());
+  }
+
+  private static ContainerContents contents(String blockId, Place place, StoredItem item) {
+    return new ContainerContents(TIME, List.of(place), blockId, List.of(item));
+  }
+
   private static Journal sampleJournal() {
     final var journal = new Journal();
     journal.apply(time(BASE_DIMENSION, BASE_CHUNK, 4800));
@@ -129,7 +167,7 @@ class PlaceDetailsTest {
   }
 
   private static List<FavoritePlace> favorites(Journal journal) {
-    return FavoritePlaces.findFavorites(journal.chunkSeconds(), journal.containers());
+    return FavoritePlaces.findFavorites(journal.chunkSeconds(), journal.playersContainers());
   }
 
   // At the base, or at chunk 0 when x is 0.
