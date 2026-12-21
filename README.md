@@ -198,10 +198,7 @@ You need Java 25. Use the Gradle wrapper:
 ./gradlew spotlessApply
 ```
 
-Each jar is in `versions/<version>/build/libs`. To test against a local copy of mcbi.ai, start the
-game with `-Dmcbi.address=http://localhost:3000`. The mod signs in over `http` only when that address is
-`localhost`, `127.0.0.1` or `[::1]`, and says so in the log at startup. Any other address needs
-`https` for signing in.
+Each jar is in `versions/<version>/build/libs`.
 
 ## Releasing
 
