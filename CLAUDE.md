@@ -51,7 +51,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - Never make a web request on the client or server thread. Every request has a timeout.
 - One question at a time per player. A second `/mcbi` while one is in flight says so in chat and sends nothing.
 - For a player who is not linked, close the connection once the first paragraph has arrived. For a linked player, read the stream to its end.
-- Requests identify the mod and its version in the `User-Agent`.
+- Requests identify the mod, its version and the Minecraft version in the `User-Agent`.
 - Every BlockGPT question carries what the player carries, their position, dimension, biome and game version, from every player, and the account token when the player is linked. Every request with the token also carries this computer's random id. Account requests send nothing more, except that linking sends the operating system and that id. No telemetry. World memory and details of favorite places are sent only while the player is linked and has "Back up your worlds to mcbi.ai" on. It is off until the player turns it on, and unlinking turns it off. Every request that carries world memory goes through `SyncClient`. The journal's containers, whose they are, their items and the ender chest are never synced. Every detail that can be sent is listed in the README.
 - The mod makes one request at startup to read whether the world features need a linked account, plus one to check the saved token when the player is signed in.
 - Never write question or answer text to the log.

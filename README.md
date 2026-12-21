@@ -40,8 +40,8 @@ wait.
 
 ## What the mod sends
 
-The mod sends requests only to mcbi.ai. Each one names the mod and its version in its `User-Agent`.
-There is no telemetry.
+The mod sends requests only to mcbi.ai. Each one names the mod, its version and your
+Minecraft version in its `User-Agent`. There is no telemetry.
 
 When the game starts, the mod asks `https://mcbi.ai/api/mod/settings` whether its world features
 need a linked MCBI account. With an account linked, it also checks that the link still works.

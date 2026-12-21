@@ -29,6 +29,7 @@ import java.nio.file.Path;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
 
@@ -38,7 +39,9 @@ public final class McbiClient implements ClientModInitializer {
 
   @Override
   public void onInitializeClient() {
-    final Site site = Site.fromSystemProperty(UserAgent.forVersion(modVersion()));
+    final String minecraftVersion = SharedConstants.getCurrentVersion().name();
+    final Site site =
+        Site.fromSystemProperty(UserAgent.forVersions(modVersion(), minecraftVersion));
     final Path configFolder = FabricLoader.getInstance().getConfigDir();
     final Path configPath = configFolder.resolve(ConfigFile.NAME);
     final var config = new ConfigState(configPath, ConfigFile.load(configPath));
