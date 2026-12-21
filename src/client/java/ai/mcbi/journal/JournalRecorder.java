@@ -78,6 +78,13 @@ public final class JournalRecorder {
   private final NewChunks newChunks = new NewChunks();
   private final ChunkTimer chunkTimer = new ChunkTimer();
   private final TrailSampler trail = new TrailSampler();
+  private final PauseTimer pauseTimer = new PauseTimer();
+  private final VillagerScreens villagerScreens = new VillagerScreens();
+  private final PlacedContainers placedContainers = new PlacedContainers();
+  // Empty once the player is known to have put an item into it.
+  private Optional<OpenContainer> openContainer = Optional.empty();
+  // What killed trackedPlayer on a server, from the moment they die.
+  private Optional<DamageSource> deathSource = Optional.empty();
   private boolean isRecording;
   private boolean isJournalEnabled;
   private Optional<LocalPlayer> trackedPlayer = Optional.empty();
@@ -114,19 +121,21 @@ public final class JournalRecorder {
         (minecraft, screen, width, height) -> screenOpened(minecraft, screen));
   }
 
-  // A proxy switching servers sends JOIN without DISCONNECT; the time counted so far is recorded
-  // before the timer restarts.
+  // A proxy switching servers sends JOIN without DISCONNECT, so the session before ends here.
   private void join(Minecraft minecraft) {
-    recordRemainingTime();
+    endSession();
     forgetWorld();
     final Optional<WorldToOpen> world =
         isJournalEnabled ? worldFinder.find(minecraft) : Optional.empty();
     isRecording = world.isPresent();
     world.ifPresentOrElse(store::open, store::close);
+    if (isRecording) {
+      store.record(new SessionStart(Instant.now()));
+    }
   }
 
   private void leave() {
-    recordRemainingTime();
+    endSession();
     forgetWorld();
     isRecording = false;
     store.close();
@@ -171,6 +180,17 @@ public final class JournalRecorder {
     }
   }
 
+  private void endSession() {
+    if (isRecording) {
+      final ClientLevel level = Minecraft.getInstance().level;
+      if (level != null) {
+        placedContainers.takeAll(level).forEach(store::record);
+      }
+      recordRemainingTime();
+      store.record(new SessionEnd(Instant.now(), pauseTimer.wholeSeconds()));
+    }
+  }
+
   private void recordRemainingTime() {
     final List<ChunkSeconds> remaining = chunkTimer.stop();
     if (!remaining.isEmpty()) {
@@ -181,6 +201,11 @@ public final class JournalRecorder {
   private void forgetWorld() {
     chunkTimer.start(System.nanoTime());
     trail.restart();
+    pauseTimer.start();
+    villagerScreens.forgetWorld();
+    placedContainers.forgetWorld();
+    openContainer = Optional.empty();
+    deathSource = Optional.empty();
     trackedPlayer = Optional.empty();
     newChunks.clear();
     tripStart = Optional.empty();
@@ -195,6 +220,7 @@ public final class JournalRecorder {
     if (!isRecording) {
       return;
     }
+    pauseTimer.tick(minecraft.isPaused(), Instant.now());
     if (player == null || connection == null) {
       recordDueTime(chunkTimer.skip(System.nanoTime()));
       return;
@@ -204,6 +230,11 @@ public final class JournalRecorder {
       playerReplaced(trackedPlayer.get(), player);
     }
     trackedPlayer = Optional.of(player);
+    if (!player.isDeadOrDying()) {
+      deathSource = Optional.empty();
+    } else if (deathSource.isEmpty()) {
+      deathSource = Optional.ofNullable(player.getLastDamageSource());
+    }
     // False until the player is placed in the new level and the chunks around them have arrived.
     if (!connection.hasClientLoaded()) {
       recordDueTime(chunkTimer.skip(System.nanoTime()));
@@ -211,6 +242,11 @@ public final class JournalRecorder {
     }
     countTime(minecraft, player);
     recordTrail(player);
+    villagerScreens.tick(player).ifPresent(store::record);
+    placedContainers.takeConfirmed(player.level()).forEach(store::record);
+    if (openContainer.isPresent() && openContainer.get().look(player)) {
+      recordFilled(openContainer.get());
+    }
     if (tripStart.isPresent()) {
       store.record(
           new PortalTrip(
@@ -260,8 +296,9 @@ public final class JournalRecorder {
     if (oldPlayer.isDeadOrDying()) {
       // In single-player, died records the death with its cause instead.
       if (Minecraft.getInstance().getSingleplayerServer() == null) {
-        respawnedAfterDeath(newPlayer);
+        respawnedAfterDeath(oldPlayer, newPlayer);
       }
+      deathSource = Optional.empty();
       return;
     }
     if (isNetherPortalTrip(oldPlayer, newPlayer)) {
@@ -270,15 +307,17 @@ public final class JournalRecorder {
   }
 
   // The server sends the death's place with the respawn, as it does for the recovery compass.
-  private void respawnedAfterDeath(LocalPlayer player) {
-    final Optional<GlobalPos> deathPlace = player.getLastDeathLocation();
+  private void respawnedAfterDeath(LocalPlayer oldPlayer, LocalPlayer newPlayer) {
+    final Optional<GlobalPos> deathPlace = newPlayer.getLastDeathLocation();
     if (deathPlace.isPresent()) {
+      final Optional<DamageSource> source =
+          deathSource.or(() -> Optional.ofNullable(oldPlayer.getLastDamageSource()));
       store.record(
           new Death(
               Instant.now(),
               place(deathPlace.get().dimension(), deathPlace.get().pos()),
-              Optional.empty(),
-              Optional.empty()));
+              source.flatMap(JournalRecorder::cause),
+              source.flatMap(JournalRecorder::killer)));
     }
   }
 
@@ -292,9 +331,17 @@ public final class JournalRecorder {
         new Death(
             Instant.now(),
             place(player.level().dimension(), player.blockPosition()),
-            source.typeHolder().unwrapKey().map(key -> key.identifier().toString()),
-            Optional.ofNullable(source.getEntity())
-                .map(killer -> BuiltInRegistries.ENTITY_TYPE.getKey(killer.getType()).toString())));
+            cause(source),
+            killer(source)));
+  }
+
+  private static Optional<String> cause(DamageSource source) {
+    return source.typeHolder().unwrapKey().map(key -> key.identifier().toString());
+  }
+
+  private static Optional<String> killer(DamageSource source) {
+    return Optional.ofNullable(source.getEntity())
+        .map(killer -> BuiltInRegistries.ENTITY_TYPE.getKey(killer.getType()).toString());
   }
 
   // The game's own test for showing the nether portal loading screen, plus the player standing in
@@ -385,6 +432,7 @@ public final class JournalRecorder {
   // A command can open a screen, such as a server's /enderchest, that is not the clicked block's.
   private void commandSent(String command) {
     lastClick = Optional.empty();
+    villagerScreens.forgetClicks();
     final ClientLevel level = Minecraft.getInstance().level;
     if (level != null) {
       locateRequests.commandSent(command, id(level.dimension()));
@@ -408,6 +456,8 @@ public final class JournalRecorder {
     if (!level.isClientSide() || !isRecording) {
       return InteractionResult.PASS;
     }
+    villagerScreens.forgetClicks();
+    placedContainers.clicked(player, level, hand, hit);
     final BlockPos pos = hit.getBlockPos();
     final BlockState state = level.getBlockState(pos);
     final var block =
@@ -423,6 +473,7 @@ public final class JournalRecorder {
       Player player, Level level, InteractionHand hand, Entity entity, EntityHitResult hit) {
     if (level.isClientSide()) {
       lastClick = Optional.empty();
+      villagerScreens.entityClicked(entity);
     }
     return InteractionResult.PASS;
   }
@@ -438,14 +489,49 @@ public final class JournalRecorder {
     final AbstractContainerMenu menu = containerScreen.getMenu();
     final CompletableFuture<Optional<ContainerOrigin>> origin = origin(minecraft, menu);
     lastClick = Optional.empty();
+    placedContainers.takeAll(minecraft.level).forEach(store::record);
+    final var opened = new OpenContainer(menu, origin, isShared(minecraft), new PutDetector());
+    openContainer = Optional.of(opened);
     // Taken now: the level may be gone by the time the screen closes on a disconnect.
     final RegistryAccess registries = minecraft.level.registryAccess();
     // Read on close, so the record holds what the container kept once the player was done.
     ScreenEvents.remove(screen)
         .register(closed -> {
           final List<StoredItem> contents = items(registries, menu);
-          origin.thenAccept(found -> found.ifPresent(source -> recordContents(source, contents)));
+          if (minecraft.player != null) {
+            opened.look(minecraft.player);
+          }
+          openContainer = Optional.empty();
+          final boolean hasPut = opened.puts().hasPut();
+          origin.thenAccept(
+              found -> found.ifPresent(source -> recordClosed(opened, source, hasPut, contents)));
         });
+  }
+
+  // Other players can reach the containers of a server, a Realm or a world opened to LAN.
+  private static boolean isShared(Minecraft minecraft) {
+    final IntegratedServer server = minecraft.getSingleplayerServer();
+    return server == null || server.isPublished();
+  }
+
+  private void recordFilled(OpenContainer filled) {
+    openContainer = Optional.empty();
+    filled.origin().thenAccept(origin -> origin.ifPresent(this::recordFilled));
+  }
+
+  private void recordFilled(ContainerOrigin origin) {
+    if (origin instanceof ContainerOrigin.Placed placed) {
+      store.record(new ContainerFilled(Instant.now(), placed.places()));
+    }
+  }
+
+  // The sign comes first, since on a shared world the contents are recorded only after one.
+  private void recordClosed(
+      OpenContainer opened, ContainerOrigin origin, boolean hasPut, List<StoredItem> contents) {
+    if (hasPut) {
+      recordFilled(origin);
+    }
+    recordContents(opened, origin, contents);
   }
 
   // The game builds these menus without a type, and asking for one throws.
@@ -490,13 +576,21 @@ public final class JournalRecorder {
     return contents;
   }
 
-  private void recordContents(ContainerOrigin origin, List<StoredItem> contents) {
+  // The ender chest is the player's own on any world.
+  private void recordContents(
+      OpenContainer opened, ContainerOrigin origin, List<StoredItem> contents) {
     switch (origin) {
       case ContainerOrigin.EnderChest enderChest ->
           store.record(new EnderChestContents(Instant.now(), contents));
-      case ContainerOrigin.Placed placed ->
-          store.record(
-              new ContainerContents(Instant.now(), placed.places(), placed.blockId(), contents));
+      case ContainerOrigin.Placed placed -> {
+        final var recorded =
+            new ContainerContents(Instant.now(), placed.places(), placed.blockId(), contents);
+        if (opened.isShared()) {
+          store.recordIfPlayers(recorded);
+        } else {
+          store.record(recorded);
+        }
+      }
     }
   }
 

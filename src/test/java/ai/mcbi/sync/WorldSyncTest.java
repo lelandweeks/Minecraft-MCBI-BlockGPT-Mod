@@ -16,6 +16,8 @@ import ai.mcbi.journal.ChunkPosition;
 import ai.mcbi.journal.ChunkSeconds;
 import ai.mcbi.journal.ChunkTime;
 import ai.mcbi.journal.ContainerContents;
+import ai.mcbi.journal.ContainerFilled;
+import ai.mcbi.journal.ContainerPlaced;
 import ai.mcbi.journal.Death;
 import ai.mcbi.journal.DeviceEvent;
 import ai.mcbi.journal.EnderChestContents;
@@ -24,8 +26,11 @@ import ai.mcbi.journal.JournalEvent;
 import ai.mcbi.journal.JournalFile;
 import ai.mcbi.journal.JournalStore;
 import ai.mcbi.journal.Place;
+import ai.mcbi.journal.SessionEnd;
+import ai.mcbi.journal.SessionStart;
 import ai.mcbi.journal.StoredItem;
 import ai.mcbi.journal.TrailPoint;
+import ai.mcbi.journal.VillagerTrades;
 import ai.mcbi.journal.WorldIds;
 import ai.mcbi.journal.WorldSource;
 import ai.mcbi.journal.WorldToOpen;
@@ -100,23 +105,29 @@ class WorldSyncTest {
   }
 
   @Test
-  void containersItemsAndTheEnderChestAreNeverSent() throws Exception {
+  void containersTheirSignsItemsAndTheEnderChestAreNeverSent() throws Exception {
     final var sword = new StoredItem("{\"id\":\"minecraft:diamond_sword\",\"count\":1}");
     final List<JournalEvent> events =
         List.of(
             new ContainerContents(TIME, List.of(HOME), "minecraft:chest", List.of(sword)),
             new EnderChestContents(TIME, List.of(sword)),
+            new ContainerPlaced(TIME, HOME),
+            new ContainerFilled(TIME, List.of(HOME)),
             death(),
-            new TrailPoint(TIME, HOME));
+            new TrailPoint(TIME, HOME),
+            new SessionStart(TIME),
+            new VillagerTrades(TIME, "villager-1", "minecraft:cleric", 1, HOME, List.of()),
+            new SessionEnd(TIME, 5));
 
-    final List<String> requests = visit(LINKED, true, events, UNKNOWN_WORLD, confirmed(2));
+    final List<String> requests = visit(LINKED, true, events, UNKNOWN_WORLD, confirmed(5));
 
     assertEquals(2, requests.size());
     assertTrue(
         requests.getFirst().startsWith("GET /api/mod/worlds/play.example.com%3A25566/memory?"),
         requests.getFirst());
     final JsonObject body = body(requests.get(1));
-    assertEquals(List.of("death", "trail"), types(body));
+    assertEquals(
+        List.of("death", "trail", "session_start", "villager_trades", "session_end"), types(body));
     assertEquals("play.example.com:25566", body.get("world_key").getAsString());
     assertEquals("server", body.get("kind").getAsString());
     assertEquals(0, body.get("from_event").getAsInt());
@@ -288,7 +299,7 @@ class WorldSyncTest {
   @Test
   void aMemoryLineOfATypeThatIsNotSyncedIsRefused() throws Exception {
     final String container =
-        "200 OK\n{\"cursor\":\"c.1\",\"events\":[{\"schema_version\":5,\"data_version\":1,"
+        "200 OK\n{\"cursor\":\"c.1\",\"events\":[{\"schema_version\":6,\"data_version\":1,"
             + "\"device_id\":\"desktop-1\",\"type\":\"ender_chest_seen\","
             + "\"time\":\"2026-12-13T10:15:30Z\",\"items\":[]}]}";
 

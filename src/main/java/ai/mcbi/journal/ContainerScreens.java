@@ -63,6 +63,12 @@ public final class ContainerScreens {
     return BLOCKS_BY_SCREEN.getOrDefault(screenId, Set.of()).contains(blockId);
   }
 
+  // The blocks of BLOCKS_BY_SCREEN except the ender chest, which opens the player's own items.
+  public static boolean isContainer(String blockId) {
+    return !ENDER_CHEST.equals(blockId)
+        && BLOCKS_BY_SCREEN.values().stream().anyMatch(blocks -> blocks.contains(blockId));
+  }
+
   private static Set<String> ids(List<String> prefixes, String name) {
     return Set.copyOf(prefixes.stream().map(prefix -> "minecraft:" + prefix + name).toList());
   }

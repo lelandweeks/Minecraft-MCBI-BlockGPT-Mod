@@ -92,6 +92,16 @@ public final class JournalStore {
     onJournalThread(() -> recordNow(event));
   }
 
+  // For a container on a shared world: ignored until the player has placed it or put an item into
+  // it.
+  public void recordIfPlayers(ContainerContents contents) {
+    onJournalThread(() -> {
+      if (open.isPresent() && open.get().journal().hasPlayerSign(contents.places())) {
+        recordNow(contents);
+      }
+    });
+  }
+
   // Ignored unless the journal in folder is the one open.
   public void recordIn(Path folder, JournalEvent event) {
     onJournalThread(() -> {
@@ -133,7 +143,7 @@ public final class JournalStore {
     return unwritten.isEmpty() ? Optional.of(ownLines) : Optional.empty();
   }
 
-  // The places of each container record in the open journal, empty while none is open.
+  // As Journal.containerPlaces for the open journal, empty while none is open.
   public List<List<Place>> containerPlaces() {
     return containerPlaces;
   }
@@ -197,7 +207,10 @@ public final class JournalStore {
       return;
     }
     unwritten.add(new UnwrittenEvent(event, Optional.empty()));
-    if (event instanceof ContainerContents || event instanceof ContainerGone) {
+    if (event instanceof ContainerContents
+        || event instanceof ContainerGone
+        || event instanceof ContainerPlaced
+        || event instanceof ContainerFilled) {
       containerPlaces = open.get().journal().containerPlaces();
     }
     scheduleWrite();

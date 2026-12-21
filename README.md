@@ -80,13 +80,20 @@ inside your game folder. It records:
 - every chunk loaded around you and the biomes in it
 - structures that reach those chunks, in single-player only, and structures you find with
   `/locate structure` or on explorer maps you carry, on servers too
-- where and when you die, and in single-player what killed you
+- where and when you die, and what killed you. On a server, that is the last hit the server told the
+  game about.
 - where you leave and arrive when you go through a nether portal
 - how long you spend in each chunk, not counting time paused in single-player
 - where you go: your position each time you are 8 blocks from the last one recorded, change dimension
   or teleport
 - the world's name and game version, and in single-player its seed
-- what is inside each container you open, including shulker boxes inside it, and your ender chest
+- when you start and stop playing, and how long the game was paused
+- the trades of each villager whose trade screen you open: who it is, where it stands and what it
+  offers. Not wandering traders.
+- which containers you place or put an item into
+- what is inside each container you open, including the shulker boxes and bundles in it, and your
+  ender chest. On a server, a Realm or a world open to LAN, only containers you placed or put an item
+  into, never one you only look into.
 
 Nothing in world memory leaves your computer unless you turn on
 [BlockGPT remembers your worlds](#blockgpt-remembers-your-worlds). Type `/mcbi memory` to see what it holds for the
@@ -113,8 +120,8 @@ recorded, so they know only chunks loaded while the mod was installed.
   `/locate structure` or on explorer maps you carry are listed.
 - `/mcbi death` shows where and how long ago you last died, and in single-player what killed you.
 - `/mcbi places` lists up to five places where you spend the most time, with the time you spent
-  there, how many recorded containers stand there, and how far away they are when you are in the
-  same dimension. A chunk counts once you have spent 10 minutes in it, and chunks that touch form
+  there, how many of your recorded containers stand there, and how far away they are when you are in
+  the same dimension. A chunk counts once you have spent 10 minutes in it, and chunks that touch form
   one place. Time is counted only since the version of the mod that added this command. With
   [BlockGPT remembers your worlds](#blockgpt-remembers-your-worlds) on, a place can also show a name
   and a kind that BlockGPT suggested, such as "Main base (base)".
@@ -171,9 +178,12 @@ token and, for each world you play in:
   teleport
 - the structures found, your deaths and your trips through nether portals
 - the names BlockGPT gave your favorite places
+- when you start and stop playing, and how long the game was paused
+- the villager trades you opened, with who each villager is and where it stands
 
 It sends what is new at most once a minute, and once when you leave the world. What does not arrive
-is sent again later. The containers, items and ender chest the journal records are never part of it.
+is sent again later. The containers the journal records, which of them are yours, what is in them and
+your ender chest are never part of it.
 Each computer sends only what it recorded itself, so history from a computer you never link stays in
 the save it is in.
 

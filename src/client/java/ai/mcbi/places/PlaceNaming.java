@@ -73,7 +73,7 @@ public final class PlaceNaming {
   }
 
   private static List<FavoritePlace> favorites(Journal journal) {
-    return FavoritePlaces.findFavorites(journal.chunkSeconds(), journal.containers());
+    return FavoritePlaces.findFavorites(journal.chunkSeconds(), journal.playersContainers());
   }
 
   // Journal thread.

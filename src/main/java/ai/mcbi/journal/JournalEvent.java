@@ -15,6 +15,11 @@ public sealed interface JournalEvent
         ChunkTime,
         WorldRecord,
         TrailPoint,
-        NamedPlace {
+        NamedPlace,
+        SessionStart,
+        SessionEnd,
+        VillagerTrades,
+        ContainerPlaced,
+        ContainerFilled {
   Instant time();
 }

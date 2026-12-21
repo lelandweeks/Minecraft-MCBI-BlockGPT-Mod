@@ -52,7 +52,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - One question at a time per player. A second `/mcbi` while one is in flight says so in chat and sends nothing.
 - For a player who is not linked, close the connection once the first paragraph has arrived. For a linked player, read the stream to its end.
 - Requests identify the mod and its version in the `User-Agent`.
-- Every BlockGPT question carries what the player carries, their position, dimension, biome and game version, from every player, and the account token when the player is linked. Account requests send only the account token. No telemetry. World memory and details of favorite places are sent only while the player is linked and has "BlockGPT remembers your worlds" on. It is off until the player turns it on, and unlinking turns it off. Every request that carries world memory goes through `SyncClient`. The journal's containers, items and ender chest are never synced. Every detail that can be sent is listed in the README.
+- Every BlockGPT question carries what the player carries, their position, dimension, biome and game version, from every player, and the account token when the player is linked. Account requests send only the account token. No telemetry. World memory and details of favorite places are sent only while the player is linked and has "BlockGPT remembers your worlds" on. It is off until the player turns it on, and unlinking turns it off. Every request that carries world memory goes through `SyncClient`. The journal's containers, whose they are, their items and the ender chest are never synced. Every detail that can be sent is listed in the README.
 - The mod makes one request at startup to read whether the world features need a linked account, plus one to check the saved token when the player is signed in.
 - Never write question or answer text to the log.
 
@@ -70,7 +70,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 
 ## Testing
 - Unit tests are regression guards for critical logic, not a way to anchor behavior.
-- Write tests only for critical pure logic, to keep CI time down: the streamed-answer readers, the first-paragraph cut, response parsing and error mapping, the sync cursor, merging, world identity and trail sampling, and that no world memory is sent without a link or with the switch off.
+- Write tests only for critical pure logic, to keep CI time down: the streamed-answer readers, the first-paragraph cut, response parsing and error mapping, the sync cursor, merging, world identity and trail sampling, sessions, villager trades and which containers are the player's, and that no world memory is sent without a link or with the switch off.
 - JUnit. The build fails when a test fails.
 
 ## Docs

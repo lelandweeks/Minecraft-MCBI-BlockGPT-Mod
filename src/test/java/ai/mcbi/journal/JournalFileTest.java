@@ -29,6 +29,22 @@ class JournalFileTest {
               "New World",
               "26.4.1",
               Optional.of(-9223372036854775807L)));
+  private static final VillagerTrades TRADES =
+      new VillagerTrades(
+          TIME,
+          "5c1f8f0e-9a1c-4f55-8f0b-8f1f5a3f7c11",
+          "minecraft:librarian",
+          2,
+          new Place(OVERWORLD, 1, 64, 2),
+          List.of(
+              new TradeOffer(
+                  List.of(
+                      new TradeItem("minecraft:emerald", 12), new TradeItem("minecraft:book", 1)),
+                  new TradeItem("minecraft:enchanted_book", 1),
+                  List.of(new TradeEnchantment("minecraft:mending", 1)),
+                  12,
+                  12,
+                  true)));
   private static final int DATA_VERSION = 200;
   private static final int OLDER_DATA_VERSION = 100;
   private static final ItemVersions ITEMS = new MarkingItemVersions();
@@ -36,17 +52,77 @@ class JournalFileTest {
   @Test
   void aWorldRecordAndATrailPointAreWrittenAsTheDocumentedLines() {
     assertEquals(
-        "{\"schema_version\":5,\"data_version\":200,\"type\":\"world\","
+        "{\"schema_version\":6,\"data_version\":200,\"type\":\"world\","
             + "\"time\":\"2026-12-13T10:15:30Z\","
             + "\"world_id\":\"0b1ad6f8-5f0e-4d0c-8a3e-3f6d1d6f2a11\",\"name\":\"New World\","
             + "\"kind\":\"single_player\",\"game_version\":\"26.4.1\","
             + "\"seed\":\"-9223372036854775807\",\"device_id\":\"computer-1\"}",
         JournalFile.eventLine(SAVE_RECORD, DATA_VERSION));
     assertEquals(
-        "{\"schema_version\":5,\"data_version\":200,\"type\":\"trail\","
+        "{\"schema_version\":6,\"data_version\":200,\"type\":\"trail\","
             + "\"time\":\"2026-12-13T10:15:30Z\",\"place\":{\"dimension\":\"minecraft:overworld\","
             + "\"x\":1,\"y\":64,\"z\":2}}",
         JournalFile.eventLine(new TrailPoint(TIME, new Place(OVERWORLD, 1, 64, 2)), DATA_VERSION));
+  }
+
+  @Test
+  void sessionsTradesAndContainerSignsAreWrittenAsTheDocumentedLines() {
+    final String start = "{\"schema_version\":6,\"data_version\":200,\"type\":";
+    final String time = "\"time\":\"2026-12-13T10:15:30Z\"";
+    final String place = "{\"dimension\":\"minecraft:overworld\",\"x\":1,\"y\":64,\"z\":2}";
+
+    assertEquals(start + "\"session_start\"," + time + "}", line(new SessionStart(TIME)));
+    assertEquals(
+        start + "\"session_end\"," + time + ",\"paused_seconds\":95}",
+        line(new SessionEnd(TIME, 95)));
+    assertEquals(
+        start
+            + "\"villager_trades\","
+            + time
+            + ",\"villager_id\":\"5c1f8f0e-9a1c-4f55-8f0b-8f1f5a3f7c11\","
+            + "\"profession\":\"minecraft:librarian\",\"level\":2,\"place\":"
+            + place
+            + ",\"offers\":[{\"costs\":[{\"id\":\"minecraft:emerald\",\"count\":12},"
+            + "{\"id\":\"minecraft:book\",\"count\":1}],"
+            + "\"gives\":{\"id\":\"minecraft:enchanted_book\",\"count\":1},"
+            + "\"enchantments\":[{\"id\":\"minecraft:mending\",\"level\":1}],"
+            + "\"uses\":12,\"max_uses\":12,\"sold_out\":true}]}",
+        line(TRADES));
+    assertEquals(
+        start + "\"container_placed\"," + time + ",\"place\":" + place + "}",
+        line(new ContainerPlaced(TIME, new Place(OVERWORLD, 1, 64, 2))));
+    assertEquals(
+        start + "\"container_filled\"," + time + ",\"places\":[" + place + "]}",
+        line(new ContainerFilled(TIME, List.of(new Place(OVERWORLD, 1, 64, 2)))));
+  }
+
+  @Test
+  void aSchemaVersion5JournalReadsAndCannotHoldTheNewLines() {
+    final List<JournalEvent> older =
+        sampleEvents().stream().filter(event -> !isNewInVersion6(event)).toList();
+    final List<String> lines = new ArrayList<>();
+    lines(older).forEach(line -> lines.add(asVersion5(line)));
+    final String state =
+        JournalFile.state(applied(older), older.size(), DATA_VERSION)
+            .replace("\"schema_version\": 6", "\"schema_version\": 5")
+            .replace("\"villager_trades\"", "\"unused_1\"")
+            .replace("\"placed_containers\"", "\"unused_2\"")
+            .replace("\"filled_containers\"", "\"unused_3\"");
+
+    assertSameJournal(applied(older), loaded(JournalFile.read(Optional.empty(), lines, ITEMS)));
+    assertSameJournal(applied(older), loaded(JournalFile.read(Optional.of(state), lines, ITEMS)));
+    lines.add(asVersion5(line(TRADES)));
+    assertInstanceOf(
+        JournalRead.Unreadable.class, JournalFile.read(Optional.empty(), lines, ITEMS));
+  }
+
+  @Test
+  void aJournalWithNoSessionEndAfterACrashStillOpens() {
+    final List<JournalEvent> events =
+        List.of(new SessionStart(TIME), TRADES, new SessionStart(LATER), new SessionEnd(LATER, 0));
+
+    assertSameJournal(
+        applied(events), loaded(JournalFile.read(Optional.empty(), lines(events), ITEMS)));
   }
 
   @Test
@@ -54,7 +130,7 @@ class JournalFileTest {
     final List<JournalEvent> older = version2Events();
     final List<String> lines = new ArrayList<>();
     for (String line : lines(older)) {
-      lines.add(line.replace("\"schema_version\":5", "\"schema_version\":4"));
+      lines.add(line.replace("\"schema_version\":6", "\"schema_version\":4"));
     }
     assertEquals(
         Optional.empty(), loaded(JournalFile.read(Optional.empty(), lines, ITEMS)).world());
@@ -126,7 +202,7 @@ class JournalFileTest {
   void eventFromANewerSchemaStopsTheRead() {
     final String line =
         JournalFile.eventLine(sampleEvents().getFirst(), DATA_VERSION)
-            .replace("\"schema_version\":5", "\"schema_version\":6");
+            .replace("\"schema_version\":6", "\"schema_version\":7");
 
     assertInstanceOf(
         JournalRead.TooNew.class, JournalFile.read(Optional.empty(), List.of(line), ITEMS));
@@ -153,11 +229,11 @@ class JournalFileTest {
     final List<JournalEvent> version2Events = version2Events();
     final List<String> version2Lines =
         lines(version2Events).stream()
-            .map(line -> line.replace("\"schema_version\":5", "\"schema_version\":2"))
+            .map(line -> line.replace("\"schema_version\":6", "\"schema_version\":2"))
             .toList();
     final String version2State =
         JournalFile.state(applied(version2Events.subList(0, 3)), 3, DATA_VERSION)
-            .replace("\"schema_version\": 5", "\"schema_version\": 2")
+            .replace("\"schema_version\": 6", "\"schema_version\": 2")
             .replace("\"chunk_seconds\": []", "\"chunk_seconds_unused\": []");
 
     final JournalRead read = JournalFile.read(Optional.of(version2State), version2Lines, ITEMS);
@@ -167,13 +243,13 @@ class JournalFileTest {
   }
 
   @Test
-  void aSchemaVersion2LogContinuedAtVersion5KeepsEverything() {
+  void aSchemaVersion2LogContinuedAtThisVersionKeepsEverything() {
     final List<JournalEvent> older = version2Events();
     final List<JournalEvent> newer =
         sampleEvents().stream().filter(JournalFileTest::isNewerThanVersion2).toList();
     final List<String> lines = new ArrayList<>();
     for (String line : lines(older)) {
-      lines.add(line.replace("\"schema_version\":5", "\"schema_version\":2"));
+      lines.add(line.replace("\"schema_version\":6", "\"schema_version\":2"));
     }
     lines.addAll(lines(newer));
     final List<JournalEvent> events = new ArrayList<>(older);
@@ -190,7 +266,7 @@ class JournalFileTest {
   void chunkTimeInASchemaVersion2LineMakesTheJournalUnreadable() {
     final String line =
         JournalFile.eventLine(sampleEvents().getLast(), DATA_VERSION)
-            .replace("\"schema_version\":5", "\"schema_version\":2");
+            .replace("\"schema_version\":6", "\"schema_version\":2");
 
     assertInstanceOf(
         JournalRead.Unreadable.class, JournalFile.read(Optional.empty(), List.of(line), ITEMS));
@@ -202,7 +278,7 @@ class JournalFileTest {
         new LocatedStructure(TIME, "#minecraft:village", OVERWORLD, 320, -48, LocateSource.LOCATE);
 
     assertEquals(
-        "{\"schema_version\":5,\"data_version\":200,\"type\":\"structure_located\","
+        "{\"schema_version\":6,\"data_version\":200,\"type\":\"structure_located\","
             + "\"time\":\"2026-12-13T10:15:30Z\",\"id\":\"#minecraft:village\","
             + "\"dimension\":\"minecraft:overworld\",\"x\":320,\"z\":-48,"
             + "\"source\":\"locate\"}",
@@ -214,7 +290,7 @@ class JournalFileTest {
     final List<JournalEvent> events = List.of(endCity(5, Optional.of(true)));
     final String state =
         JournalFile.state(applied(events), 1, DATA_VERSION)
-            .replace("\"schema_version\": 5", "\"schema_version\": 4")
+            .replace("\"schema_version\": 6", "\"schema_version\": 4")
             .replace("\"located_structures\": [],", "");
 
     final JournalRead read = JournalFile.read(Optional.of(state), lines(events), ITEMS);
@@ -229,7 +305,7 @@ class JournalFileTest {
         new LocatedStructure(TIME, "minecraft:mansion", OVERWORLD, 0, 0, LocateSource.MAP);
     final String line =
         JournalFile.eventLine(located, DATA_VERSION)
-            .replace("\"schema_version\":5", "\"schema_version\":4");
+            .replace("\"schema_version\":6", "\"schema_version\":4");
 
     assertInstanceOf(
         JournalRead.Unreadable.class, JournalFile.read(Optional.empty(), List.of(line), ITEMS));
@@ -256,10 +332,10 @@ class JournalFileTest {
     final StructureSighting city = endCity(5, Optional.empty());
     final String line =
         JournalFile.eventLine(city, DATA_VERSION)
-            .replace("\"schema_version\":5", "\"schema_version\":3");
+            .replace("\"schema_version\":6", "\"schema_version\":3");
     final String state =
         JournalFile.state(applied(List.of(city)), 1, DATA_VERSION)
-            .replace("\"schema_version\": 5", "\"schema_version\": 3");
+            .replace("\"schema_version\": 6", "\"schema_version\": 3");
 
     assertEquals(
         List.of(city),
@@ -284,7 +360,7 @@ class JournalFileTest {
     final List<String> lines =
         List.of(
             JournalFile.eventLine(withoutShip, DATA_VERSION)
-                .replace("\"schema_version\":5", "\"schema_version\":3"),
+                .replace("\"schema_version\":6", "\"schema_version\":3"),
             JournalFile.eventLine(withShip, DATA_VERSION));
 
     final Journal read = loaded(JournalFile.read(Optional.empty(), lines, ITEMS));
@@ -299,10 +375,10 @@ class JournalFileTest {
     final StructureSighting city = endCity(63, Optional.of(true));
     final String startedAtVersion2 =
         JournalFile.eventLine(overworldChunk, DATA_VERSION)
-            .replace("\"schema_version\":5", "\"schema_version\":2");
+            .replace("\"schema_version\":6", "\"schema_version\":2");
     final String startedAtVersion4 =
         JournalFile.eventLine(overworldChunk, DATA_VERSION)
-            .replace("\"schema_version\":5", "\"schema_version\":4");
+            .replace("\"schema_version\":6", "\"schema_version\":4");
 
     for (String firstLine : List.of(startedAtVersion2, startedAtVersion4)) {
       final List<String> lines =
@@ -323,7 +399,7 @@ class JournalFileTest {
   void hasShipInASchemaVersion3LineMakesTheJournalUnreadable() {
     final String line =
         JournalFile.eventLine(endCity(5, Optional.of(true)), DATA_VERSION)
-            .replace("\"schema_version\":5", "\"schema_version\":3");
+            .replace("\"schema_version\":6", "\"schema_version\":3");
 
     assertInstanceOf(
         JournalRead.Unreadable.class, JournalFile.read(Optional.empty(), List.of(line), ITEMS));
@@ -389,6 +465,11 @@ class JournalFileTest {
         new TrailPoint(TIME, new Place(OVERWORLD, 1, 64, 2)),
         new NamedPlace(
             TIME, new ChunkPosition(OVERWORLD, -3, 7), new PlaceName("Main base", PlaceKind.BASE)),
+        new SessionStart(TIME),
+        TRADES,
+        new ContainerPlaced(TIME, new Place(OVERWORLD, 5, 64, 5)),
+        new ContainerFilled(TIME, doubleChest),
+        new SessionEnd(LATER, 95),
         new ChunkTime(TIME, List.of(new ChunkSeconds(new ChunkPosition(OVERWORLD, -3, 7), 80))));
   }
 
@@ -403,7 +484,16 @@ class JournalFileTest {
         || event instanceof WorldRecord
         || event instanceof TrailPoint
         || event instanceof NamedPlace
+        || isNewInVersion6(event)
         || event instanceof StructureSighting sighting && sighting.hasShip().isPresent();
+  }
+
+  private static boolean isNewInVersion6(JournalEvent event) {
+    return event instanceof SessionStart
+        || event instanceof SessionEnd
+        || event instanceof VillagerTrades
+        || event instanceof ContainerPlaced
+        || event instanceof ContainerFilled;
   }
 
   // startChunk is both chunk coordinates of the city's start.
@@ -421,6 +511,14 @@ class JournalFileTest {
 
   private static List<String> lines(List<JournalEvent> events) {
     return events.stream().map(event -> JournalFile.eventLine(event, DATA_VERSION)).toList();
+  }
+
+  private static String line(JournalEvent event) {
+    return JournalFile.eventLine(event, DATA_VERSION);
+  }
+
+  private static String asVersion5(String line) {
+    return line.replace("\"schema_version\":6", "\"schema_version\":5");
   }
 
   private static Journal applied(List<JournalEvent> events) {
@@ -444,6 +542,9 @@ class JournalFileTest {
     assertEquals(expected.chunkSeconds(), actual.chunkSeconds());
     assertEquals(expected.world(), actual.world());
     assertEquals(expected.namedPlaces(), actual.namedPlaces());
+    assertEquals(expected.villagerTrades(), actual.villagerTrades());
+    assertEquals(expected.placedContainers(), actual.placedContainers());
+    assertEquals(expected.filledContainers(), actual.filledContainers());
   }
 
   // Marks each upgraded item with the data version it came from.

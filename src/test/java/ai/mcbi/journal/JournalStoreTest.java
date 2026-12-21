@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -37,6 +38,48 @@ class JournalStoreTest {
     final List<String> lines = Files.readAllLines(second.resolve(JournalStore.EVENTS_FILE));
     assertEquals(1, lines.size());
     assertTrue(lines.getFirst().contains("\"type\":\"world\""), lines.getFirst());
+  }
+
+  @Test
+  void aContainerOnASharedWorldIsRecordedOnlyAfterASignThatItIsThePlayers(@TempDir Path folder)
+      throws Exception {
+    final Place chest = new Place("minecraft:overworld", 1, 64, 2);
+    final Place barrel = new Place("minecraft:overworld", 9, 64, 2);
+    final Place hopper = new Place("minecraft:overworld", 20, 64, 2);
+    final var store =
+        new JournalStore(
+            new CurrentItemVersions(), new WorldIds(folder.resolve(WorldIds.COMPUTER_FILE)));
+    store.open(world(folder.resolve("journal")));
+
+    store.recordIfPlayers(contents(chest));
+    store.recordIfPlayers(contents(barrel));
+    store.record(new ContainerPlaced(Instant.now(), chest));
+    store.recordIfPlayers(contents(chest));
+    store.record(new ContainerFilled(Instant.now(), List.of(barrel)));
+    store.recordIfPlayers(contents(barrel));
+    // A world other players cannot reach.
+    store.record(contents(hopper));
+    store.shutdown();
+
+    assertEquals(
+        List.of(
+            "world",
+            "container_placed",
+            "container_seen",
+            "container_filled",
+            "container_seen",
+            "container_seen"),
+        types(folder.resolve("journal")));
+  }
+
+  private static ContainerContents contents(Place place) {
+    return new ContainerContents(Instant.now(), List.of(place), "minecraft:chest", List.of());
+  }
+
+  private static List<String> types(Path folder) throws Exception {
+    return Files.readAllLines(folder.resolve(JournalStore.EVENTS_FILE)).stream()
+        .map(line -> JsonParser.parseString(line).getAsJsonObject().get("type").getAsString())
+        .toList();
   }
 
   private static WorldToOpen world(Path folder) {

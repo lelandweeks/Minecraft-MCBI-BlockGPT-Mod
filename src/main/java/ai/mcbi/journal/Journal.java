@@ -5,9 +5,12 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Stream;
 
 // The current state of one world's journal. Not thread-safe: JournalStore keeps each journal on
 // its own thread.
@@ -20,6 +23,10 @@ public final class Journal {
   private final List<ContainerContents> containers = new ArrayList<>();
   private final Map<ChunkPosition, Integer> secondsByChunk = new LinkedHashMap<>();
   private final Map<ChunkPosition, NamedPlace> namedPlaces = new LinkedHashMap<>();
+  private final Map<String, VillagerTrades> tradesByVillager = new LinkedHashMap<>();
+  // The blocks of containers the player placed, and of those they put an item into.
+  private final Set<Place> placedContainers = new LinkedHashSet<>();
+  private final Set<Place> filledContainers = new LinkedHashSet<>();
   private Optional<EnderChestContents> enderChest = Optional.empty();
   private Optional<WorldRecord> world = Optional.empty();
 
@@ -38,14 +45,18 @@ public final class Journal {
       case Death death -> deaths.add(death);
       case PortalTrip trip -> portalTrips.add(trip);
       case ContainerContents contents -> putContainer(contents);
-      case ContainerGone gone ->
-          containers.removeIf(existing -> !Collections.disjoint(existing.places(), gone.places()));
+      case ContainerGone gone -> removeContainer(gone.places());
+      case ContainerPlaced placed -> placedContainers.add(placed.place());
+      case ContainerFilled filled -> filledContainers.addAll(filled.places());
       case EnderChestContents contents -> putEnderChest(contents);
       case ChunkTime time -> addSeconds(time.chunkSeconds());
       case WorldRecord changed -> putWorld(changed);
-      // Kept only in the log: no answer reads the trail, and it grows for as long as the world is
-      // played.
+      // Kept only in the log: no answer reads the trail or the sessions, and they grow for as long
+      // as the world is played.
       case TrailPoint point -> true;
+      case SessionStart start -> true;
+      case SessionEnd end -> true;
+      case VillagerTrades trades -> putTrades(trades);
       case NamedPlace place -> putNamedPlace(place);
     };
   }
@@ -81,9 +92,50 @@ public final class Journal {
         .toList();
   }
 
-  // The places of each container record, for checking whether their blocks are still there.
+  // The places of each container record, and each place with a sign that the container is the
+  // player's, for checking whether their blocks are still there.
   public List<List<Place>> containerPlaces() {
-    return containers.stream().map(ContainerContents::places).toList();
+    return Stream.of(
+            containers.stream().map(ContainerContents::places),
+            placedContainers.stream().map(List::of),
+            filledContainers.stream().map(List::of))
+        .flatMap(places -> places)
+        .distinct()
+        .toList();
+  }
+
+  // Single-player also when the world is open to LAN.
+  public boolean isSinglePlayer() {
+    return world().isEmpty() || world().get().world().kind() == WorldKind.SINGLE_PLAYER;
+  }
+
+  // On a server or Realm, those with a sign that they are the player's. A journal from before the
+  // signs also holds containers the player only looked into.
+  public List<ContainerContents> playersContainers() {
+    if (isSinglePlayer()) {
+      return containers();
+    }
+    return containers.stream().filter(container -> hasPlayerSign(container.places())).toList();
+  }
+
+  // Whether the player placed the container or put an item into it. On a shared world, only such a
+  // container is the player's.
+  public boolean hasPlayerSign(List<Place> places) {
+    return places.stream()
+        .anyMatch(place -> placedContainers.contains(place) || filledContainers.contains(place));
+  }
+
+  public List<Place> placedContainers() {
+    return List.copyOf(placedContainers);
+  }
+
+  public List<Place> filledContainers() {
+    return List.copyOf(filledContainers);
+  }
+
+  // The latest trades of each villager.
+  public List<VillagerTrades> villagerTrades() {
+    return List.copyOf(tradesByVillager.values());
   }
 
   public Optional<EnderChestContents> enderChest() {
@@ -177,6 +229,27 @@ public final class Journal {
       return false;
     }
     enderChest = Optional.of(contents);
+    return true;
+  }
+
+  // Two places say that a double chest no longer stands, though one half may, so only the record
+  // goes. One place says that nothing stands there, and ends the signs too.
+  private boolean removeContainer(List<Place> places) {
+    boolean isChanged =
+        containers.removeIf(existing -> !Collections.disjoint(existing.places(), places));
+    if (places.size() == 1) {
+      isChanged |= placedContainers.remove(places.getFirst());
+      isChanged |= filledContainers.remove(places.getFirst());
+    }
+    return isChanged;
+  }
+
+  // Always logged: each opening of a villager's screen is an event of its own.
+  private boolean putTrades(VillagerTrades trades) {
+    final VillagerTrades recorded = tradesByVillager.get(trades.villagerId());
+    if (recorded == null || !trades.time().isBefore(recorded.time())) {
+      tradesByVillager.put(trades.villagerId(), trades);
+    }
     return true;
   }
 
