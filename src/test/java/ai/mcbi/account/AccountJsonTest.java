@@ -96,8 +96,12 @@ class AccountJsonTest {
   @Test
   void readsTheApprovedToken() {
     assertEquals(
-        new TokenAnswer.Approved(new Credentials("mt_Zk81-qR", "steve")),
+        new TokenAnswer.Approved(new Credentials("mt_Zk81-qR", "steve"), false),
         parseToken(200, "{\"token\": \"mt_Zk81-qR\", \"handle\": \"steve\"}"));
+    assertEquals(
+        new TokenAnswer.Approved(new Credentials("mt_Zk81-qR", "steve"), true),
+        parseToken(
+            200, "{\"token\": \"mt_Zk81-qR\", \"handle\": \"steve\", \"world_history\": true}"));
   }
 
   @Test

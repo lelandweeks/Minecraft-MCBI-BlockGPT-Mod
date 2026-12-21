@@ -19,9 +19,11 @@ import ai.mcbi.net.Site;
 import ai.mcbi.net.UserAgent;
 import ai.mcbi.places.PlaceNaming;
 import ai.mcbi.settings.Settings;
-import ai.mcbi.share.WorldSharing;
 import ai.mcbi.structures.StructureNames;
 import ai.mcbi.structures.StructureStack;
+import ai.mcbi.sync.SyncClient;
+import ai.mcbi.sync.WorldHistory;
+import ai.mcbi.sync.WorldSync;
 import java.nio.file.Path;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -43,24 +45,31 @@ public final class McbiClient implements ClientModInitializer {
     final var accountState = new AccountState(accountPath, AccountFile.read(accountPath));
     final var access = new FeatureAccess(accountState);
     final var accountClient = new AccountClient(site);
-    final var account = new AccountLink(accountClient, accountState);
+    final var account = new AccountLink(accountClient, accountState, config);
     account.register();
-    final var sharing = new WorldSharing(accountState, config, site);
-    sharing.register();
+    final var history = new WorldHistory(accountState, config, site);
     final var items = new ItemFormat();
     final var journal =
         new JournalStore(items, new WorldIds(gameFolder().resolve(WorldIds.COMPUTER_FILE)));
     new JournalRecorder(journal, items, gameFolder().resolve("journal"), config).register();
-    ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> journal.shutdown());
+    final var sync = new WorldSync(journal, new SyncClient(site, account::tokenRefused));
+    sync.register();
+    history.register(sync::allow);
+    // Runs after the recorder has closed the world.
+    ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> {
+      sync.shutdown();
+      journal.shutdown();
+    });
     final KeyMapping.Category keys = KeyMapping.Category.register(KEY_CATEGORY);
     final StructureNames names = StructureNames.load();
     final var journalCommand = new JournalCommand(journal, config);
     final var placeNaming =
-        new PlaceNaming(new PlaceNaming.Services(journal, sharing, accountClient, account, names));
+        new PlaceNaming(
+            new PlaceNaming.Services(journal, history, sync, accountClient, account, names));
     final var worldAnswers =
         new WorldAnswers(
             new WorldAnswers.Sources(journal, config, names, access, journalCommand, placeNaming));
-    final var settings = new Settings(config, journal, account, keys);
+    final var settings = new Settings(new Settings.Sources(config, journal, account, sync), keys);
     settings.register();
     new McbiCommand(
             new McbiCommand.Targets(
@@ -68,7 +77,7 @@ public final class McbiClient implements ClientModInitializer {
                     new OracleClient(site, account::tokenRefused),
                     site,
                     worldAnswers::run,
-                    accountState),
+                    account),
                 journalCommand,
                 worldAnswers,
                 settings,

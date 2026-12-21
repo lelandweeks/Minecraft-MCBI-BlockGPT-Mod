@@ -58,12 +58,20 @@ account, and carries:
 - your account token, when your account is linked
 
 mcbi.ai uses these details for that answer and does not keep them. It keeps the questions it is
-asked, with their answers, for 90 days. Answers are written by AI and can be wrong.
+asked, with their answers, for 90 days. With your account linked, the answer is saved to your account
+and opens only for you. Without, anyone with its link can open it. Answers are written by AI and can be wrong.
 
 Without a linked account, the mod closes the connection once the first paragraph has arrived. It
 also does so once BlockGPT asks for an answer from your world memory.
 
-## World memory
+With "BlockGPT remembers your worlds" on, the mod also sends your
+[world memory](#blockgpt-remembers-your-worlds). It is off until you turn it on.
+
+The mod never sends what is in your containers or your ender chest, except the counts listed under
+[world memory](#blockgpt-remembers-your-worlds) that BlockGPT names your favorite places from. It
+never sends your player name, or your items' custom names and enchantments.
+
+## World journal
 
 The mod keeps a memory of each world you play in, saved on your computer: for a single-player
 world in `mcbi/journal/` inside its save folder, and for a server or Realm in `mcbi/journal/`
@@ -81,7 +89,7 @@ inside your game folder. It records:
 - what is inside each container you open, including shulker boxes inside it, and your ender chest
 
 Nothing in world memory leaves your computer unless you turn on
-[sharing world details](#sharing-world-details). Type `/mcbi memory` to see what it holds for the
+[BlockGPT remembers your worlds](#blockgpt-remembers-your-worlds). Type `/mcbi memory` to see what it holds for the
 world you are in and where its folder is. The file format is in
 [docs/journal-format.md](docs/journal-format.md).
 
@@ -108,8 +116,8 @@ recorded, so they know only chunks loaded while the mod was installed.
   there, how many recorded containers stand there, and how far away they are when you are in the
   same dimension. A chunk counts once you have spent 10 minutes in it, and chunks that touch form
   one place. Time is counted only since the version of the mod that added this command. With
-  [sharing](#sharing-world-details) on, a place can also show a name and a kind that BlockGPT
-  suggested, such as "Main base (base)".
+  [BlockGPT remembers your worlds](#blockgpt-remembers-your-worlds) on, a place can also show a name
+  and a kind that BlockGPT suggested, such as "Main base (base)".
 
 Type the word alone. With more words after it, or with capital letters, it is a question for
 BlockGPT.
@@ -136,24 +144,52 @@ anywhere else.
 
 ## MCBI account
 
-Signing in links the mod to your MCBI account. BlockGPT questions and the journal never need one.
+Signing in links the mod to your MCBI account. You then see whole answers in chat, and can turn on
+"BlockGPT remembers your worlds". BlockGPT questions and the journal never need an account.
 mcbi.ai can require a linked account for world answers and the structure stack. The mod asks when
 the game starts and uses the last answer when it cannot reach mcbi.ai.
 
 - `/mcbi signin` shows a code and a link. Approve the code on mcbi.ai to sign in.
-- `/mcbi signout` signs you out and unlinks the mod on mcbi.ai.
+- `/mcbi signout` signs you out, unlinks the mod on mcbi.ai and turns "BlockGPT remembers your
+  worlds" off. Worlds already stored on mcbi.ai stay until you delete them.
 
 The settings have a button for both. The mod keeps your sign-in in `config/mcbi-account.json` and
 sends it only to mcbi.ai. Do not share that file: anyone who has it is signed in as you.
 
-## Sharing world details
+## BlockGPT remembers your worlds
 
-"Share with BlockGPT" in the settings lets BlockGPT name your favorite places. It is off until you
-turn it on, works only while you are signed in, and turns off when you sign out. With it on, the mod
-sends your account token and, when you list your favorite places, at most once a day for each world,
-so BlockGPT can name them: each place's dimension type, the time you spent there, how many containers
-of each kind stand there, the 20 most common items in them with their counts, its biomes and its
-kinds of structure.
+With your account linked, this switch in the settings keeps your world memory on mcbi.ai. It follows
+you to any computer, and you can ask BlockGPT about your world on mcbi.ai. The mod sends your account
+token and, for each world you play in:
+
+- the world's name, its game version, whether it is single-player, a server or a Realm, and in
+  single-player its seed
+- an id for the world: a random one kept in the save folder, the server's address, or the Realm's id
+- a random id for your computer
+- each chunk loaded around you, with its biomes, and the time you spent in it
+- your position over time, one point each time you are 8 blocks from the last, change dimension or
+  teleport
+- the structures found, your deaths and your trips through nether portals
+- the names BlockGPT gave your favorite places
+
+It sends what is new at most once a minute, and once when you leave the world. What does not arrive
+is sent again later. The containers, items and ender chest the journal records are never part of it.
+Each computer sends only what it recorded itself, so history from a computer you never link stays in
+the save it is in.
+
+When you open a world, the mod downloads what your other computers recorded there and adds it to the
+journal. `/mcbi structures`, `/mcbi death` and `/mcbi places` then answer from all of them.
+
+When you list your favorite places, at most once a day for each world, the mod also asks BlockGPT to
+name them. It sends each place's dimension type, the time you spent there, how many containers of
+each kind stand there, the 20 most common items in them with their counts, its biomes and its kinds
+of structure. mcbi.ai does not keep these.
+
+Turning the switch off, or signing out, stops all of this at once. What is already on mcbi.ai stays
+until you delete it. "Delete this world from mcbi.ai" in the settings deletes the world you are in,
+from every computer that sent it. This computer sends nothing more about that world until you press
+"Sync again", and neither does another one that had sent some. A computer that had not sent any yet
+still can.
 
 ## Settings
 
@@ -162,13 +198,15 @@ to open the settings screen. With [Mod Menu](https://modrinth.com/mod/modmenu) i
 Configure button opens it too; the mod works without Mod Menu. The screen holds every setting the
 mod has:
 
-- Your world: "Remember your worlds" turns world memory on or off. Inside a world, while
-  world memory is on, the screen also shows how many structures, deaths and portal trips it holds for
+- Your world: "Remember your worlds" turns world memory on or off. While your account is linked,
+  [BlockGPT remembers your worlds](#blockgpt-remembers-your-worlds) is below it, and inside a world
+  so is whether the world is synced, with "Delete this world from mcbi.ai". Without a linked account,
+  a button to sign in is there instead. Inside a world, while the
+  journal is on, the screen also shows how many structures, deaths and portal trips it holds for
   it.
 - Structure stack: "Show the stack" and "Corner".
 - Controls: "Keys" opens the game's Key Binds screen.
-- Account: "MCBI account" signs you in or out at once, without Done. While you are signed in, "Share with BlockGPT" below
-  it turns [sharing world details](#sharing-world-details) on or off.
+- Account: "MCBI account" signs you in or out at once, without Done.
 
 Done saves your changes to `config/mcbi.json` and applies them at once. If the file cannot be
 written, a notice in the top right corner of the screen says so, and the changes last until the
@@ -186,6 +224,12 @@ When you reach one, the mod says so in chat.
 ### Do I need an account?
 
 Not for BlockGPT questions or the journal, and no API key ever. See [MCBI account](#mcbi-account).
+
+### I copied a world to another computer and now play both. Why do they show as one world on mcbi.ai?
+
+The mod treats a world it sees on two computers as the same world played in two places, so their
+data is combined. To keep a copy separate, open it on the same computer as the original first. The
+mod then gives the copy its own entry. To remove mixed data, use "Delete this world" on mcbi.ai.
 
 ### Does it work on servers?
 

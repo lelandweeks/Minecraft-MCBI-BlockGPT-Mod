@@ -30,6 +30,8 @@ Favorite places are worked out from the time in each chunk when asked for, and a
   world.
 - `JournalStore` owns the open journal on a thread of its own. Every file read and write runs there.
 - New event lines are appended to `events.jsonl` within 5 seconds.
+- `WorldSync` sends requests from a thread of its own, one at a time, and has `JournalStore` read and
+  write the files.
 - `state.json` is replaced as a whole at most every 30 seconds, and when the player leaves the
   world.
 
@@ -50,3 +52,16 @@ Favorite places are worked out from the time in each chunk when asked for, and a
 | `CarriedMaps`, `ExplorerMaps` | Find the structure a carried explorer map points to. |
 | `ChunkTimer` | Counts the time in each chunk. |
 | `ItemFormat` | Writes items with the game's item codec, and upgrades older ones with its data fixer. |
+| `EventLog`, `LineOwners` | Read the log line by line and tell which computer recorded each line. |
+
+## Sync
+
+The classes are in `ai.mcbi.sync`.
+
+| Class | Does |
+| --- | --- |
+| `WorldHistory` | The one check for whether world memory may be sent. |
+| `SyncClient` | Makes every request that carries world memory. None starts without the check, and losing it stops the one in flight. |
+| `WorldSync` | Downloads when a world opens, sends once a minute and when it closes, and deletes. |
+| `PendingLines`, `SyncProgress` | Find the lines mcbi.ai does not hold yet. |
+| `SyncFile` | Reads and writes `sync.json`. |

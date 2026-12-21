@@ -13,8 +13,10 @@ import ai.mcbi.journal.NamedPlace;
 import ai.mcbi.journal.OpenJournal;
 import ai.mcbi.journal.Place;
 import ai.mcbi.share.PlayerDetails;
-import ai.mcbi.share.WorldSharing;
 import ai.mcbi.structures.StructureNames;
+import ai.mcbi.sync.SyncStatus;
+import ai.mcbi.sync.WorldHistory;
+import ai.mcbi.sync.WorldSync;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -27,7 +29,8 @@ import net.minecraft.client.Minecraft;
 // Lists the favorite places with the names BlockGPT suggested, and asks mcbi.ai for missing ones.
 public final class PlaceNaming {
   private final JournalStore store;
-  private final WorldSharing sharing;
+  private final WorldHistory history;
+  private final WorldSync sync;
   private final AccountClient client;
   private final AccountLink account;
   private final StructureNames structureNames;
@@ -37,16 +40,17 @@ public final class PlaceNaming {
 
   public PlaceNaming(Services services) {
     this.store = services.store();
-    this.sharing = services.sharing();
+    this.history = services.history();
+    this.sync = services.sync();
     this.client = services.client();
     this.account = services.account();
     this.structureNames = services.structureNames();
   }
 
-  // Client thread only. The answer runs on the journal thread. Without sharing it neither shows nor
-  // asks for names.
+  // Client thread only. The answer runs on the journal thread. With the world history off it
+  // neither shows nor asks for names.
   public Function<OpenJournal, List<ChatText>> answer(Place player) {
-    final Optional<String> token = sharing.token();
+    final Optional<String> token = history.token();
     if (token.isEmpty()) {
       return open ->
           FavoritePlacesAnswer.describePlaces(favorites(open.journal()), Map.of(), player);
@@ -56,9 +60,16 @@ public final class PlaceNaming {
             player.dimension(), PlayerDetails.dimensionType(Minecraft.getInstance().level));
     return open -> {
       // Runs after the list is on its way to chat.
-      store.run(() -> prepareRequest(open, types));
+      if (!isDeleted()) {
+        store.run(() -> prepareRequest(open, types));
+      }
       return describeWithNames(open, player);
     };
+  }
+
+  // Nothing more is sent about a world the player deleted from mcbi.ai.
+  private boolean isDeleted() {
+    return sync.status() == SyncStatus.DELETED;
   }
 
   private static List<FavoritePlace> favorites(Journal journal) {
@@ -111,10 +122,10 @@ public final class PlaceNaming {
     Minecraft.getInstance().execute(() -> send(new Unnamed(open.folder(), places, details)));
   }
 
-  // Client thread. Sharing may have been turned off since the list was asked for.
+  // Client thread. The world history may have been turned off since the list was asked for.
   private void send(Unnamed unnamed) {
-    final Optional<String> token = sharing.token();
-    if (token.isEmpty()) {
+    final Optional<String> token = history.token();
+    if (token.isEmpty() || isDeleted()) {
       return;
     }
     Thread.ofVirtual()
@@ -152,7 +163,8 @@ public final class PlaceNaming {
 
   public record Services(
       JournalStore store,
-      WorldSharing sharing,
+      WorldHistory history,
+      WorldSync sync,
       AccountClient client,
       AccountLink account,
       StructureNames structureNames) {}

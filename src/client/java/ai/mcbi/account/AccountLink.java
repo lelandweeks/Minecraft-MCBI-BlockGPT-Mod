@@ -3,6 +3,7 @@ package ai.mcbi.account;
 import ai.mcbi.Mcbi;
 import ai.mcbi.answers.ChatComponents;
 import ai.mcbi.answers.ChatText;
+import ai.mcbi.config.ConfigState;
 import ai.mcbi.port.ClientGameCalls;
 import java.net.URI;
 import java.time.Duration;
@@ -27,13 +28,15 @@ public final class AccountLink {
 
   private final AccountClient client;
   private final AccountState state;
+  private final ConfigState config;
   private final SignInPolling polling;
   private final Unlinking unlinking;
   private boolean isSigningIn;
 
-  public AccountLink(AccountClient client, AccountState state) {
+  public AccountLink(AccountClient client, AccountState state, ConfigState config) {
     this.client = client;
     this.state = state;
+    this.config = config;
     this.polling = new SignInPolling(client::collectToken, new SystemWaitClock());
     this.unlinking = new Unlinking(client::unlink, new SystemWaitClock());
   }
@@ -86,6 +89,11 @@ public final class AccountLink {
     if (!hasSaved) {
       sayError(Component.translatable("mcbi.account.signout.save_failed"));
     }
+  }
+
+  // Empty while not linked, or when the development address could let others read the token.
+  public Optional<String> token() {
+    return state.credentials().filter(linked -> client.canSendSecrets()).map(Credentials::token);
   }
 
   // Signs out after mcbi.ai answered 401 to a request that carried token. Any thread.
@@ -184,13 +192,16 @@ public final class AccountLink {
   private void finishSignIn(SignInOutcome outcome) {
     isSigningIn = false;
     switch (outcome) {
-      case SignInOutcome.SignedIn signedIn -> keepSignIn(signedIn.credentials());
+      case SignInOutcome.SignedIn signedIn -> keepSignIn(signedIn);
       case SignInOutcome.Failed failed ->
           sayError(Component.translatable(failed.failure().langKey()));
     }
   }
 
-  private void keepSignIn(Credentials credentials) {
+  private void keepSignIn(SignInOutcome.SignedIn signedIn) {
+    final Credentials credentials = signedIn.credentials();
+    // Before the account changes, so an open settings screen shows both together.
+    config.change(config.current().withWorldHistoryOn(signedIn.isWorldHistoryOn()));
     final boolean hasSaved = state.signIn(credentials);
     say(Component.translatable("mcbi.account.signed_in", credentials.handle()));
     if (!hasSaved) {

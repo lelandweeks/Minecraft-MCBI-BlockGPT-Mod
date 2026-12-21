@@ -11,12 +11,16 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 // Owns the open journal on a thread of its own, so no file work runs on a game thread.
 public final class JournalStore {
@@ -44,7 +48,7 @@ public final class JournalStore {
   // Everything below is read and written on the journal thread only.
   private Optional<OpenJournal> open = Optional.empty();
   private JournalStatus closedStatus = new JournalStatus.NotOpen();
-  private final List<JournalEvent> unwritten = new ArrayList<>();
+  private final List<UnwrittenEvent> unwritten = new ArrayList<>();
   // Lines in events.jsonl, and how many of them state.json on disk reflects.
   private int eventCount;
   private int stateEventCount;
@@ -95,6 +99,38 @@ public final class JournalStore {
         recordNow(event);
       }
     });
+  }
+
+  // task runs on the journal thread, after the work already handed to it.
+  public <T> CompletableFuture<T> ask(Supplier<T> task) {
+    return CompletableFuture.supplyAsync(task, thread);
+  }
+
+  // Adds downloaded events of the world in folder, leaving out what the log already holds. Returns
+  // how many of them are lines this computer wrote to the log itself, or empty when that journal is
+  // not open or the log could not be written. Journal thread only.
+  public Optional<Integer> merge(Path folder, List<DeviceEvent> events) {
+    if (!isOpen(folder)) {
+      return Optional.empty();
+    }
+    write();
+    int ownLines = 0;
+    try {
+      final HeldEvents held = findHeld(folder, new HashSet<>(events));
+      for (DeviceEvent event : events) {
+        if (held.own().contains(event)) {
+          ownLines++;
+        } else if (held.merged().add(event) && open.get().journal().apply(event.event())) {
+          unwritten.add(new UnwrittenEvent(event.event(), Optional.of(event.deviceId())));
+        }
+      }
+    } catch (IOException exception) {
+      Mcbi.LOGGER.warn("Could not read the journal {}: {}", folder, exception.toString());
+      return Optional.empty();
+    }
+    write();
+    scheduleWrite();
+    return unwritten.isEmpty() ? Optional.of(ownLines) : Optional.empty();
   }
 
   // The places of each container record in the open journal, empty while none is open.
@@ -160,7 +196,7 @@ public final class JournalStore {
     if (open.isEmpty() || !open.get().journal().apply(event)) {
       return;
     }
-    unwritten.add(event);
+    unwritten.add(new UnwrittenEvent(event, Optional.empty()));
     if (event instanceof ContainerContents || event instanceof ContainerGone) {
       containerPlaces = open.get().journal().containerPlaces();
     }
@@ -180,6 +216,8 @@ public final class JournalStore {
             worldId.get(), kind(world.source()), world.name(), world.gameVersion(), seed(world));
     final var changed = new WorldRecord(Instant.now(), deviceId.get(), info);
     recordNow(changed);
+    // The sync reads the log at once, and the record says whose the lines before it are.
+    write();
     listeners.forEach(listener -> listener.opened(world.journalFolder(), changed));
   }
 
@@ -195,6 +233,34 @@ public final class JournalStore {
     return world.source() instanceof WorldSource.Save save
         ? Optional.of(save.seed())
         : Optional.empty();
+  }
+
+  // Which of wanted the open journal already holds. A save moved here from another computer brings
+  // that computer's lines with it, and a download can repeat.
+  private HeldEvents findHeld(Path folder, Set<DeviceEvent> wanted) throws IOException {
+    final var held = new HeldEvents(new HashSet<>(), new HashSet<>());
+    final String thisDevice = open.orElseThrow().journal().world().orElseThrow().deviceId();
+    final Path log = folder.resolve(EVENTS_FILE);
+    EventLog.read(
+        log,
+        0,
+        EventLog.findOrigin(log, thisDevice),
+        line -> {
+          if (!JournalFile.isSynced(line.json())) {
+            return;
+          }
+          final var event = new DeviceEvent(line.deviceId(), JournalFile.readSynced(line.json()));
+          if (wanted.contains(event)) {
+            final boolean isOwn = line.deviceId().equals(thisDevice) && !line.isMerged();
+            (isOwn ? held.own() : held.merged()).add(event);
+          }
+        });
+    for (UnwrittenEvent event : unwritten) {
+      event
+          .deviceId()
+          .ifPresent(device -> held.merged().add(new DeviceEvent(device, event.event())));
+    }
+    return held;
   }
 
   private void load(Path folder) {
@@ -311,8 +377,8 @@ public final class JournalStore {
       return;
     }
     final var lines = new StringBuilder();
-    for (JournalEvent event : unwritten) {
-      lines.append(JournalFile.eventLine(event, items.current())).append((char) LINE_BREAK);
+    for (UnwrittenEvent event : unwritten) {
+      lines.append(event.line(items.current())).append((char) LINE_BREAK);
     }
     final Path path = open.get().folder().resolve(EVENTS_FILE);
     try {
@@ -345,4 +411,16 @@ public final class JournalStore {
       hasSaveFailed = true;
     }
   }
+
+  // deviceId is empty for an event this computer recorded.
+  private record UnwrittenEvent(JournalEvent event, Optional<String> deviceId) {
+    String line(int dataVersion) {
+      return deviceId
+          .map(device -> JournalFile.mergedLine(new DeviceEvent(device, event), dataVersion))
+          .orElseGet(() -> JournalFile.eventLine(event, dataVersion));
+    }
+  }
+
+  // own holds events this computer wrote to the log itself, merged every other.
+  private record HeldEvents(Set<DeviceEvent> own, Set<DeviceEvent> merged) {}
 }

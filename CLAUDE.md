@@ -10,6 +10,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 
 ## Features
 - `/mcbi <question>` sends the question to mcbi.ai's BlockGPT with what the player carries and where they are. A player who is not linked sees the first paragraph in chat and a link to the full answer on mcbi.ai. A linked player sees the whole answer, and the link only when mcbi.ai draws pictures or tables with it.
+- "BlockGPT remembers your worlds" syncs the journal's world memory to mcbi.ai and back, for a linked player who turns it on.
 - A stack in the lower-left corner of the screen lists every structure whose pieces touch the player's current chunk: one line per structure, the game's icon and the structure's name, no distances. Single-player only for now. It reads the structure data from the game running on the player's computer, never from the seed. It moves up or hides while chat is open. A key turns it on or off, and its corner can be changed in the config.
 
 ## Branching
@@ -51,7 +52,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - One question at a time per player. A second `/mcbi` while one is in flight says so in chat and sends nothing.
 - For a player who is not linked, close the connection once the first paragraph has arrived. For a linked player, read the stream to its end.
 - Requests identify the mod and its version in the `User-Agent`.
-- Every BlockGPT question carries what the player carries, their position, dimension, biome and game version, from every player, and the account token when the player is linked. Account requests send only the account token. No telemetry. Details of favorite places are sent only while the player is linked and has turned on sharing in settings. Sharing is off until the player turns it on, and unlinking turns it off. Every detail that can be sent is listed in the README.
+- Every BlockGPT question carries what the player carries, their position, dimension, biome and game version, from every player, and the account token when the player is linked. Account requests send only the account token. No telemetry. World memory and details of favorite places are sent only while the player is linked and has "BlockGPT remembers your worlds" on. It is off until the player turns it on, and unlinking turns it off. Every request that carries world memory goes through `SyncClient`. The journal's containers, items and ender chest are never synced. Every detail that can be sent is listed in the README.
 - The mod makes one request at startup to read whether the world features need a linked account, plus one to check the saved token when the player is signed in.
 - Never write question or answer text to the log.
 
@@ -59,7 +60,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - Every message the player can see is a key in `assets/mcbi/lang/en_us.json`, never a string in code.
 - Sentence case. Plain words. No "please", no exclamation marks, no "successfully".
 - Every failure shows the player a short message that says what happened and what to do: rate limited, daily limit reached, busy, offline, timed out. Never a stack trace or a raw error string. Log the details at warn.
-- A failed startup request to mcbi.ai is logged at warn and shows the player nothing.
+- A failed startup request or sync with mcbi.ai is logged at warn and shows the player nothing.
 
 ## Formatting
 - Spotless with google-java-format, checked by the build. Run `./gradlew spotlessApply` before every commit.
@@ -69,7 +70,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 
 ## Testing
 - Unit tests are regression guards for critical logic, not a way to anchor behavior.
-- Write tests only for critical pure logic, to keep CI time down: the streamed-answer readers, the first-paragraph cut, response parsing and error mapping.
+- Write tests only for critical pure logic, to keep CI time down: the streamed-answer readers, the first-paragraph cut, response parsing and error mapping, the sync cursor, merging, world identity and trail sampling, and that no world memory is sent without a link or with the switch off.
 - JUnit. The build fails when a test fails.
 
 ## Docs

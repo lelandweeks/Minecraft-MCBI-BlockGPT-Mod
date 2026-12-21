@@ -23,12 +23,13 @@ class JournalStoreTest {
         new JournalStore(
             new CurrentItemVersions(), new WorldIds(folder.resolve(WorldIds.COMPUTER_FILE)));
     store.open(world(first));
-    store.record(new ChunkLoaded(Instant.now(), "minecraft:overworld", 0, 0, List.of()));
     final var recorded = new CompletableFuture<JournalStatus>();
     store.status(recorded::complete);
     recorded.get();
     // A folder where the log should be makes every write to it fail.
-    Files.createDirectories(first.resolve(JournalStore.EVENTS_FILE));
+    Files.delete(first.resolve(JournalStore.EVENTS_FILE));
+    Files.createDirectory(first.resolve(JournalStore.EVENTS_FILE));
+    store.record(new ChunkLoaded(Instant.now(), "minecraft:overworld", 0, 0, List.of()));
 
     store.open(world(second));
     store.shutdown();

@@ -1,7 +1,6 @@
 package ai.mcbi.ask;
 
-import ai.mcbi.account.AccountState;
-import ai.mcbi.account.Credentials;
+import ai.mcbi.account.AccountLink;
 import ai.mcbi.net.Site;
 import ai.mcbi.port.ClientGameCalls;
 import ai.mcbi.share.PlayerDetails;
@@ -27,12 +26,12 @@ public final class AskCommand {
   private final Site site;
   // Runs on the client thread.
   private final Consumer<WorldAction> worldActions;
-  private final AccountState account;
+  private final AccountLink account;
   // Read and written on the client thread only.
   private boolean isAsking;
 
   public AskCommand(
-      OracleClient oracle, Site site, Consumer<WorldAction> worldActions, AccountState account) {
+      OracleClient oracle, Site site, Consumer<WorldAction> worldActions, AccountLink account) {
     this.oracle = oracle;
     this.site = site;
     this.worldActions = worldActions;
@@ -54,8 +53,7 @@ public final class AskCommand {
       return 0;
     }
     final WorldDetails details = PlayerDetails.read(source.getPlayer());
-    final Optional<String> token =
-        account.credentials().filter(linked -> site.canSendSecrets()).map(Credentials::token);
+    final Optional<String> token = account.token();
     isAsking = true;
     source.sendFeedback(Component.translatable("mcbi.ask.asking").withStyle(ChatFormatting.GRAY));
     Thread.ofVirtual()

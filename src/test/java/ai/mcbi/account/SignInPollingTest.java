@@ -27,7 +27,7 @@ class SignInPollingTest {
   private static final Answer APPROVED =
       new Answer(200, "{\"token\": \"mt_Zk81-qR\", \"handle\": \"steve\"}", Optional.empty());
   private static final SignInOutcome SIGNED_IN =
-      new SignInOutcome.SignedIn(new Credentials("mt_Zk81-qR", "steve"));
+      new SignInOutcome.SignedIn(new Credentials("mt_Zk81-qR", "steve"), false);
 
   private FakeWaitClock clock = new FakeWaitClock();
 
@@ -71,8 +71,8 @@ class SignInPollingTest {
   void stopsWhenApproved() {
     final var credentials = new Credentials("mt_Zk81-qR", "steve");
     assertEquals(
-        Optional.of(new SignInOutcome.SignedIn(credentials)),
-        SignInPolling.decide(new TokenAnswer.Approved(credentials)));
+        Optional.of(new SignInOutcome.SignedIn(credentials, true)),
+        SignInPolling.decide(new TokenAnswer.Approved(credentials, true)));
   }
 
   @Test

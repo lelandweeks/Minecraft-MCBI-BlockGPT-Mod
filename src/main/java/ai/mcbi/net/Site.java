@@ -99,7 +99,8 @@ public record Site(URI address, String userAgent) {
     }
   }
 
-  private static String encodeUriComponent(String text) {
+  // For one part of an address, as encodeURIComponent in a browser.
+  public static String encodeUriComponent(String text) {
     final var encoded = new StringBuilder();
     for (byte b : text.getBytes(StandardCharsets.UTF_8)) {
       final char c = (char) (b & 0xFF);

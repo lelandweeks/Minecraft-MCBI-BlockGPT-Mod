@@ -74,14 +74,13 @@ public final class WorldIds {
     }
   }
 
-  // The world was opened here before in another folder, and that folder still holds it. When it
-  // does
-  // not, the world was moved.
+  // The world was opened here before in another folder, and that folder still holds it. When that
+  // folder no longer does, the world was moved.
   private boolean isCopy(String id, Path folder) throws IOException {
     final Path original = computer().saves().get(id);
     return original != null
-        && !original.equals(folder)
-        && readSaveId(original).equals(Optional.of(id));
+        && readSaveId(original).equals(Optional.of(id))
+        && !Files.isSameFile(original, folder);
   }
 
   private static Optional<String> readSaveId(Path folder) throws IOException {

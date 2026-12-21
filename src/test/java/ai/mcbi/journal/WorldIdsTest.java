@@ -68,6 +68,14 @@ class WorldIdsTest {
   }
 
   @Test
+  void aSaveReachedByAnotherPathIsNotACopy() throws IOException {
+    final String id = open("one", original);
+    Files.createSymbolicLink(other, original);
+
+    assertEquals(id, open("one", other));
+  }
+
+  @Test
   void aMovedWorldKeepsItsIdWhenAnotherWorldTookItsOldFolder() throws IOException {
     final String id = open("one", original);
     Files.move(original, other);

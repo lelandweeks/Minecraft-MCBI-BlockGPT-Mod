@@ -48,10 +48,50 @@ public final class JournalFile {
   private static final String TRAIL = "trail";
   private static final String FAVORITE_PLACE = "favorite_place";
 
+  // The lines that may leave this computer, once the player lets them. Never containers, items or
+  // the ender chest.
+  private static final Set<String> SYNCED_TYPES =
+      Set.of(
+          CHUNK_LOADED,
+          STRUCTURE_SEEN,
+          STRUCTURE_LOCATED,
+          DEATH,
+          PORTAL_TRIP,
+          CHUNK_TIME,
+          TRAIL,
+          FAVORITE_PLACE);
+
   private JournalFile() {}
+
+  public static boolean isSynced(JsonObject line) {
+    return SYNCED_TYPES.contains(string(line, "type"));
+  }
+
+  // Throws JsonParseException when the line is not of a synced type or not one this version reads.
+  public static JournalEvent readSynced(JsonObject line) {
+    final int version = integer(line, "schema_version");
+    if (version < OLDEST_SCHEMA_VERSION || version > SCHEMA_VERSION) {
+      throw new JsonParseException("unknown schema_version " + version);
+    }
+    if (!isSynced(line)) {
+      throw new JsonParseException("a line of a type that is not synced");
+    }
+    return syncedEvent(line, version);
+  }
+
+  // A line another computer recorded.
+  public static String mergedLine(DeviceEvent merged, int dataVersion) {
+    final JsonObject line = lineObject(merged.event(), dataVersion);
+    line.addProperty("device_id", merged.deviceId());
+    return line.toString();
+  }
 
   // One line of events.jsonl, without its line break.
   public static String eventLine(JournalEvent event, int dataVersion) {
+    return lineObject(event, dataVersion).toString();
+  }
+
+  private static JsonObject lineObject(JournalEvent event, int dataVersion) {
     final var line = new JsonObject();
     line.addProperty("schema_version", SCHEMA_VERSION);
     line.addProperty("data_version", dataVersion);
@@ -59,7 +99,7 @@ public final class JournalFile {
     for (Map.Entry<String, JsonElement> field : body(event).entrySet()) {
       line.add(field.getKey(), field.getValue());
     }
-    return line.toString();
+    return line;
   }
 
   // eventCount is how many lines of events.jsonl the state reflects.
@@ -162,16 +202,23 @@ public final class JournalFile {
       throw new JsonParseException(type + " in a schema_version " + schemaVersion + " line");
     }
     return switch (type) {
+      case CONTAINER_SEEN -> readContainer(line, dataVersion, items);
+      case CONTAINER_GONE -> readContainerGone(line);
+      case ENDER_CHEST_SEEN -> readEnderChest(line, dataVersion, items);
+      case WORLD -> readWorld(line);
+      default -> syncedEvent(line, schemaVersion);
+    };
+  }
+
+  private static JournalEvent syncedEvent(JsonObject line, int schemaVersion) {
+    final String type = string(line, "type");
+    return switch (type) {
       case CHUNK_LOADED -> readChunk(line);
       case STRUCTURE_SEEN -> readStructure(line, schemaVersion);
       case STRUCTURE_LOCATED -> readLocated(line);
       case DEATH -> readDeath(line);
       case PORTAL_TRIP -> readPortalTrip(line);
-      case CONTAINER_SEEN -> readContainer(line, dataVersion, items);
-      case CONTAINER_GONE -> readContainerGone(line);
-      case ENDER_CHEST_SEEN -> readEnderChest(line, dataVersion, items);
       case CHUNK_TIME -> readChunkTime(line);
-      case WORLD -> readWorld(line);
       case TRAIL -> new TrailPoint(instant(line, "time"), readPlace(object(line, "place")));
       case FAVORITE_PLACE -> readNamedPlace(line);
       default -> throw new JsonParseException("unknown event type " + type);

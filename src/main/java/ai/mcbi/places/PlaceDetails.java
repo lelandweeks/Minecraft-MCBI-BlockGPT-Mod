@@ -28,9 +28,8 @@ import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
-// What is sent about one favorite place so BlockGPT can name it. Never a position or
-// the dimension's id, which on some servers is the world's name. README.md lists every field;
-// change
+// What is sent about one favorite place so BlockGPT can name it. Never a position or the
+// dimension's id, which on some servers is the world's name. README.md lists every field; change
 // both together.
 public record PlaceDetails(
     String dimensionType,

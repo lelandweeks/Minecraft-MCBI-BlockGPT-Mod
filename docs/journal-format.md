@@ -15,7 +15,8 @@ In folder names, letters, digits, `.`, `_` and `-` are kept as they are. Every o
 written as `%` and two hex digits for each of its UTF-8 bytes, so `play.example.com:25566`
 becomes `server_play.example.com%3A25566`.
 
-Each folder holds two files, and [`place_names.json`](#place-names) once names were asked for:
+Each folder holds two files, [`place_names.json`](#place-names) once names were asked for, and
+[`sync.json`](#sync) once the world was synced:
 
 | File | Holds |
 | --- | --- |
@@ -224,11 +225,42 @@ and the End have types with their own ids. mcbi.ai is sent a place's dimension t
 id, so a place in any other dimension is sent only when the player lists their places from inside
 that dimension. Once it has a name, the name shows from anywhere.
 
+## Sync
+
+`sync.json` in a world memory folder holds how far the world is synced with mcbi.ai. It is not part of the
+world memory. The mod writes it only while "BlockGPT remembers your worlds" is on, or when the player
+deletes the world from mcbi.ai.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `schema_version` | integer | `1`. |
+| `link_id` | string | Which link the progress belongs to, made from the account token by a one-way hash. |
+| `world_id`, `device_id` | string | The world and the computer the progress belongs to. |
+| `confirmed_event` | integer | How many of this computer's events mcbi.ai holds. |
+| `sent_event` | integer | How many it may hold, counting a send that was never answered. |
+| `confirmed_bytes` | integer | Where in `events.jsonl` the first line mcbi.ai does not hold starts, in bytes. |
+| `cursor` | string | Where the next download starts. Missing before the first. |
+| `deleted` | boolean | Whether the world was deleted from mcbi.ai, after which nothing about it is sent. |
+
+When the file is missing or broken, belongs to another link, world or computer, or does not fit the
+log beside it, the sync starts over: the mod downloads everything mcbi.ai holds for the world, this
+computer's own events included, and adds what the log lacks. The log's first lines that came back are
+the ones already sent. A world marked deleted stays so until the player lets it sync again.
+
+The mod sends lines of the types `chunk_loaded`, `structure_seen`, `structure_located`, `death`,
+`portal_trip`, `chunk_time`, `trail` and `favorite_place`, as they are in the log, and only those this
+computer recorded. Lines from other computers are added to the log with the `device_id` of the
+computer that recorded them. A line the log already holds from that computer is not added again.
+
+A line sent is numbered by how many this computer sent before it. mcbi.ai answers with the number it
+holds, and the mod goes on from there. A 0 where there were some means the world was deleted. Any
+other number the mod's own sends do not explain starts the sync over.
+
 ## Settings
 
 `config/mcbi.json` in the game's config folder holds the mod's settings. The mod reads it when the
 game starts and when the settings screen opens. Done on that screen writes it and applies the
-settings. The structure stack's toggle key, and signing out with sharing on, also write it, replacing edits
+settings. The structure stack's toggle key, signing in and signing out also write it, replacing edits
 made by hand while the game runs.
 
 | Setting | Type | Default | Meaning |
@@ -236,7 +268,7 @@ made by hand while the game runs.
 | `journal_enabled` | boolean | `true` | Whether the mod keeps world memory. "Remember your worlds" on the settings screen. |
 | `structure_stack_corner` | string | `lower_left` | The screen corner the structure stack is drawn in: `lower_left`, `lower_right`, `upper_left` or `upper_right`. "Corner" on the settings screen. |
 | `structure_stack_shown` | boolean | `true` | Whether the structure stack is shown. "Show the stack" on the settings screen. The toggle key also changes it. |
-| `share_world_details` | boolean | `false` | Whether the mod may send world details to mcbi.ai while the player is signed in. "Share with BlockGPT" on the settings screen, shown only while signed in. Signing out sets it to `false`, and so does starting the game signed out. |
+| `world_history` | boolean | `false` | Whether the mod syncs world memory with mcbi.ai and asks it to name favorite places. "BlockGPT remembers your worlds" on the settings screen, shown only while signed in. Signing in sets it to what the player chose when approving the code. Signing out sets it to `false`, and so does starting the game signed out. |
 
 The mod writes the file with the defaults when it is missing. A missing setting takes its default.
 When the file is not a JSON object, or a setting has the wrong type or an unknown value, every

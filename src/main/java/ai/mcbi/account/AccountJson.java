@@ -23,6 +23,7 @@ public final class AccountJson {
   private static final String USER_CODE = "user_code";
   private static final String VERIFICATION_URL_COMPLETE = "verification_url_complete";
   private static final String EXPIRES_IN = "expires_in";
+  private static final String WORLD_HISTORY = "world_history";
   private static final String INTERVAL = "interval";
   private static final String ERROR = "error";
 
@@ -88,8 +89,7 @@ public final class AccountJson {
   public static TokenAnswer parseToken(int status, String body, Optional<Duration> retryAfter) {
     if (status == HTTP_OK) {
       return parseObject(body)
-          .flatMap(AccountJson::credentials)
-          .<TokenAnswer>map(TokenAnswer.Approved::new)
+          .flatMap(AccountJson::approved)
           .orElseGet(AccountJson::unreadableToken);
     }
     if (status == AccountFailure.HTTP_TOO_MANY_REQUESTS) {
@@ -181,6 +181,12 @@ public final class AccountJson {
             url.get(),
             Duration.ofSeconds(expiresIn.get()),
             Duration.ofSeconds(interval.get())));
+  }
+
+  private static Optional<TokenAnswer> approved(JsonObject object) {
+    final boolean isWorldHistoryOn = booleanField(object, WORLD_HISTORY).orElse(false);
+    return credentials(object)
+        .map(credentials -> new TokenAnswer.Approved(credentials, isWorldHistoryOn));
   }
 
   private static TokenAnswer unreadableToken() {

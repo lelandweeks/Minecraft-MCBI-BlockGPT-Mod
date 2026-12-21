@@ -16,7 +16,7 @@ public final class ConfigFile {
   private static final String JOURNAL_ENABLED = "journal_enabled";
   private static final String STRUCTURE_STACK_CORNER = "structure_stack_corner";
   private static final String STRUCTURE_STACK_SHOWN = "structure_stack_shown";
-  private static final String SHARE_WORLD_DETAILS = "share_world_details";
+  private static final String WORLD_HISTORY = "world_history";
 
   private ConfigFile() {}
 
@@ -51,7 +51,7 @@ public final class ConfigFile {
     root.addProperty(JOURNAL_ENABLED, config.isJournalEnabled());
     root.addProperty(STRUCTURE_STACK_CORNER, config.structureStackCorner().configName());
     root.addProperty(STRUCTURE_STACK_SHOWN, config.isStructureStackShown());
-    root.addProperty(SHARE_WORLD_DETAILS, config.isSharingWorldDetails());
+    root.addProperty(WORLD_HISTORY, config.isWorldHistoryOn());
     try {
       Files.createDirectories(path.getParent());
       Files.writeString(path, new GsonBuilder().setPrettyPrinting().create().toJson(root));
@@ -73,12 +73,12 @@ public final class ConfigFile {
     final Optional<Corner> structureStackCorner = structureStackCorner(settings);
     final Optional<Boolean> isStructureStackShown =
         booleanSetting(settings, STRUCTURE_STACK_SHOWN, Config.DEFAULT.isStructureStackShown());
-    final Optional<Boolean> isSharingWorldDetails =
-        booleanSetting(settings, SHARE_WORLD_DETAILS, Config.DEFAULT.isSharingWorldDetails());
+    final Optional<Boolean> isWorldHistoryOn =
+        booleanSetting(settings, WORLD_HISTORY, Config.DEFAULT.isWorldHistoryOn());
     if (isJournalEnabled.isEmpty()
         || structureStackCorner.isEmpty()
         || isStructureStackShown.isEmpty()
-        || isSharingWorldDetails.isEmpty()) {
+        || isWorldHistoryOn.isEmpty()) {
       return Optional.empty();
     }
     return Optional.of(
@@ -86,7 +86,7 @@ public final class ConfigFile {
             isJournalEnabled.get(),
             structureStackCorner.get(),
             isStructureStackShown.get(),
-            isSharingWorldDetails.get()));
+            isWorldHistoryOn.get()));
   }
 
   // A missing setting takes its default; one of the wrong type makes the whole file invalid.
@@ -116,7 +116,7 @@ public final class ConfigFile {
         path,
         JOURNAL_ENABLED,
         STRUCTURE_STACK_SHOWN,
-        SHARE_WORLD_DETAILS,
+        WORLD_HISTORY,
         STRUCTURE_STACK_CORNER);
   }
 }

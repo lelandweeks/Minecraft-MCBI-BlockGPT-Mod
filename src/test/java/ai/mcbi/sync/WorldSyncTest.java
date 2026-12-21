@@ -1,0 +1,433 @@
+package ai.mcbi.sync;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import ai.mcbi.account.AccountFile;
+import ai.mcbi.account.AccountState;
+import ai.mcbi.account.Credentials;
+import ai.mcbi.account.SavedAccount;
+import ai.mcbi.config.Config;
+import ai.mcbi.config.ConfigFile;
+import ai.mcbi.config.ConfigState;
+import ai.mcbi.journal.ChunkLoaded;
+import ai.mcbi.journal.ChunkPosition;
+import ai.mcbi.journal.ChunkSeconds;
+import ai.mcbi.journal.ChunkTime;
+import ai.mcbi.journal.ContainerContents;
+import ai.mcbi.journal.Death;
+import ai.mcbi.journal.DeviceEvent;
+import ai.mcbi.journal.EnderChestContents;
+import ai.mcbi.journal.ItemVersions;
+import ai.mcbi.journal.JournalEvent;
+import ai.mcbi.journal.JournalFile;
+import ai.mcbi.journal.JournalStore;
+import ai.mcbi.journal.Place;
+import ai.mcbi.journal.StoredItem;
+import ai.mcbi.journal.TrailPoint;
+import ai.mcbi.journal.WorldIds;
+import ai.mcbi.journal.WorldSource;
+import ai.mcbi.journal.WorldToOpen;
+import ai.mcbi.net.RecordingServer;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+// Each visit opens the world, records events and leaves it, with a new game each time. The sync
+// sends when the world opens and when it closes.
+class WorldSyncTest {
+  private static final Instant TIME = Instant.parse("2026-12-13T10:15:30Z");
+  private static final String OVERWORLD = "minecraft:overworld";
+  private static final Place HOME = new Place(OVERWORLD, 1, 64, 2);
+  private static final ChunkPosition HOME_CHUNK = new ChunkPosition(OVERWORLD, 0, 0);
+  private static final String OTHER_DEVICE = "desktop-1";
+  private static final Credentials LINK = new Credentials("token-1", "steve");
+  private static final Optional<Credentials> LINKED = Optional.of(LINK);
+
+  private static final String UNKNOWN_WORLD = "404 Not Found\n{\"error\":\"unknown-world\"}";
+  private static final String NOTHING_NEW = "200 OK\n{\"events\":[],\"cursor\":\"c.1\"}";
+
+  @TempDir Path folder;
+
+  @Test
+  void noRequestIsMadeWhenNotLinkedOrWithTheSwitchOff() throws Exception {
+    assertEquals(List.of(), visit(Optional.empty(), true, List.of(death()), UNKNOWN_WORLD));
+    assertEquals(List.of(), visit(Optional.empty(), false, List.of(death()), UNKNOWN_WORLD));
+    assertEquals(List.of(), visit(LINKED, false, List.of(death()), UNKNOWN_WORLD));
+  }
+
+  @Test
+  void theSwitchTurnedOffWhilePlayingStopsTheSync() throws Exception {
+    try (var server = new RecordingServer(UNKNOWN_WORLD, confirmed(1), confirmed(2))) {
+      final var game = new Game(server, LINKED, true);
+      game.store.open(world());
+      game.waitForSync();
+
+      game.config.change(game.config.current().withWorldHistoryOn(false));
+      game.store.record(death());
+      game.quit();
+
+      assertEquals(1, server.requests().size(), server.requests().toString());
+    }
+  }
+
+  @Test
+  void unlinkingWhilePlayingStopsTheSyncAndTurnsTheSwitchOff() throws Exception {
+    try (var server = new RecordingServer(UNKNOWN_WORLD, confirmed(1), confirmed(2))) {
+      final var game = new Game(server, LINKED, true);
+      game.store.open(world());
+      game.waitForSync();
+
+      game.account.signOut();
+      game.store.record(death());
+      game.quit();
+
+      assertEquals(1, server.requests().size(), server.requests().toString());
+      assertFalse(game.config.current().isWorldHistoryOn());
+    }
+  }
+
+  @Test
+  void containersItemsAndTheEnderChestAreNeverSent() throws Exception {
+    final var sword = new StoredItem("{\"id\":\"minecraft:diamond_sword\",\"count\":1}");
+    final List<JournalEvent> events =
+        List.of(
+            new ContainerContents(TIME, List.of(HOME), "minecraft:chest", List.of(sword)),
+            new EnderChestContents(TIME, List.of(sword)),
+            death(),
+            new TrailPoint(TIME, HOME));
+
+    final List<String> requests = visit(LINKED, true, events, UNKNOWN_WORLD, confirmed(2));
+
+    assertEquals(2, requests.size());
+    assertTrue(
+        requests.getFirst().startsWith("GET /api/mod/worlds/play.example.com%3A25566/memory?"),
+        requests.getFirst());
+    final JsonObject body = body(requests.get(1));
+    assertEquals(List.of("death", "trail"), types(body));
+    assertEquals("play.example.com:25566", body.get("world_key").getAsString());
+    assertEquals("server", body.get("kind").getAsString());
+    assertEquals(0, body.get("from_event").getAsInt());
+    assertFalse(body.has("seed"));
+    assertFalse(requests.get(1).contains("diamond_sword"));
+  }
+
+  @Test
+  void onlyWhatChangedSinceTheLastConfirmationIsSent() throws Exception {
+    visit(LINKED, true, List.of(death(), death()), UNKNOWN_WORLD, confirmed(2));
+
+    final List<String> requests =
+        visit(LINKED, true, List.of(new TrailPoint(TIME, HOME)), NOTHING_NEW, confirmed(3));
+
+    final JsonObject body = body(requests.getLast());
+    assertEquals(2, body.get("from_event").getAsInt());
+    assertEquals(List.of("trail"), types(body));
+  }
+
+  @Test
+  void aFailedSendIsSentAgain() throws Exception {
+    visit(LINKED, true, List.of(death()), UNKNOWN_WORLD, "502 Bad Gateway\n<html>");
+
+    final List<String> requests = visit(LINKED, true, List.of(), UNKNOWN_WORLD, confirmed(1));
+
+    assertEquals(0, body(requests.getLast()).get("from_event").getAsInt());
+    assertEquals(List.of("death"), types(body(requests.getLast())));
+  }
+
+  @Test
+  void aRestoredBackupSendsItsNewLinesAndGetsBackTheOnesItLost() throws Exception {
+    visit(LINKED, true, List.of(death()), UNKNOWN_WORLD, confirmed(1));
+    final var trail = new TrailPoint(TIME, HOME);
+    final var lost = new Death(TIME.plusSeconds(60), HOME, Optional.empty(), Optional.empty());
+
+    // The site holds an event this log never sent.
+    visit(
+        LINKED,
+        true,
+        List.of(trail),
+        NOTHING_NEW,
+        "409 Conflict\n{\"error\":\"out-of-order\",\"confirmed_event\":2}");
+    final List<String> requests =
+        visit(
+            LINKED,
+            true,
+            List.of(),
+            page("c.2", thisDevice(), death(), lost),
+            NOTHING_NEW,
+            confirmed(3));
+
+    assertFalse(requests.getFirst().contains(thisDevice()), requests.getFirst());
+    assertEquals(2, body(requests.getLast()).get("from_event").getAsInt());
+    assertEquals(List.of("trail"), types(body(requests.getLast())));
+    assertEquals(
+        1, logLines().stream().filter(line -> line.contains(lost.time().toString())).count());
+  }
+
+  @Test
+  void aDeletedJournalComesBackAndItsNewLinesAreSent() throws Exception {
+    visit(LINKED, true, List.of(death()), UNKNOWN_WORLD, confirmed(1));
+    for (String file : List.of(JournalStore.EVENTS_FILE, JournalStore.STATE_FILE, SyncFile.NAME)) {
+      Files.delete(folder.resolve("journal").resolve(file));
+    }
+
+    final List<String> requests =
+        visit(
+            LINKED,
+            true,
+            List.of(new TrailPoint(TIME, HOME)),
+            page("c.1", thisDevice(), death()),
+            NOTHING_NEW,
+            confirmed(2));
+
+    assertEquals(1, body(requests.getLast()).get("from_event").getAsInt());
+    assertEquals(List.of("trail"), types(body(requests.getLast())));
+    assertEquals(1, logLines().stream().filter(line -> line.contains("\"death\"")).count());
+  }
+
+  @Test
+  void aDeletedWorldStaysDeletedAfterLinkingAgain() throws Exception {
+    visit(LINKED, true, List.of(death()), UNKNOWN_WORLD, confirmed(1));
+    visit(LINKED, true, List.of(), UNKNOWN_WORLD);
+
+    final var linkedAgain = Optional.of(new Credentials("token-2", "steve"));
+
+    assertEquals(List.of(), visit(linkedAgain, true, List.of(death()), UNKNOWN_WORLD));
+  }
+
+  @Test
+  void aWorldDeletedOnTheSiteIsNotSentAgain() throws Exception {
+    visit(LINKED, true, List.of(death()), UNKNOWN_WORLD, confirmed(1));
+
+    assertEquals(1, visit(LINKED, true, List.of(death()), UNKNOWN_WORLD, confirmed(2)).size());
+    assertEquals(List.of(), visit(LINKED, true, List.of(death()), UNKNOWN_WORLD, confirmed(2)));
+  }
+
+  @Test
+  void anotherAccountGetsTheWholeWorld() throws Exception {
+    visit(LINKED, true, List.of(death()), UNKNOWN_WORLD, confirmed(1));
+
+    final var other = Optional.of(new Credentials("token-2", "alex"));
+    final List<String> requests = visit(other, true, List.of(), UNKNOWN_WORLD, confirmed(1));
+
+    assertEquals(0, body(requests.getLast()).get("from_event").getAsInt());
+    assertEquals(List.of("death"), types(body(requests.getLast())));
+  }
+
+  @Test
+  void anotherComputersMemoryIsMergedOnceAndNeverSentBack() throws Exception {
+    final var chunk = new ChunkLoaded(TIME, OVERWORLD, 0, 0, List.of("minecraft:plains"));
+    final var time = new ChunkTime(TIME, List.of(new ChunkSeconds(HOME_CHUNK, 60)));
+    final String page = page("c.1", OTHER_DEVICE, chunk, time, death());
+    try (var server =
+        new RecordingServer(page, NOTHING_NEW, confirmed(2), page, NOTHING_NEW, NOTHING_NEW)) {
+      final var game = new Game(server, LINKED, true);
+      game.store.open(world());
+      game.waitForSync();
+      game.store.record(chunk);
+      game.store.record(new ChunkTime(TIME, List.of(new ChunkSeconds(HOME_CHUNK, 5))));
+
+      assertEquals(65, game.secondsAtHome());
+      game.quit();
+
+      // The chunk was already known from the other computer, so only the time is this one's.
+      assertEquals(List.of("chunk_time"), types(body(server.requests().get(2))));
+
+      // The same page again, as after a crash before the cursor was saved.
+      SyncFile.save(folder.resolve("journal"), SyncState.start(scope(game)));
+      final var nextGame = new Game(server, LINKED, true);
+      nextGame.store.open(world());
+      nextGame.waitForSync();
+
+      assertEquals(65, nextGame.secondsAtHome());
+      nextGame.quit();
+    }
+  }
+
+  @Test
+  void aCopiedSaveSendsTheLinesItInheritedFromAnotherComputer() throws Exception {
+    final WorldToOpen original = save("original");
+    try (var server = new RecordingServer(page("c.1", OTHER_DEVICE, death()), NOTHING_NEW)) {
+      final var game = new Game(server, LINKED, true);
+      game.store.open(original);
+      game.waitForSync();
+      game.quit();
+    }
+    final WorldToOpen copy = save("copy");
+    Files.createDirectories(copy.journalFolder());
+    Files.copy(
+        folder.resolve("original").resolve(WorldIds.WORLD_FILE),
+        folder.resolve("copy").resolve(WorldIds.WORLD_FILE));
+    Files.copy(
+        original.journalFolder().resolve(JournalStore.EVENTS_FILE),
+        copy.journalFolder().resolve(JournalStore.EVENTS_FILE));
+
+    try (var server = new RecordingServer(UNKNOWN_WORLD, confirmed(1))) {
+      final var game = new Game(server, LINKED, true);
+      game.store.open(copy);
+      game.waitForSync();
+      game.quit();
+
+      final JsonObject body = body(server.requests().getLast());
+      assertEquals(List.of("death"), types(body));
+      assertFalse(body.getAsJsonArray("events").get(0).getAsJsonObject().has("device_id"));
+    }
+  }
+
+  @Test
+  void aMemoryLineOfATypeThatIsNotSyncedIsRefused() throws Exception {
+    final String container =
+        "200 OK\n{\"cursor\":\"c.1\",\"events\":[{\"schema_version\":5,\"data_version\":1,"
+            + "\"device_id\":\"desktop-1\",\"type\":\"ender_chest_seen\","
+            + "\"time\":\"2026-12-13T10:15:30Z\",\"items\":[]}]}";
+
+    final List<String> requests = visit(LINKED, true, List.of(), container);
+
+    assertEquals(1, requests.size());
+  }
+
+  private static SyncScope scope(Game game) throws Exception {
+    final var deviceId = new CompletableFuture<String>();
+    game.worldIds.deviceId().ifPresent(deviceId::complete);
+    return SyncScope.of(LINK.token(), "play.example.com:25566", deviceId.get());
+  }
+
+  // The requests one visit made.
+  private List<String> visit(
+      Optional<Credentials> credentials,
+      boolean isHistoryOn,
+      List<JournalEvent> events,
+      String... answers)
+      throws Exception {
+    try (var server = new RecordingServer(answers)) {
+      final var game = new Game(server, credentials, isHistoryOn);
+      game.store.open(world());
+      game.waitForSync();
+      events.forEach(game.store::record);
+      game.quit();
+      return server.requests();
+    }
+  }
+
+  private WorldToOpen save(String name) {
+    final Path save = folder.resolve(name);
+    return new WorldToOpen(
+        save.resolve("mcbi").resolve("journal"), new WorldSource.Save(save, 1), name, "26.4.1");
+  }
+
+  private String thisDevice() {
+    return new WorldIds(folder.resolve(WorldIds.COMPUTER_FILE)).deviceId().orElseThrow();
+  }
+
+  private List<String> logLines() throws IOException {
+    return Files.readAllLines(folder.resolve("journal").resolve(JournalStore.EVENTS_FILE));
+  }
+
+  private WorldToOpen world() {
+    return new WorldToOpen(
+        folder.resolve("journal"),
+        new WorldSource.Server("play.example.com:25566"),
+        "Example",
+        "26.4.1");
+  }
+
+  private static Death death() {
+    return new Death(TIME, HOME, Optional.empty(), Optional.empty());
+  }
+
+  private static String confirmed(int count) {
+    return "200 OK\n{\"confirmed_event\":" + count + "}";
+  }
+
+  private static String page(String cursor, String deviceId, JournalEvent... events) {
+    final var lines = new JsonArray();
+    for (JournalEvent event : events) {
+      lines.add(
+          JsonParser.parseString(JournalFile.mergedLine(new DeviceEvent(deviceId, event), 1)));
+    }
+    final var body = new JsonObject();
+    body.add("events", lines);
+    body.addProperty("cursor", cursor);
+    return "200 OK\n" + body;
+  }
+
+  private static JsonObject body(String request) {
+    return JsonParser.parseString(request.substring(request.indexOf("\r\n\r\n")).strip())
+        .getAsJsonObject();
+  }
+
+  private static List<String> types(JsonObject body) {
+    final List<String> types = new ArrayList<>();
+    for (JsonElement event : body.getAsJsonArray("events")) {
+      types.add(event.getAsJsonObject().get("type").getAsString());
+    }
+    return types;
+  }
+
+  // One run of the game, wired as McbiClient wires it.
+  private final class Game {
+    private final WorldIds worldIds = new WorldIds(folder.resolve(WorldIds.COMPUTER_FILE));
+    private final JournalStore store = new JournalStore(new SameItemVersions(), worldIds);
+    private final AccountState account;
+    private final ConfigState config;
+    private final WorldSync sync;
+
+    private Game(RecordingServer server, Optional<Credentials> credentials, boolean isHistoryOn)
+        throws IOException {
+      account =
+          new AccountState(
+              folder.resolve(AccountFile.NAME), new SavedAccount(Optional.empty(), credentials));
+      config =
+          new ConfigState(
+              folder.resolve(ConfigFile.NAME), Config.DEFAULT.withWorldHistoryOn(isHistoryOn));
+      sync = new WorldSync(store, new SyncClient(server.site(), token -> {}));
+      sync.register();
+      new WorldHistory(account, config, server.site()).register(sync::allow);
+    }
+
+    // Until the work the journal and sync threads were handed so far is done.
+    private void waitForSync() throws Exception {
+      store.ask(() -> true).get();
+      final var isDone = new CompletableFuture<Boolean>();
+      sync.run(() -> isDone.complete(true));
+      isDone.get();
+    }
+
+    private int secondsAtHome() throws Exception {
+      final var seconds = new CompletableFuture<Integer>();
+      store.read(
+          open -> seconds.complete(open.journal().chunkSeconds().getFirst().seconds()),
+          closed -> seconds.complete(-1));
+      return seconds.get();
+    }
+
+    private void quit() {
+      store.close();
+      sync.shutdown();
+      store.shutdown();
+    }
+  }
+
+  private static final class SameItemVersions implements ItemVersions {
+    @Override
+    public int current() {
+      return 1;
+    }
+
+    @Override
+    public JsonObject upgrade(JsonObject item, int dataVersion) {
+      return item;
+    }
+  }
+}
