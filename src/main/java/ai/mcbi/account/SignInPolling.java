@@ -38,7 +38,8 @@ public final class SignInPolling {
   public static Optional<SignInOutcome> decide(TokenAnswer answer) {
     return switch (answer) {
       case TokenAnswer.Approved approved ->
-          Optional.of(new SignInOutcome.SignedIn(approved.credentials()));
+          Optional.of(
+              new SignInOutcome.SignedIn(approved.credentials(), approved.isWorldHistoryOn()));
       case TokenAnswer.Failed failed -> stopUnlessUnanswered(failed.failure());
       case TokenAnswer.Pending pending -> Optional.empty();
       case TokenAnswer.SlowDown slowDown -> Optional.empty();
@@ -69,7 +70,7 @@ public final class SignInPolling {
   private static Optional<SignInOutcome> stopUnlessUnanswered(AccountFailure failure) {
     return switch (failure) {
       case OFFLINE, TIMED_OUT -> Optional.empty();
-      case SIGNIN_OFF, EXPIRED, DENIED, RATE_LIMITED, UNEXPECTED ->
+      case EXPIRED, DENIED, RATE_LIMITED, UNEXPECTED ->
           Optional.of(new SignInOutcome.Failed(failure));
     };
   }

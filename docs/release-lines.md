@@ -11,7 +11,7 @@ and `settings.gradle` includes every folder there.
   remapped on build.
 - `src/`: the line's copy of the classes in `ai.mcbi.port`, which hold every call whose form
   differs between lines.
-  - `GameCalls` (main): chunk positions, the game's data pack, structure starts.
+  - `GameCalls` (main): chunk positions, a world's seed, the game's data pack, structure starts.
   - `ClientGameCalls` (client): chat, the overlay message, screens, toasts, key registration and the
     HUD.
   - `GuiDrawing` and `ListEntry` (client): the line's graphics type behind the shared `Drawing`

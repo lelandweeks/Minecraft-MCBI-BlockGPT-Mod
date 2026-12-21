@@ -48,7 +48,7 @@ class AccountFileTest {
     assertEquals(SavedAccount.NONE, read("{\"token\": \"abc\", \"handle\": \"\"}"));
     assertEquals(
         SavedAccount.NONE,
-        read("{\"accounts_required\": \"yes\", \"token\": \"abc\", \"handle\": \"steve\"}"));
+        read("{\"mod_features_need_link\": \"yes\", \"token\": \"abc\", \"handle\": \"steve\"}"));
   }
 
   @Test

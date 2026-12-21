@@ -19,22 +19,22 @@ class WorldKeyTest {
   }
 
   @Test
-  void realmIsKeyedByName() {
-    assertEquals("realm_Our%20Realm", WorldKey.forRealm("Our Realm").folderName());
+  void realmIsKeyedById() {
+    assertEquals("realm_8123456", WorldKey.forRealm(8123456).folderName());
   }
 
   @Test
   void nonAsciiNamesStayDistinct() {
-    assertNotEquals(WorldKey.forRealm("世界"), WorldKey.forRealm("世世"));
+    assertNotEquals(WorldKey.forServer("世界"), WorldKey.forServer("世世"));
   }
 
   @Test
   void encodedCharactersCannotCollideWithLiteralOnes() {
-    assertNotEquals(WorldKey.forRealm("a b"), WorldKey.forRealm("a%20b"));
+    assertNotEquals(WorldKey.forServer("a b"), WorldKey.forServer("a%20b"));
   }
 
   @Test
-  void serverAndRealmOfTheSameNameStayDistinct() {
-    assertNotEquals(WorldKey.forServer("example"), WorldKey.forRealm("example"));
+  void aServerNamedLikeARealmsIdStaysDistinct() {
+    assertNotEquals(WorldKey.forServer("8123456"), WorldKey.forRealm(8123456));
   }
 }

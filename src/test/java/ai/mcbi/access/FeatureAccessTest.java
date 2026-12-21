@@ -59,7 +59,7 @@ class FeatureAccessTest {
       Optional<Boolean> saved, Optional<Credentials> credentials, Optional<Boolean> fetched) {
     final var state =
         new AccountState(folder.resolve(AccountFile.NAME), new SavedAccount(saved, credentials));
-    fetched.ifPresent(state::changeAccountsRequired);
+    fetched.ifPresent(state::changeLinkRequired);
     return new FeatureAccess(state).isAllowed();
   }
 }

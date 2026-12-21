@@ -12,11 +12,17 @@ import ai.mcbi.journal.ChunkPosition;
 import ai.mcbi.journal.ChunkSeconds;
 import ai.mcbi.journal.ChunkTime;
 import ai.mcbi.journal.ContainerContents;
+import ai.mcbi.journal.ContainerFilled;
+import ai.mcbi.journal.ContainerPlaced;
 import ai.mcbi.journal.Journal;
 import ai.mcbi.journal.Place;
 import ai.mcbi.journal.StoredItem;
 import ai.mcbi.journal.StructureSighting;
+import ai.mcbi.journal.WorldInfo;
+import ai.mcbi.journal.WorldKind;
+import ai.mcbi.journal.WorldRecord;
 import ai.mcbi.net.RecordingServer;
+import ai.mcbi.net.TokenHeaders;
 import ai.mcbi.share.ItemCount;
 import ai.mcbi.structures.StructureNames;
 import java.io.IOException;
@@ -24,6 +30,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
@@ -52,7 +59,8 @@ class PlaceDetailsTest {
     try (var server = new RecordingServer("503 Unavailable\n{\"error\": \"unavailable\"}")) {
       assertEquals(
           new PlaceNamesAnswer.Failed(),
-          new AccountClient(server.site()).namePlaces("token-1", details));
+          new AccountClient(server.site(), new TokenHeaders(() -> Optional.of("device-1")))
+              .namePlaces("token-1", details));
 
       final String request = server.requests().getFirst();
       final String body = request.substring(request.indexOf("\r\n\r\n") + 4);
@@ -73,6 +81,7 @@ class PlaceDetailsTest {
               + "Host: 127.0.0.1:PORT\r\n"
               + "Authorization: Bearer token-1\r\n"
               + "Content-Type: application/json\r\n"
+              + "MCBI-Device-Id: device-1\r\n"
               + "User-Agent: test-agent\r\n\r\n"
               + body,
           request);
@@ -102,6 +111,44 @@ class PlaceDetailsTest {
     assertEquals(new ItemCount("test:item_15", 15), sent.getLast());
   }
 
+  @Test
+  void onAServerOnlyContainersWithASignThatTheyAreThePlayersAreSent() {
+    final var journal = new Journal();
+    journal.apply(
+        new WorldRecord(
+            TIME,
+            "computer-1",
+            new WorldInfo(
+                "play.example.org", WorldKind.SERVER, "Server", "26.4", Optional.empty())));
+    journal.apply(time(OVERWORLD, 0, 900));
+    final Place placed = new Place(OVERWORLD, 1, 64, 1);
+    final Place filled = new Place(OVERWORLD, 3, 64, 1);
+    final Place lookedInto = new Place(OVERWORLD, 5, 64, 1);
+    journal.apply(new ContainerPlaced(TIME, placed, Optional.empty(), "minecraft:chest"));
+    journal.apply(contents("minecraft:chest", placed, item("minecraft:coal", 1)));
+    journal.apply(contents("minecraft:barrel", filled, item("minecraft:stone", 2)));
+    journal.apply(contents("minecraft:hopper", lookedInto, item("minecraft:diamond", 3)));
+    journal.apply(new ContainerFilled(TIME, List.of(filled)));
+    journal.apply(
+        new ContainerPlaced(
+            TIME, new Place(OVERWORLD, 7, 64, 1), Optional.empty(), "minecraft:dropper"));
+
+    final PlaceDetails sent =
+        PlaceDetails.describe(favorites(journal).getFirst(), OVERWORLD, journal, NAMES);
+
+    assertEquals(3, favorites(journal).getFirst().containerCount());
+    assertEquals(
+        Map.of("minecraft:chest", 1, "minecraft:barrel", 1, "minecraft:dropper", 1),
+        sent.containers());
+    assertEquals(
+        List.of(new ItemCount("minecraft:stone", 2), new ItemCount("minecraft:coal", 1)),
+        sent.items());
+  }
+
+  private static ContainerContents contents(String blockId, Place place, StoredItem item) {
+    return new ContainerContents(TIME, List.of(place), blockId, List.of(item));
+  }
+
   private static Journal sampleJournal() {
     final var journal = new Journal();
     journal.apply(time(BASE_DIMENSION, BASE_CHUNK, 4800));
@@ -129,7 +176,7 @@ class PlaceDetailsTest {
   }
 
   private static List<FavoritePlace> favorites(Journal journal) {
-    return FavoritePlaces.findFavorites(journal.chunkSeconds(), journal.containers());
+    return FavoritePlaces.findFavorites(journal.chunkSeconds(), journal.playersContainers());
   }
 
   // At the base, or at chunk 0 when x is 0.

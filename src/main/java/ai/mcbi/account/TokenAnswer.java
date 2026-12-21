@@ -5,7 +5,9 @@ import java.util.Optional;
 
 // The answer to one POST /api/mod/token.
 public sealed interface TokenAnswer {
-  record Approved(Credentials credentials) implements TokenAnswer {}
+  // isWorldHistoryOn is whether the player turned on "Back up your worlds to mcbi.ai" while
+  // approving the code.
+  record Approved(Credentials credentials, boolean isWorldHistoryOn) implements TokenAnswer {}
 
   record Pending() implements TokenAnswer {}
 

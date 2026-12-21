@@ -4,6 +4,7 @@ import ai.mcbi.Mcbi;
 import ai.mcbi.access.FeatureAccess;
 import ai.mcbi.ask.WorldAction;
 import ai.mcbi.config.ConfigState;
+import ai.mcbi.journal.Death;
 import ai.mcbi.journal.Journal;
 import ai.mcbi.journal.JournalCommand;
 import ai.mcbi.journal.JournalStore;
@@ -83,7 +84,15 @@ public final class WorldAnswers {
       say(notAllowed());
       return;
     }
-    answer(open -> DeathAnswer.describeLastDeath(open.journal().deaths(), Instant.now()));
+    answer(open -> DeathAnswer.describeLastDeath(shownDeaths(open.journal()), Instant.now()));
+  }
+
+  // On a server the recorded cause can be that of an earlier hit, so it is not shown.
+  private static List<Death> shownDeaths(Journal journal) {
+    if (journal.isSinglePlayer()) {
+      return journal.deaths();
+    }
+    return journal.deaths().stream().map(Death::withoutCause).toList();
   }
 
   public void showPlaces() {

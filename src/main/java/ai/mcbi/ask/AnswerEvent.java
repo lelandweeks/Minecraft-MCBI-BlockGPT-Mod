@@ -7,7 +7,13 @@ public sealed interface AnswerEvent {
 
   record Text(String text) implements AnswerEvent {}
 
+  // The text is whole; an event for its pictures may still come.
+  record TextEnd() implements AnswerEvent {}
+
   record End() implements AnswerEvent {}
+
+  // mcbi.ai draws pictures or tables with the answer, which chat cannot show.
+  record Pictures() implements AnswerEvent {}
 
   record Error(String code) implements AnswerEvent {}
 

@@ -6,6 +6,7 @@ import ai.mcbi.config.ConfigState;
 import ai.mcbi.journal.JournalStatus;
 import ai.mcbi.journal.JournalStore;
 import ai.mcbi.port.ClientGameCalls;
+import ai.mcbi.sync.WorldSync;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.time.Duration;
 import java.util.Optional;
@@ -30,13 +31,14 @@ public final class Settings {
   private final ConfigState config;
   private final JournalStore store;
   private final AccountLink account;
+  private final WorldSync sync;
   private final KeyMapping openKey;
 
-  public Settings(
-      ConfigState config, JournalStore store, AccountLink account, KeyMapping.Category keys) {
-    this.config = config;
-    this.store = store;
-    this.account = account;
+  public Settings(Sources sources, KeyMapping.Category keys) {
+    this.config = sources.config();
+    this.store = sources.store();
+    this.account = sources.account();
+    this.sync = sources.sync();
     this.openKey =
         new KeyMapping("key.mcbi.open_settings", InputConstants.UNKNOWN.getValue(), keys);
   }
@@ -45,6 +47,7 @@ public final class Settings {
     ClientGameCalls.registerKey(openKey);
     ClientTickEvents.END_CLIENT_TICK.register(this::tick);
     account.listen(Settings::showAccountChange);
+    sync.listen(Settings::showSyncChange);
     registered = Optional.of(this);
   }
 
@@ -66,7 +69,12 @@ public final class Settings {
   }
 
   private SettingsScreen create(Optional<Screen> parent) {
-    final var screen = new SettingsScreen(parent, config.readFile(), this::save, account);
+    final var screen =
+        new SettingsScreen(
+            parent,
+            config.readFile(),
+            this::save,
+            new SettingsScreen.Sources(config, account, sync));
     if (config.current().isJournalEnabled()) {
       showWorldCountsWhenKnown(screen);
     }
@@ -100,6 +108,16 @@ public final class Settings {
     });
   }
 
+  // Runs on the sync thread.
+  private static void showSyncChange() {
+    Minecraft.getInstance()
+        .execute(() -> {
+          if (ClientGameCalls.screen().orElse(null) instanceof SettingsScreen screen) {
+            screen.showSyncChange();
+          }
+        });
+  }
+
   // A toast, not chat, since the screen may have been opened from the title screen.
   private void save(Config changed) {
     if (!config.change(changed)) {
@@ -110,4 +128,7 @@ public final class Settings {
           Component.translatable("mcbi.settings.save_failed"));
     }
   }
+
+  public record Sources(
+      ConfigState config, JournalStore store, AccountLink account, WorldSync sync) {}
 }

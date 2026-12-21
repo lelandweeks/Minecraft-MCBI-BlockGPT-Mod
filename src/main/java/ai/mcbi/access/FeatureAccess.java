@@ -13,6 +13,6 @@ public final class FeatureAccess {
   }
 
   public boolean isAllowed() {
-    return !accountState.isAccountsRequired() || accountState.isSignedIn();
+    return !accountState.isLinkRequired() || accountState.isSignedIn();
   }
 }

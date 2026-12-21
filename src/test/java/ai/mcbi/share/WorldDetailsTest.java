@@ -6,6 +6,7 @@ import ai.mcbi.port.TestRegistries;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.SharedConstants;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
@@ -48,7 +49,7 @@ class WorldDetailsTest {
 
     assertEquals(
         "{\"game_version\":\"26.4\",\"dimension\":\"minecraft:overworld\","
-            + "\"biome\":\"minecraft:plains\",\"held_item\":\"minecraft:iron_pickaxe\","
+            + "\"position\":{\"x\":120,\"y\":64,\"z\":-30},\"biome\":\"minecraft:plains\",\"held_item\":\"minecraft:iron_pickaxe\","
             + "\"inventory\":[{\"id\":\"minecraft:cobblestone\",\"count\":128},"
             + "{\"id\":\"minecraft:iron_pickaxe\",\"count\":1},"
             + "{\"id\":\"minecraft:shulker_box\",\"count\":1}]}",
@@ -60,7 +61,7 @@ class WorldDetailsTest {
     assertEquals(Optional.empty(), ItemCounts.itemId(ItemStack.EMPTY));
     assertEquals(
         "{\"game_version\":\"26.4\",\"dimension\":\"minecraft:overworld\","
-            + "\"biome\":\"minecraft:plains\",\"inventory\":[]}",
+            + "\"position\":{\"x\":120,\"y\":64,\"z\":-30},\"biome\":\"minecraft:plains\",\"inventory\":[]}",
         details(ItemStack.EMPTY, List.of()).toJson().toString());
   }
 
@@ -68,6 +69,7 @@ class WorldDetailsTest {
     return new WorldDetails(
         "26.4",
         "minecraft:overworld",
+        new BlockPos(120, 64, -30),
         Optional.of("minecraft:plains"),
         ItemCounts.itemId(held),
         ItemCounts.addUp(inventory));

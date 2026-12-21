@@ -6,8 +6,15 @@ public final class UserAgent {
 
   private UserAgent() {}
 
-  // mcbi.ai reads the mod version from this text to choose which answers the mod can take.
-  public static String forVersion(String version) {
-    return "MCBI-BlockGPT/" + version + " (Minecraft Fabric mod; +" + SOURCE_URL + ")";
+  // mcbi.ai chooses which answers the mod can take by its version, and shows a player the Minecraft
+  // version of each linked mod. The mod version names only a release line.
+  public static String forVersions(String modVersion, String minecraftVersion) {
+    return "MCBI-BlockGPT/"
+        + modVersion
+        + " (Minecraft "
+        + minecraftVersion
+        + "; Fabric mod; +"
+        + SOURCE_URL
+        + ")";
   }
 }

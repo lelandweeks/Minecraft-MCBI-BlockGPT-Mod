@@ -19,7 +19,8 @@ public final class SettingsDraft {
     current = row.press().apply(current);
   }
 
-  public void turnSharingOff() {
-    current = current.withSharingWorldDetails(false);
+  // The switch changes outside the screen when the player links or unlinks while it is open.
+  public void takeWorldHistory(boolean isOn) {
+    current = current.withWorldHistoryOn(isOn);
   }
 }

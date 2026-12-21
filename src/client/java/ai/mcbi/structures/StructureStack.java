@@ -62,7 +62,7 @@ public final class StructureStack {
   private int ticksSinceScan;
   private List<DrawnLine> lines = List.of();
   private int chatOffset;
-  private boolean hasSaidAccountNeeded;
+  private boolean hasSaidLinkNeeded;
 
   public StructureStack(
       ConfigState config, StructureNames names, FeatureAccess access, KeyMapping.Category keys) {
@@ -117,7 +117,7 @@ public final class StructureStack {
     }
     if (!access.isAllowed()) {
       clear();
-      sayAccountNeededOnce(minecraft);
+      sayLinkNeededOnce(minecraft);
       return;
     }
     chatOffset = ClientGameCalls.chat().isChatFocused() ? chatHeight(minecraft) : 0;
@@ -150,13 +150,13 @@ public final class StructureStack {
   }
 
   // Once per game session, so a refused stack does not fill chat.
-  private void sayAccountNeededOnce(Minecraft minecraft) {
-    if (hasSaidAccountNeeded) {
+  private void sayLinkNeededOnce(Minecraft minecraft) {
+    if (hasSaidLinkNeeded) {
       return;
     }
-    hasSaidAccountNeeded = true;
+    hasSaidLinkNeeded = true;
     ClientGameCalls.showInChat(
-        Component.translatable("mcbi.structure_stack.needs_account").withStyle(ChatFormatting.RED));
+        Component.translatable("mcbi.access.not_allowed").withStyle(ChatFormatting.RED));
   }
 
   private void clear() {

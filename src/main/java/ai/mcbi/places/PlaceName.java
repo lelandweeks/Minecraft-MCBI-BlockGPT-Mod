@@ -13,7 +13,7 @@ public record PlaceName(String name, PlaceKind kind) {
       Pattern.compile("[\\p{L}\\p{Nd} '-]{1," + NAME_MAX_CHARS + "}");
 
   // Empty unless both name and kind are ones the mod shows.
-  static Optional<PlaceName> read(JsonObject object) {
+  public static Optional<PlaceName> read(JsonObject object) {
     final Optional<String> name =
         stringField(object, "name").filter(text -> NAME.matcher(text).matches() && !text.isBlank());
     final Optional<PlaceKind> kind = stringField(object, "kind").flatMap(PlaceKind::fromId);
@@ -23,7 +23,7 @@ public record PlaceName(String name, PlaceKind kind) {
     return Optional.of(new PlaceName(name.get(), kind.get()));
   }
 
-  void writeTo(JsonObject object) {
+  public void writeTo(JsonObject object) {
     object.addProperty("name", name);
     object.addProperty("kind", kind.id());
   }

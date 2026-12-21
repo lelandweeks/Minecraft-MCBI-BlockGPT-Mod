@@ -12,7 +12,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -66,10 +65,10 @@ class SettingsListTest {
   }
 
   @Test
-  void aSignOutWhileTheScreenIsOpenLeavesSharingOffOnDone() {
+  void unlinkingWhileTheScreenIsOpenLeavesTheHistoryOffOnDone() {
     final var draft = new SettingsDraft(new Config(false, Corner.UPPER_LEFT, true, true));
 
-    draft.turnSharingOff();
+    draft.takeWorldHistory(false);
 
     assertEquals(new Config(false, Corner.UPPER_LEFT, true, false), draft.current());
   }
@@ -97,7 +96,7 @@ class SettingsListTest {
   }
 
   private static List<SettingRow.Value> valueRows() {
-    return Stream.concat(SettingsList.SECTIONS.stream(), Stream.of(SettingsList.SIGNED_IN_ACCOUNT))
+    return SettingsList.LINKED.stream()
         .flatMap(section -> section.rows().stream())
         .filter(row -> row instanceof SettingRow.Value)
         .map(row -> (SettingRow.Value) row)

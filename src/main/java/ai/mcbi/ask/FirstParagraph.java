@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 
 // Cuts paragraphs as paragraphs() in apps/web/lib/oracle-answer.ts does.
 public final class FirstParagraph {
-  private static final Pattern LIST_ITEM = Pattern.compile("^\\s*(?:[-*]|\\d+\\.)\\s+(.*)$");
+  static final Pattern LIST_ITEM = Pattern.compile("^\\s*(?:[-*]|\\d+\\.)\\s+(.*)$");
   // Matches a line that is still arriving as soon as it shows a list item.
   private static final Pattern LIST_ITEM_START = Pattern.compile("^\\s*(?:[-*]|\\d+\\.)\\s");
 

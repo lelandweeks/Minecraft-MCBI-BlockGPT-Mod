@@ -3,6 +3,7 @@ package ai.mcbi.account;
 import ai.mcbi.Mcbi;
 import ai.mcbi.answers.ChatComponents;
 import ai.mcbi.answers.ChatText;
+import ai.mcbi.config.ConfigState;
 import ai.mcbi.port.ClientGameCalls;
 import java.net.URI;
 import java.time.Duration;
@@ -15,8 +16,10 @@ import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.util.Util;
 
-// Signs in to and out of an MCBI account, and checks the switch and the saved token at startup.
+// Signs in to and out of an MCBI account, and at startup reads whether the world features need a
+// link and checks the saved token.
 // Client thread only; the requests run on their own threads.
 public final class AccountLink {
   // Chosen: twice the game's usual 5 s, since the message runs to several lines.
@@ -26,13 +29,15 @@ public final class AccountLink {
 
   private final AccountClient client;
   private final AccountState state;
+  private final ConfigState config;
   private final SignInPolling polling;
   private final Unlinking unlinking;
   private boolean isSigningIn;
 
-  public AccountLink(AccountClient client, AccountState state) {
+  public AccountLink(AccountClient client, AccountState state, ConfigState config) {
     this.client = client;
     this.state = state;
+    this.config = config;
     this.polling = new SignInPolling(client::collectToken, new SystemWaitClock());
     this.unlinking = new Unlinking(client::unlink, new SystemWaitClock());
   }
@@ -41,15 +46,11 @@ public final class AccountLink {
     ClientLifecycleEvents.CLIENT_STARTED.register(this::checkAtStartup);
   }
 
-  public boolean isAccountsRequired() {
-    return state.isAccountsRequired();
-  }
-
   public Optional<String> handle() {
     return state.credentials().map(Credentials::handle);
   }
 
-  // listener runs after each change to the account or the switch.
+  // listener runs after each change to the account or to whether a link is required.
   public void listen(Runnable listener) {
     state.listen(listener);
   }
@@ -91,6 +92,11 @@ public final class AccountLink {
     }
   }
 
+  // Empty while not linked, or when the development address could let others read the token.
+  public Optional<String> token() {
+    return state.credentials().filter(linked -> client.canSendSecrets()).map(Credentials::token);
+  }
+
   // Signs out after mcbi.ai answered 401 to a request that carried token. Any thread.
   public void tokenRefused(String token) {
     Minecraft.getInstance().execute(() -> applyCheck(token, new AccountCheck.TokenInvalid()));
@@ -101,11 +107,11 @@ public final class AccountLink {
     Thread.ofVirtual().name("mcbi-account-startup").start(() -> runStartupChecks(minecraft, token));
   }
 
-  // Runs on the startup thread. When mcbi.ai cannot answer, the saved switch stays in use.
+  // Runs on the startup thread. When mcbi.ai cannot answer, its last saved answer stays in use.
   private void runStartupChecks(Minecraft minecraft, Optional<String> token) {
     client
-        .fetchAccountsRequired()
-        .ifPresent(isRequired -> minecraft.execute(() -> state.changeAccountsRequired(isRequired)));
+        .fetchLinkRequired()
+        .ifPresent(isRequired -> minecraft.execute(() -> state.changeLinkRequired(isRequired)));
     if (token.isEmpty()) {
       return;
     }
@@ -151,12 +157,22 @@ public final class AccountLink {
 
   // Runs on the sign-in thread.
   private SignInOutcome signInOutcome() {
-    return switch (client.startLink()) {
+    return switch (client.startLink(operatingSystem())) {
       case LinkAnswer.Started started -> {
         Minecraft.getInstance().execute(() -> showCode(started.code()));
         yield polling.poll(started.code());
       }
       case LinkAnswer.Failed failed -> new SignInOutcome.Failed(failed.failure());
+    };
+  }
+
+  // Empty on a system mcbi.ai has no name for.
+  private static Optional<String> operatingSystem() {
+    return switch (Util.getPlatform()) {
+      case OSX -> Optional.of("macos");
+      case WINDOWS -> Optional.of("windows");
+      case LINUX -> Optional.of("linux");
+      case SOLARIS, UNKNOWN -> Optional.empty();
     };
   }
 
@@ -187,13 +203,16 @@ public final class AccountLink {
   private void finishSignIn(SignInOutcome outcome) {
     isSigningIn = false;
     switch (outcome) {
-      case SignInOutcome.SignedIn signedIn -> keepSignIn(signedIn.credentials());
+      case SignInOutcome.SignedIn signedIn -> keepSignIn(signedIn);
       case SignInOutcome.Failed failed ->
           sayError(Component.translatable(failed.failure().langKey()));
     }
   }
 
-  private void keepSignIn(Credentials credentials) {
+  private void keepSignIn(SignInOutcome.SignedIn signedIn) {
+    final Credentials credentials = signedIn.credentials();
+    // Before the account changes, so an open settings screen shows both together.
+    config.change(config.current().withWorldHistoryOn(signedIn.isWorldHistoryOn()));
     final boolean hasSaved = state.signIn(credentials);
     say(Component.translatable("mcbi.account.signed_in", credentials.handle()));
     if (!hasSaved) {

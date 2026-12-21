@@ -1,6 +1,7 @@
 package ai.mcbi.journal;
 
 import ai.mcbi.Mcbi;
+import ai.mcbi.places.PlaceName;
 import ai.mcbi.structures.EndCityShips;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -15,20 +16,34 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 
 // Lines of events.jsonl and the state.json file, described in docs/journal-format.md; change both
 // together.
 public final class JournalFile {
-  public static final int SCHEMA_VERSION = 5;
+  public static final int SCHEMA_VERSION = 6;
   // No released mod wrote version 1.
   private static final int OLDEST_SCHEMA_VERSION = 2;
   // A version 2 journal has no chunk_time events and no chunk_seconds.
   private static final int CHUNK_TIME_SCHEMA_VERSION = 3;
   // An End City in a version 2 or 3 journal has no has_ship.
   private static final int SHIP_SCHEMA_VERSION = 4;
-  // A version 4 journal has no structure_located events and no located_structures.
+  // A version 4 journal has no structure_located, world, trail or favorite_place events, and no
+  // located_structures, world or favorite_places.
   private static final int LOCATED_SCHEMA_VERSION = 5;
+  private static final Set<String> ADDED_IN_VERSION_5 =
+      Set.of("structure_located", "world", "trail", "favorite_place");
+  // A version 5 journal has none of these events, and no villager_trades, placed_containers or
+  // filled_containers.
+  private static final int SESSION_SCHEMA_VERSION = 6;
+  private static final Set<String> ADDED_IN_VERSION_6 =
+      Set.of(
+          "session_start",
+          "session_end",
+          "villager_trades",
+          "container_placed",
+          "container_filled");
 
   private static final String CHUNK_LOADED = "chunk_loaded";
   private static final String STRUCTURE_SEEN = "structure_seen";
@@ -39,11 +54,62 @@ public final class JournalFile {
   private static final String CONTAINER_GONE = "container_gone";
   private static final String ENDER_CHEST_SEEN = "ender_chest_seen";
   private static final String CHUNK_TIME = "chunk_time";
+  private static final String WORLD = "world";
+  private static final String TRAIL = "trail";
+  private static final String FAVORITE_PLACE = "favorite_place";
+  private static final String SESSION_START = "session_start";
+  private static final String SESSION_END = "session_end";
+  private static final String VILLAGER_TRADES = "villager_trades";
+  private static final String CONTAINER_PLACED = "container_placed";
+  private static final String CONTAINER_FILLED = "container_filled";
+
+  // The lines that may leave this computer, once the player lets them. Never containers, whose
+  // they are, items or the ender chest.
+  private static final Set<String> SYNCED_TYPES =
+      Set.of(
+          CHUNK_LOADED,
+          STRUCTURE_SEEN,
+          STRUCTURE_LOCATED,
+          DEATH,
+          PORTAL_TRIP,
+          CHUNK_TIME,
+          TRAIL,
+          FAVORITE_PLACE,
+          SESSION_START,
+          SESSION_END,
+          VILLAGER_TRADES);
 
   private JournalFile() {}
 
+  public static boolean isSynced(JsonObject line) {
+    return SYNCED_TYPES.contains(string(line, "type"));
+  }
+
+  // Throws JsonParseException when the line is not of a synced type or not one this version reads.
+  public static JournalEvent readSynced(JsonObject line) {
+    final int version = integer(line, "schema_version");
+    if (version < OLDEST_SCHEMA_VERSION || version > SCHEMA_VERSION) {
+      throw new JsonParseException("unknown schema_version " + version);
+    }
+    if (!isSynced(line)) {
+      throw new JsonParseException("a line of a type that is not synced");
+    }
+    return syncedEvent(line, version);
+  }
+
+  // A line another computer recorded.
+  public static String mergedLine(DeviceEvent merged, int dataVersion) {
+    final JsonObject line = lineObject(merged.event(), dataVersion);
+    line.addProperty("device_id", merged.deviceId());
+    return line.toString();
+  }
+
   // One line of events.jsonl, without its line break.
   public static String eventLine(JournalEvent event, int dataVersion) {
+    return lineObject(event, dataVersion).toString();
+  }
+
+  private static JsonObject lineObject(JournalEvent event, int dataVersion) {
     final var line = new JsonObject();
     line.addProperty("schema_version", SCHEMA_VERSION);
     line.addProperty("data_version", dataVersion);
@@ -51,7 +117,7 @@ public final class JournalFile {
     for (Map.Entry<String, JsonElement> field : body(event).entrySet()) {
       line.add(field.getKey(), field.getValue());
     }
-    return line.toString();
+    return line;
   }
 
   // eventCount is how many lines of events.jsonl the state reflects.
@@ -68,6 +134,12 @@ public final class JournalFile {
     root.add("containers", arrayOf(journal.containers(), JournalFile::container));
     journal.enderChest().ifPresent(contents -> root.add("ender_chest", enderChest(contents)));
     root.add("chunk_seconds", arrayOf(journal.chunkSeconds(), JournalFile::chunkSeconds));
+    root.add("favorite_places", arrayOf(journal.namedPlaces(), JournalFile::namedPlace));
+    root.add("villager_trades", arrayOf(journal.villagerTrades(), JournalFile::villagerTrades));
+    root.add(
+        "placed_containers", arrayOf(journal.placedContainers(), JournalFile::containerPlaced));
+    root.add("filled_containers", arrayOf(journal.filledContainers(), JournalFile::place));
+    journal.world().ifPresent(world -> root.add("world", world(world)));
     return new GsonBuilder().setPrettyPrinting().create().toJson(root);
   }
 
@@ -119,6 +191,14 @@ public final class JournalFile {
       case ContainerGone gone -> CONTAINER_GONE;
       case EnderChestContents contents -> ENDER_CHEST_SEEN;
       case ChunkTime time -> CHUNK_TIME;
+      case WorldRecord world -> WORLD;
+      case TrailPoint point -> TRAIL;
+      case NamedPlace place -> FAVORITE_PLACE;
+      case SessionStart start -> SESSION_START;
+      case SessionEnd end -> SESSION_END;
+      case VillagerTrades trades -> VILLAGER_TRADES;
+      case ContainerPlaced placed -> CONTAINER_PLACED;
+      case ContainerFilled filled -> CONTAINER_FILLED;
     };
   }
 
@@ -133,6 +213,14 @@ public final class JournalFile {
       case ContainerGone gone -> containerGone(gone);
       case EnderChestContents contents -> enderChest(contents);
       case ChunkTime time -> chunkTime(time);
+      case WorldRecord world -> world(world);
+      case TrailPoint point -> trailPoint(point);
+      case NamedPlace place -> namedPlace(place);
+      case SessionStart start -> timed(start);
+      case SessionEnd end -> sessionEnd(end);
+      case VillagerTrades trades -> villagerTrades(trades);
+      case ContainerPlaced placed -> containerPlaced(placed);
+      case ContainerFilled filled -> containerFilled(filled);
     };
   }
 
@@ -142,20 +230,37 @@ public final class JournalFile {
     if (CHUNK_TIME.equals(type) && schemaVersion < CHUNK_TIME_SCHEMA_VERSION) {
       throw new JsonParseException(CHUNK_TIME + " in a schema_version " + schemaVersion + " line");
     }
-    if (STRUCTURE_LOCATED.equals(type) && schemaVersion < LOCATED_SCHEMA_VERSION) {
-      throw new JsonParseException(
-          STRUCTURE_LOCATED + " in a schema_version " + schemaVersion + " line");
+    final boolean isTooEarly =
+        (ADDED_IN_VERSION_5.contains(type) && schemaVersion < LOCATED_SCHEMA_VERSION)
+            || (ADDED_IN_VERSION_6.contains(type) && schemaVersion < SESSION_SCHEMA_VERSION);
+    if (isTooEarly) {
+      throw new JsonParseException(type + " in a schema_version " + schemaVersion + " line");
     }
+    return switch (type) {
+      case CONTAINER_SEEN -> readContainer(line, dataVersion, items);
+      case CONTAINER_GONE -> readContainerGone(line);
+      case ENDER_CHEST_SEEN -> readEnderChest(line, dataVersion, items);
+      case CONTAINER_PLACED -> readContainerPlaced(line);
+      case CONTAINER_FILLED -> new ContainerFilled(instant(line, "time"), readPlaces(line));
+      case WORLD -> readWorld(line);
+      default -> syncedEvent(line, schemaVersion);
+    };
+  }
+
+  private static JournalEvent syncedEvent(JsonObject line, int schemaVersion) {
+    final String type = string(line, "type");
     return switch (type) {
       case CHUNK_LOADED -> readChunk(line);
       case STRUCTURE_SEEN -> readStructure(line, schemaVersion);
       case STRUCTURE_LOCATED -> readLocated(line);
       case DEATH -> readDeath(line);
       case PORTAL_TRIP -> readPortalTrip(line);
-      case CONTAINER_SEEN -> readContainer(line, dataVersion, items);
-      case CONTAINER_GONE -> readContainerGone(line);
-      case ENDER_CHEST_SEEN -> readEnderChest(line, dataVersion, items);
       case CHUNK_TIME -> readChunkTime(line);
+      case TRAIL -> new TrailPoint(instant(line, "time"), readPlace(object(line, "place")));
+      case FAVORITE_PLACE -> readNamedPlace(line);
+      case SESSION_START -> new SessionStart(instant(line, "time"));
+      case SESSION_END -> new SessionEnd(instant(line, "time"), countField(line, "paused_seconds"));
+      case VILLAGER_TRADES -> readVillagerTrades(line);
       default -> throw new JsonParseException("unknown event type " + type);
     };
   }
@@ -179,6 +284,10 @@ public final class JournalFile {
       }
       list(root, "deaths", JournalFile::readDeath).forEach(journal::apply);
       list(root, "portal_trips", JournalFile::readPortalTrip).forEach(journal::apply);
+      // Before the containers, since placing one ends the record of what stood there.
+      if (version >= SESSION_SCHEMA_VERSION) {
+        list(root, "placed_containers", JournalFile::readContainerPlaced).forEach(journal::apply);
+      }
       list(root, "containers", object -> readContainer(object, dataVersion, items))
           .forEach(journal::apply);
       if (root.has("ender_chest")) {
@@ -186,6 +295,17 @@ public final class JournalFile {
       }
       if (version >= CHUNK_TIME_SCHEMA_VERSION) {
         journal.addSeconds(list(root, "chunk_seconds", JournalFile::readChunkSeconds));
+      }
+      if (root.has("favorite_places")) {
+        list(root, "favorite_places", JournalFile::readNamedPlace).forEach(journal::apply);
+      }
+      if (version >= SESSION_SCHEMA_VERSION) {
+        list(root, "villager_trades", JournalFile::readVillagerTrades).forEach(journal::apply);
+        list(root, "filled_containers", JournalFile::readPlace)
+            .forEach(place -> journal.apply(new ContainerFilled(Instant.EPOCH, List.of(place))));
+      }
+      if (root.has("world")) {
+        journal.apply(readWorld(object(root, "world")));
       }
       return new JournalRead.Loaded(journal, integer(root, "event_count"));
     } catch (JsonParseException exception) {
@@ -293,6 +413,89 @@ public final class JournalFile {
     object.addProperty("x", chunk.chunk().x());
     object.addProperty("z", chunk.chunk().z());
     object.addProperty("seconds", chunk.seconds());
+    return object;
+  }
+
+  // The seed is text because a JSON number cannot hold every 64-bit seed exactly.
+  private static JsonObject world(WorldRecord changed) {
+    final WorldInfo world = changed.world();
+    final JsonObject object = timed(changed);
+    object.addProperty("world_id", world.id());
+    object.addProperty("name", world.name());
+    object.addProperty("kind", world.kind().journalName());
+    object.addProperty("game_version", world.gameVersion());
+    world.seed().ifPresent(seed -> object.addProperty("seed", seed.toString()));
+    object.addProperty("device_id", changed.deviceId());
+    return object;
+  }
+
+  private static JsonObject trailPoint(TrailPoint point) {
+    final JsonObject object = timed(point);
+    object.add("place", place(point.place()));
+    return object;
+  }
+
+  private static JsonObject namedPlace(NamedPlace place) {
+    final JsonObject object = timed(place);
+    object.addProperty("dimension", place.chunk().dimension());
+    object.addProperty("x", place.chunk().x());
+    object.addProperty("z", place.chunk().z());
+    place.name().writeTo(object);
+    return object;
+  }
+
+  private static JsonObject sessionEnd(SessionEnd end) {
+    final JsonObject object = timed(end);
+    object.addProperty("paused_seconds", end.pausedSeconds());
+    return object;
+  }
+
+  private static JsonObject villagerTrades(VillagerTrades trades) {
+    final JsonObject object = timed(trades);
+    object.addProperty("villager_id", trades.villagerId());
+    object.addProperty("profession", trades.profession());
+    object.addProperty("level", trades.level());
+    object.add("place", place(trades.place()));
+    object.add("offers", arrayOf(trades.offers(), JournalFile::tradeOffer));
+    return object;
+  }
+
+  private static JsonObject tradeOffer(TradeOffer offer) {
+    final JsonObject object = new JsonObject();
+    object.add("costs", arrayOf(offer.costs(), JournalFile::tradeItem));
+    object.add("gives", tradeItem(offer.gives()));
+    object.add("enchantments", arrayOf(offer.enchantments(), JournalFile::tradeEnchantment));
+    object.addProperty("uses", offer.uses());
+    object.addProperty("max_uses", offer.maxUses());
+    object.addProperty("sold_out", offer.isSoldOut());
+    return object;
+  }
+
+  private static JsonObject tradeItem(TradeItem item) {
+    final JsonObject object = new JsonObject();
+    object.addProperty("id", item.id());
+    object.addProperty("count", item.count());
+    return object;
+  }
+
+  private static JsonObject tradeEnchantment(TradeEnchantment enchantment) {
+    final JsonObject object = new JsonObject();
+    object.addProperty("id", enchantment.id());
+    object.addProperty("level", enchantment.level());
+    return object;
+  }
+
+  private static JsonObject containerPlaced(ContainerPlaced placed) {
+    final JsonObject object = timed(placed);
+    object.add("place", place(placed.place()));
+    placed.otherHalf().ifPresent(half -> object.add("other_half", place(half)));
+    object.addProperty("block", placed.blockId());
+    return object;
+  }
+
+  private static JsonObject containerFilled(ContainerFilled filled) {
+    final JsonObject object = timed(filled);
+    object.add("places", arrayOf(filled.places(), JournalFile::place));
     return object;
   }
 
@@ -420,6 +623,83 @@ public final class JournalFile {
     return new ChunkSeconds(
         new ChunkPosition(string(object, "dimension"), integer(object, "x"), integer(object, "z")),
         seconds);
+  }
+
+  private static WorldRecord readWorld(JsonObject object) {
+    final String kind = string(object, "kind");
+    return new WorldRecord(
+        instant(object, "time"),
+        string(object, "device_id"),
+        new WorldInfo(
+            string(object, "world_id"),
+            WorldKind.fromJournalName(kind)
+                .orElseThrow(() -> new JsonParseException("unknown kind " + kind)),
+            string(object, "name"),
+            string(object, "game_version"),
+            optionalString(object, "seed").map(JournalFile::seed)));
+  }
+
+  private static long seed(String text) {
+    try {
+      return Long.parseLong(text);
+    } catch (NumberFormatException exception) {
+      throw new JsonParseException("seed is not a whole number");
+    }
+  }
+
+  private static NamedPlace readNamedPlace(JsonObject object) {
+    return new NamedPlace(
+        instant(object, "time"),
+        new ChunkPosition(string(object, "dimension"), integer(object, "x"), integer(object, "z")),
+        PlaceName.read(object)
+            .orElseThrow(() -> new JsonParseException("name or kind is not one the mod shows")));
+  }
+
+  private static ContainerPlaced readContainerPlaced(JsonObject object) {
+    return new ContainerPlaced(
+        instant(object, "time"),
+        readPlace(object(object, "place")),
+        object.has("other_half")
+            ? Optional.of(readPlace(object(object, "other_half")))
+            : Optional.empty(),
+        string(object, "block"));
+  }
+
+  private static VillagerTrades readVillagerTrades(JsonObject object) {
+    return new VillagerTrades(
+        instant(object, "time"),
+        string(object, "villager_id"),
+        string(object, "profession"),
+        countField(object, "level"),
+        readPlace(object(object, "place")),
+        list(object, "offers", JournalFile::readTradeOffer));
+  }
+
+  private static TradeOffer readTradeOffer(JsonObject object) {
+    return new TradeOffer(
+        list(object, "costs", JournalFile::readTradeItem),
+        readTradeItem(object(object, "gives")),
+        list(
+            object,
+            "enchantments",
+            enchantment ->
+                new TradeEnchantment(string(enchantment, "id"), countField(enchantment, "level"))),
+        countField(object, "uses"),
+        countField(object, "max_uses"),
+        optionalBoolean(object, "sold_out")
+            .orElseThrow(() -> new JsonParseException("sold_out is missing")));
+  }
+
+  private static TradeItem readTradeItem(JsonObject object) {
+    return new TradeItem(string(object, "id"), countField(object, "count"));
+  }
+
+  private static int countField(JsonObject object, String name) {
+    final int count = integer(object, name);
+    if (count < 0) {
+      throw new JsonParseException(name + " is below 0");
+    }
+    return count;
   }
 
   private static List<Place> readPlaces(JsonObject object) {

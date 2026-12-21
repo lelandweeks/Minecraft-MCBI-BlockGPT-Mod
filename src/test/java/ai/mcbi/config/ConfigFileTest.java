@@ -27,11 +27,11 @@ class ConfigFileTest {
   }
 
   @Test
-  void sharingWorldDetailsIsReadAndIsOffWhenMissing() throws IOException {
-    assertTrue(load("{\"share_world_details\": true}").isSharingWorldDetails());
-    assertFalse(load("{\"share_world_details\": false}").isSharingWorldDetails());
-    assertFalse(load("{}").isSharingWorldDetails());
-    assertFalse(load("{\"share_world_details\": \"true\"}").isSharingWorldDetails());
+  void theWorldHistoryIsReadAndIsOffWhenMissing() throws IOException {
+    assertTrue(load("{\"world_history\": true}").isWorldHistoryOn());
+    assertFalse(load("{\"world_history\": false}").isWorldHistoryOn());
+    assertFalse(load("{}").isWorldHistoryOn());
+    assertFalse(load("{\"world_history\": \"true\"}").isWorldHistoryOn());
   }
 
   @Test

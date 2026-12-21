@@ -16,13 +16,14 @@ import java.util.regex.Pattern;
 // Reads the answers of mcbi.ai's /api/mod/ endpoints. Never logs a body, which can hold a secret.
 public final class AccountJson {
   // Field names as mcbi.ai sends them; config/mcbi-account.json keeps the same names.
-  static final String ACCOUNTS_REQUIRED = "accounts_required";
+  static final String LINK_REQUIRED = "mod_features_need_link";
   static final String TOKEN = "token";
   static final String HANDLE = "handle";
   private static final String DEVICE_CODE = "device_code";
   private static final String USER_CODE = "user_code";
   private static final String VERIFICATION_URL_COMPLETE = "verification_url_complete";
   private static final String EXPIRES_IN = "expires_in";
+  private static final String WORLD_HISTORY = "world_history";
   private static final String INTERVAL = "interval";
   private static final String ERROR = "error";
 
@@ -62,7 +63,7 @@ public final class AccountJson {
 
   // GET /api/mod/settings. Empty when the answer cannot be read.
   public static Optional<Boolean> parseSettings(int status, String body) {
-    final Optional<Boolean> isRequired = parseObject(body).flatMap(AccountJson::accountsRequired);
+    final Optional<Boolean> isRequired = parseObject(body).flatMap(AccountJson::linkRequired);
     if (status != HTTP_OK || isRequired.isEmpty()) {
       Mcbi.LOGGER.warn("Could not read mcbi.ai's mod settings: {} {}", status, errorName(body));
       return Optional.empty();
@@ -88,8 +89,7 @@ public final class AccountJson {
   public static TokenAnswer parseToken(int status, String body, Optional<Duration> retryAfter) {
     if (status == HTTP_OK) {
       return parseObject(body)
-          .flatMap(AccountJson::credentials)
-          .<TokenAnswer>map(TokenAnswer.Approved::new)
+          .flatMap(AccountJson::approved)
           .orElseGet(AccountJson::unreadableToken);
     }
     if (status == AccountFailure.HTTP_TOO_MANY_REQUESTS) {
@@ -144,8 +144,8 @@ public final class AccountJson {
         .orElse("(no error name)");
   }
 
-  static Optional<Boolean> accountsRequired(JsonObject object) {
-    return booleanField(object, ACCOUNTS_REQUIRED);
+  static Optional<Boolean> linkRequired(JsonObject object) {
+    return booleanField(object, LINK_REQUIRED);
   }
 
   static Optional<Credentials> credentials(JsonObject object) {
@@ -181,6 +181,12 @@ public final class AccountJson {
             url.get(),
             Duration.ofSeconds(expiresIn.get()),
             Duration.ofSeconds(interval.get())));
+  }
+
+  private static Optional<TokenAnswer> approved(JsonObject object) {
+    final boolean isWorldHistoryOn = booleanField(object, WORLD_HISTORY).orElse(false);
+    return credentials(object)
+        .map(credentials -> new TokenAnswer.Approved(credentials, isWorldHistoryOn));
   }
 
   private static TokenAnswer unreadableToken() {

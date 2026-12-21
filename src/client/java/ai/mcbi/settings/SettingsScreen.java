@@ -4,7 +4,9 @@ import ai.mcbi.account.AccountLink;
 import ai.mcbi.answers.ChatComponents;
 import ai.mcbi.answers.ChatText;
 import ai.mcbi.config.Config;
+import ai.mcbi.config.ConfigState;
 import ai.mcbi.port.ClientGameCalls;
+import ai.mcbi.sync.WorldSync;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -54,7 +56,11 @@ public final class SettingsScreen extends Screen {
   private final Optional<Screen> parent;
   private final SettingsDraft draft;
   private final Consumer<Config> save;
+  private final ConfigState config;
   private final AccountLink account;
+  private final StoredWorldRow storedWorld;
+  // When the draft last took the switch. True at first, so an unlinked player's starts off.
+  private boolean wasLinked = true;
   private Optional<ChatText> worldCounts = Optional.empty();
   private HeaderAndFooterLayout layout =
       new HeaderAndFooterLayout(this, HEADER_HEIGHT, FOOTER_HEIGHT);
@@ -62,12 +68,14 @@ public final class SettingsScreen extends Screen {
 
   // save runs on Done with the changed settings; Cancel and Escape run nothing.
   public SettingsScreen(
-      Optional<Screen> parent, Config start, Consumer<Config> save, AccountLink account) {
+      Optional<Screen> parent, Config start, Consumer<Config> save, Sources sources) {
     super(Component.translatable("mcbi.settings.title"));
     this.parent = parent;
     this.draft = new SettingsDraft(start);
     this.save = save;
-    this.account = account;
+    this.config = sources.config();
+    this.account = sources.account();
+    this.storedWorld = new StoredWorldRow(sources.sync(), sources.account());
   }
 
   // Rebuilds only while shown; otherwise init picks the counts up.
@@ -82,6 +90,10 @@ public final class SettingsScreen extends Screen {
     rebuildKeepingScroll();
   }
 
+  public void showSyncChange() {
+    rebuildKeepingScroll();
+  }
+
   @Override
   public void onClose() {
     ClientGameCalls.setScreen(parent);
@@ -90,9 +102,10 @@ public final class SettingsScreen extends Screen {
   // Runs again on every rebuild, so the layout starts empty each time.
   @Override
   protected void init() {
-    // Signing out turned sharing off; Done would save the draft's earlier value over that.
-    if (account.handle().isEmpty()) {
-      draft.turnSharingOff();
+    // Linking and unlinking set the switch; Done would save the draft's earlier value over that.
+    if (isLinked() != wasLinked) {
+      wasLinked = isLinked();
+      draft.takeWorldHistory(config.current().isWorldHistoryOn());
     }
     layout = new HeaderAndFooterLayout(this, HEADER_HEIGHT, FOOTER_HEIGHT);
     layout.addTitleHeader(title, font);
@@ -141,14 +154,9 @@ public final class SettingsScreen extends Screen {
                 columnWidth,
                 ROW_MIN_HEIGHT + SPACE_BETWEEN_ROWS));
     int spaceAboveHeading = SPACE_ABOVE_COLUMN + SPACE_ABOVE_HEADING;
-    for (SettingSection section : SettingsList.SECTIONS) {
+    for (SettingSection section : isLinked() ? SettingsList.LINKED : SettingsList.NOT_LINKED) {
       addSection(built, section, columnWidth, spaceAboveHeading);
       spaceAboveHeading = SPACE_ABOVE_HEADING;
-    }
-    if (account.handle().isPresent()) {
-      addSection(built, SettingsList.SIGNED_IN_ACCOUNT, columnWidth, SPACE_ABOVE_HEADING);
-    } else if (account.isAccountsRequired()) {
-      addSection(built, SettingsList.SIGNED_OUT_ACCOUNT, columnWidth, SPACE_ABOVE_HEADING);
     }
     return built;
   }
@@ -157,8 +165,14 @@ public final class SettingsScreen extends Screen {
       SettingsColumn built, SettingSection section, int columnWidth, int spaceAboveHeading) {
     addHeading(built, section, columnWidth, spaceAboveHeading);
     for (SettingRow row : section.rows()) {
-      addRow(built, row, columnWidth);
+      if (!(row instanceof SettingRow.StoredWorld) || storedWorld.isShown()) {
+        addRow(built, row, columnWidth);
+      }
     }
+  }
+
+  private boolean isLinked() {
+    return account.handle().isPresent();
   }
 
   private void addHeading(
@@ -199,10 +213,18 @@ public final class SettingsScreen extends Screen {
   }
 
   private Component description(SettingRow row) {
-    if (row instanceof SettingRow.Account accountRow && account.handle().isPresent()) {
-      return Component.translatable(accountRow.signedInDescriptionKey(), account.handle().get());
-    }
-    return Component.translatable(row.descriptionKey());
+    return switch (row) {
+      case SettingRow.Value value ->
+          value.descriptionKey().map(Component::translatable).orElseGet(Component::empty);
+      case SettingRow.Keys keys -> Component.translatable(keys.descriptionKey());
+      case SettingRow.StoredWorld world ->
+          storedWorld.description(config.current().isWorldHistoryOn());
+      case SettingRow.Account accountRow ->
+          account
+              .handle()
+              .map(handle -> Component.translatable(accountRow.signedInDescriptionKey(), handle))
+              .orElseGet(() -> Component.translatable(accountRow.descriptionKey()));
+    };
   }
 
   // Narrated with the row's name, since the button shows only the value.
@@ -216,6 +238,8 @@ public final class SettingsScreen extends Screen {
                   button ->
                       ClientGameCalls.setScreen(
                           Optional.of(new KeyBindsScreen(this, minecraft.options))));
+          case SettingRow.StoredWorld world ->
+              new ButtonAction(storedWorld.buttonText(), button -> storedWorld.press(this));
           case SettingRow.Account accountRow -> accountAction(accountRow);
         };
     return Button.builder(action.message(), action.onPress())
@@ -227,7 +251,7 @@ public final class SettingsScreen extends Screen {
   private record ButtonAction(Component message, Button.OnPress onPress) {}
 
   private ButtonAction accountAction(SettingRow.Account row) {
-    if (account.handle().isPresent()) {
+    if (isLinked()) {
       return new ButtonAction(
           Component.translatable(row.signedInButtonKey()), button -> account.signOut());
     }
@@ -247,4 +271,6 @@ public final class SettingsScreen extends Screen {
   private Component valueText(SettingRow.Value row) {
     return Component.translatable(row.valueKey().apply(draft.current()));
   }
+
+  public record Sources(ConfigState config, AccountLink account, WorldSync sync) {}
 }

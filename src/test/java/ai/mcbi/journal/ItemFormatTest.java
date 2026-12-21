@@ -52,6 +52,34 @@ class ItemFormatTest {
   }
 
   @Test
+  void theItemsInAShulkerBoxAndInABundleInItAreWrittenInsideThem() {
+    final String bundle =
+        "{\"id\":\"minecraft:bundle\",\"count\":1,\"components\":{\"minecraft:bundle_contents\":["
+            + "{\"id\":\"minecraft:diamond\",\"count\":5}]}}";
+    final String shulkerBox =
+        "{\"id\":\"minecraft:shulker_box\",\"count\":1,\"components\":{\"minecraft:container\":["
+            + "{\"slot\":0,\"item\":"
+            + bundle
+            + "}]}}";
+    final ItemStack held = FORMAT.decode(new StoredItem(shulkerBox), registries).orElseThrow();
+
+    final StoredItem written = FORMAT.encode(held, registries).orElseThrow();
+
+    final JsonObject inBox =
+        JsonParser.parseString(written.json())
+            .getAsJsonObject()
+            .getAsJsonObject("components")
+            .getAsJsonArray("minecraft:container")
+            .get(0)
+            .getAsJsonObject()
+            .getAsJsonObject("item");
+    assertEquals("minecraft:bundle", inBox.get("id").getAsString());
+    assertEquals(
+        JsonParser.parseString("[{\"id\":\"minecraft:diamond\",\"count\":5}]"),
+        inBox.getAsJsonObject("components").get("minecraft:bundle_contents"));
+  }
+
+  @Test
   void itemFromAnOlderGameIsUpgraded() {
     final JsonObject old =
         JsonParser.parseString(

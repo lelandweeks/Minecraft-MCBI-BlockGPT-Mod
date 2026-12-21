@@ -17,6 +17,113 @@ class JournalTest {
   private static final Place RIGHT_HALF = new Place("minecraft:overworld", 2, 64, 2);
 
   @Test
+  void aContainerFromAnOlderJournalIsThePlayersOnceTheyPlaceItOrPutAnItemIn() {
+    final List<Place> chest = List.of(LEFT_HALF, RIGHT_HALF);
+    final var journal = new Journal();
+    journal.apply(
+        new WorldRecord(
+            EARLIER,
+            "computer-1",
+            new WorldInfo(
+                "play.example.org", WorldKind.SERVER, "Server", "26.4", Optional.empty())));
+    journal.apply(new ContainerContents(EARLIER, chest, CHEST, List.of()));
+
+    assertFalse(journal.hasPlayerSign(chest));
+    assertEquals(List.of(), journal.playersContainers());
+
+    assertTrue(journal.apply(new ContainerFilled(LATER, chest)));
+    assertFalse(journal.apply(new ContainerFilled(LATER, chest)));
+    assertTrue(journal.hasPlayerSign(chest));
+    assertEquals(journal.containers(), journal.playersContainers());
+  }
+
+  @Test
+  void breakingOneHalfOfADoubleChestKeepsTheSignOfTheOther() {
+    final var journal = new Journal();
+    journal.apply(placed(EARLIER, LEFT_HALF, Optional.empty()));
+    journal.apply(placed(EARLIER, RIGHT_HALF, Optional.of(LEFT_HALF)));
+
+    journal.apply(new ContainerGone(LATER, List.of(LEFT_HALF, RIGHT_HALF)));
+    assertTrue(journal.apply(new ContainerGone(LATER, List.of(LEFT_HALF))));
+
+    assertFalse(journal.hasPlayerSign(List.of(LEFT_HALF)));
+    assertTrue(journal.hasPlayerSign(List.of(RIGHT_HALF)));
+    assertEquals(List.of(List.of(RIGHT_HALF)), journal.containerPlaces());
+  }
+
+  @Test
+  void aPlacedContainerCountsBeforeItIsOpenedAndOnlyOnceAfter() {
+    final var journal = new Journal();
+    journal.apply(placed(EARLIER, LEFT_HALF, Optional.empty()));
+
+    assertEquals(
+        List.of(new ContainerContents(EARLIER, List.of(LEFT_HALF), CHEST, List.of())),
+        journal.playersContainers());
+
+    journal.apply(contents(LATER, List.of(LEFT_HALF), "dirt"));
+    assertEquals(journal.containers(), journal.playersContainers());
+
+    journal.apply(new ContainerGone(LATER, List.of(LEFT_HALF)));
+    assertEquals(List.of(), journal.playersContainers());
+  }
+
+  @Test
+  void anUnopenedDoubleChestIsOneContainerUntilAHalfIsBroken() {
+    final var journal = new Journal();
+    journal.apply(placed(EARLIER, LEFT_HALF, Optional.empty()));
+    journal.apply(placed(LATER, RIGHT_HALF, Optional.of(LEFT_HALF)));
+
+    assertEquals(
+        List.of(List.of(RIGHT_HALF, LEFT_HALF)),
+        journal.playersContainers().stream().map(ContainerContents::places).toList());
+
+    journal.apply(new ContainerGone(LATER, List.of(LEFT_HALF)));
+    assertEquals(
+        List.of(List.of(RIGHT_HALF)),
+        journal.playersContainers().stream().map(ContainerContents::places).toList());
+  }
+
+  @Test
+  void aContainerPlacedWhereAnotherStoodReplacesWhatWasKnownThere() {
+    final var journal = new Journal();
+    journal.apply(contents(EARLIER, List.of(LEFT_HALF), "diamond"));
+    final var barrel = new ContainerPlaced(LATER, LEFT_HALF, Optional.empty(), "minecraft:barrel");
+
+    journal.apply(barrel);
+
+    assertEquals(List.of(barrel.unopened()), journal.playersContainers());
+  }
+
+  @Test
+  void aContainerPlacedWhereTheOtherHalfStoodLeavesTheChestBesideItCounted() {
+    final var journal = new Journal();
+    journal.apply(placed(EARLIER, RIGHT_HALF, Optional.of(LEFT_HALF)));
+
+    journal.apply(placed(LATER, LEFT_HALF, Optional.empty()));
+
+    assertEquals(2, journal.playersContainers().size());
+  }
+
+  private static ContainerPlaced placed(Instant time, Place place, Optional<Place> otherHalf) {
+    return new ContainerPlaced(time, place, otherHalf, CHEST);
+  }
+
+  @Test
+  void eachOpeningOfAVillagersTradesIsLoggedAndTheNewestIsKept() {
+    final var journal = new Journal();
+    final VillagerTrades newer = trades(LATER, 2);
+
+    assertTrue(journal.apply(newer));
+    assertTrue(journal.apply(trades(EARLIER, 1)));
+
+    assertEquals(List.of(newer), journal.villagerTrades());
+  }
+
+  private static VillagerTrades trades(Instant time, int level) {
+    return new VillagerTrades(time, "villager-1", "minecraft:cleric", level, LEFT_HALF, List.of());
+  }
+
+  @Test
   void anEndCityWithoutShipInformationTakesItFromItsNextSighting() {
     final var journal = new Journal();
     journal.apply(endCity(EARLIER, Optional.empty()));
