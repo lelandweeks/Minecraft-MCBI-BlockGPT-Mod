@@ -41,7 +41,7 @@ class StructureAnswersTest {
 
     assertEquals(
         new ChatText.Translated(
-            "mcbi.answers.nearest.inside", plain("Village"), plain(-16), plain(-32)),
+            "mcbi.answers.nearest.inside", plain("Village"), Position.describe(-16, -32)),
         findNearest(List.of(village), VILLAGE, ORIGIN));
   }
 
@@ -52,7 +52,7 @@ class StructureAnswersTest {
 
     assertEquals(
         new ChatText.Translated(
-            "mcbi.answers.nearest.below", plain("Village"), plain(-16), plain(-32)),
+            "mcbi.answers.nearest.below", plain("Village"), Position.describe(-16, -32)),
         findNearest(List.of(village), VILLAGE, new Place(OVERWORLD, 0, 120, 0)));
   }
 
@@ -63,7 +63,7 @@ class StructureAnswersTest {
 
     assertEquals(
         new ChatText.Translated(
-            "mcbi.answers.nearest.above", plain("Village"), plain(-16), plain(-32)),
+            "mcbi.answers.nearest.above", plain("Village"), Position.describe(-16, -32)),
         findNearest(List.of(village), VILLAGE, new Place(OVERWORLD, 0, -40, 0)));
   }
 
@@ -78,8 +78,7 @@ class StructureAnswersTest {
         new ChatText.Translated(
             "mcbi.answers.nearest.found",
             plain("Village"),
-            plain(16),
-            plain(32),
+            Position.describe(16, 32),
             new ChatText.Translated("mcbi.answers.blocks", plain(35))),
         findNearest(List.of(far, near), VILLAGE, ORIGIN));
   }
@@ -95,8 +94,7 @@ class StructureAnswersTest {
         new ChatText.Translated(
             "mcbi.answers.nearest.found",
             plain("Buried Treasure"),
-            plain(105),
-            plain(41),
+            Position.describe(105, 41),
             new ChatText.Translated("mcbi.answers.blocks", plain(112))),
         findNearest(List.of(treasure), NAMES.groupByKey("buried-treasure").orElseThrow(), ORIGIN));
   }
@@ -109,7 +107,7 @@ class StructureAnswersTest {
 
     assertEquals(
         new ChatText.Translated(
-            "mcbi.answers.nearest.inside", plain("Village"), plain(-208), plain(-208)),
+            "mcbi.answers.nearest.inside", plain("Village"), Position.describe(-208, -208)),
         findNearest(List.of(near, around), VILLAGE, ORIGIN));
   }
 
@@ -147,8 +145,7 @@ class StructureAnswersTest {
         new ChatText.Translated(
             "mcbi.answers.nearest.found",
             plain("End City with Ship"),
-            plain(320),
-            plain(0),
+            Position.describe(320, 0),
             new ChatText.Translated("mcbi.answers.blocks", plain(320))),
         findNearest(cities, NAMES.groupByKey("end-ship").orElseThrow(), new Place(END, 0, 200, 0)));
   }
@@ -170,15 +167,13 @@ class StructureAnswersTest {
                 "mcbi.answers.structures.kind",
                 plain("End City"),
                 plain(2),
-                plain(160),
-                plain(0),
+                Position.describe(160, 0),
                 new ChatText.Translated("mcbi.answers.blocks", plain(160))),
             new ChatText.Translated(
                 "mcbi.answers.structures.kind",
                 plain("End City with Ship"),
                 plain(1),
-                plain(640),
-                plain(0),
+                Position.describe(640, 0),
                 new ChatText.Translated("mcbi.answers.blocks", plain(640)))),
         listKinds(cities, new Place(END, 0, 200, 0)));
   }
@@ -203,21 +198,18 @@ class StructureAnswersTest {
                 "mcbi.answers.structures.kind_inside",
                 plain("Mineshaft"),
                 plain(1),
-                plain(-16),
-                plain(-16)),
+                Position.describe(-16, -16)),
             new ChatText.Translated(
                 "mcbi.answers.structures.kind",
                 plain("Village"),
                 plain(2),
-                plain(96),
-                plain(0),
+                Position.describe(96, 0),
                 new ChatText.Translated("mcbi.answers.blocks", plain(96))),
             new ChatText.Translated(
                 "mcbi.answers.structures.kind",
                 plain("Ruined Portal"),
                 plain(1),
-                plain(0),
-                plain(288),
+                Position.describe(0, 288),
                 new ChatText.Translated("mcbi.answers.blocks", plain(288))),
             new ChatText.Translated(
                 "mcbi.answers.structures.other_dimensions",
@@ -396,8 +388,7 @@ class StructureAnswersTest {
     return new ChatText.Translated(
         key,
         plain("Village"),
-        plain(x),
-        plain(0),
+        Position.describe(x, 0),
         new ChatText.Translated("mcbi.answers.blocks", plain(x)));
   }
 
@@ -407,8 +398,7 @@ class StructureAnswersTest {
         key,
         plain(name),
         plain(1),
-        plain(x),
-        plain(0),
+        Position.describe(x, 0),
         new ChatText.Translated("mcbi.answers.blocks", plain(x)));
   }
 

@@ -21,9 +21,7 @@ public final class DeathAnswer {
     lines.add(
         new ChatText.Translated(
             "mcbi.answers.death.place",
-            new ChatText.Plain(death.place().x()),
-            new ChatText.Plain(death.place().y()),
-            new ChatText.Plain(death.place().z()),
+            Position.describe(death.place().x(), death.place().y(), death.place().z()),
             DimensionNames.name(death.place().dimension()),
             TimeAgo.describe(Duration.between(death.time(), now))));
     if (death.cause().isPresent()) {

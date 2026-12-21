@@ -40,8 +40,7 @@ public final class FavoritePlacesAnswer {
       args.add(new ChatText.Plain(name.get().name()));
       args.add(new ChatText.Translated(name.get().kind().langKey()));
     }
-    args.add(new ChatText.Plain(place.x()));
-    args.add(new ChatText.Plain(place.z()));
+    args.add(Position.describe(place.x(), place.z()));
     args.add(DimensionNames.name(place.dimension()));
     args.add(describeTimeSpent(Duration.ofSeconds(place.seconds())));
     args.add(describeContainers(place.containerCount()));

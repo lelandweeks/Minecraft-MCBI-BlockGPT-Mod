@@ -182,39 +182,35 @@ public final class StructureAnswers {
     final Sighted nearest = kind.nearest();
     final ChatText name = new ChatText.Plain(kind.kind().name());
     final ChatText count = new ChatText.Plain(kind.count());
-    final ChatText x = new ChatText.Plain(nearest.structure().x());
-    final ChatText z = new ChatText.Plain(nearest.structure().z());
+    final ChatText position = Position.describe(nearest.structure().x(), nearest.structure().z());
     return switch (nearest.where()) {
       case INSIDE ->
-          new ChatText.Translated("mcbi.answers.structures.kind_inside", name, count, x, z);
+          new ChatText.Translated("mcbi.answers.structures.kind_inside", name, count, position);
       case ABOVE ->
-          new ChatText.Translated("mcbi.answers.structures.kind_above", name, count, x, z);
+          new ChatText.Translated("mcbi.answers.structures.kind_above", name, count, position);
       case BELOW ->
-          new ChatText.Translated("mcbi.answers.structures.kind_below", name, count, x, z);
+          new ChatText.Translated("mcbi.answers.structures.kind_below", name, count, position);
       case AWAY ->
           new ChatText.Translated(
               kindKey(nearest.structure().source()),
               name,
               count,
-              x,
-              z,
+              position,
               GroundDistance.describeBlocks(nearest.distance()));
     };
   }
 
   private static ChatText nearestLine(ChatText name, Sighted nearest) {
-    final ChatText x = new ChatText.Plain(nearest.structure().x());
-    final ChatText z = new ChatText.Plain(nearest.structure().z());
+    final ChatText position = Position.describe(nearest.structure().x(), nearest.structure().z());
     return switch (nearest.where()) {
-      case INSIDE -> new ChatText.Translated("mcbi.answers.nearest.inside", name, x, z);
-      case ABOVE -> new ChatText.Translated("mcbi.answers.nearest.above", name, x, z);
-      case BELOW -> new ChatText.Translated("mcbi.answers.nearest.below", name, x, z);
+      case INSIDE -> new ChatText.Translated("mcbi.answers.nearest.inside", name, position);
+      case ABOVE -> new ChatText.Translated("mcbi.answers.nearest.above", name, position);
+      case BELOW -> new ChatText.Translated("mcbi.answers.nearest.below", name, position);
       case AWAY ->
           new ChatText.Translated(
               nearestKey(nearest.structure().source()),
               name,
-              x,
-              z,
+              position,
               GroundDistance.describeBlocks(nearest.distance()));
     };
   }

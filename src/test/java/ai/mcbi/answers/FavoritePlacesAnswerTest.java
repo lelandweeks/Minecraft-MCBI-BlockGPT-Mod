@@ -37,8 +37,7 @@ class FavoritePlacesAnswerTest {
             new ChatText.Translated(
                 "mcbi.answers.favorite_places.place",
                 new ChatText.Plain(1),
-                new ChatText.Plain(30),
-                new ChatText.Plain(40),
+                Position.describe(30, 40),
                 new ChatText.Translated("mcbi.dimension.overworld"),
                 new ChatText.Translated(
                     "mcbi.duration.hours_and_minutes",
@@ -49,8 +48,7 @@ class FavoritePlacesAnswerTest {
             new ChatText.Translated(
                 "mcbi.answers.favorite_places.place_elsewhere",
                 new ChatText.Plain(2),
-                new ChatText.Plain(8),
-                new ChatText.Plain(8),
+                Position.describe(8, 8),
                 new ChatText.Translated("mcbi.dimension.the_nether"),
                 new ChatText.Translated("mcbi.duration.minutes", new ChatText.Plain(11)),
                 new ChatText.Translated(
@@ -80,7 +78,7 @@ class FavoritePlacesAnswerTest {
             new ChatText.Plain(1),
             new ChatText.Plain("Main base"),
             new ChatText.Translated("mcbi.place_kind.base"),
-            new ChatText.Plain(8)),
+            Position.describe(8, 8)),
         first.args().subList(0, 4));
     assertEquals("mcbi.answers.favorite_places.place", ((ChatText.Translated) lines.get(2)).key());
     assertEquals(
