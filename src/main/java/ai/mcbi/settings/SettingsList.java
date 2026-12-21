@@ -71,16 +71,7 @@ public final class SettingsList {
           ACCOUNT);
 
   public static final List<SettingSection> NOT_LINKED =
-      List.of(
-          yourWorld(
-              List.of(
-                  REMEMBER_YOUR_WORLDS,
-                  new SettingRow.LinkPrompt(
-                      "mcbi.settings.world_history.not_linked",
-                      "mcbi.settings.mcbi_account.signin"))),
-          STRUCTURE_STACK,
-          CONTROLS,
-          ACCOUNT);
+      List.of(yourWorld(List.of(REMEMBER_YOUR_WORLDS)), STRUCTURE_STACK, CONTROLS, ACCOUNT);
 
   private SettingsList() {}
 

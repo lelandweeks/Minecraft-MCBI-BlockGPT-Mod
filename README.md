@@ -214,9 +214,8 @@ mod has:
 
 - Your world: "Remember your worlds" turns world memory on or off. While your account is linked,
   [Back up your worlds to mcbi.ai](#back-up-your-worlds-to-mcbiai) is below it, and inside a world
-  so is whether the world is synced, with "Delete this world from mcbi.ai". Without a linked account,
-  a button to sign in is there instead. Inside a world, while the
-  journal is on, the screen also shows how many structures, deaths and portal trips it holds for
+  so is whether the world is synced, with "Delete this world from mcbi.ai". Inside a world, while
+  world memory is on, the screen also shows how many structures, deaths and portal trips it holds for
   it.
 - Structure stack: "Show the stack" and "Corner".
 - Controls: "Keys" opens the game's Key Binds screen.

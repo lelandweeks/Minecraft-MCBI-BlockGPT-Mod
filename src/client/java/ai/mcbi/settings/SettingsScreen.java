@@ -217,7 +217,6 @@ public final class SettingsScreen extends Screen {
       case SettingRow.Value value ->
           value.descriptionKey().map(Component::translatable).orElseGet(Component::empty);
       case SettingRow.Keys keys -> Component.translatable(keys.descriptionKey());
-      case SettingRow.LinkPrompt prompt -> Component.empty();
       case SettingRow.StoredWorld world ->
           storedWorld.description(config.current().isWorldHistoryOn());
       case SettingRow.Account accountRow ->
@@ -239,10 +238,6 @@ public final class SettingsScreen extends Screen {
                   button ->
                       ClientGameCalls.setScreen(
                           Optional.of(new KeyBindsScreen(this, minecraft.options))));
-          case SettingRow.LinkPrompt prompt ->
-              new ButtonAction(
-                  Component.translatable(prompt.buttonKey()),
-                  button -> account.signInFromSettings());
           case SettingRow.StoredWorld world ->
               new ButtonAction(storedWorld.buttonText(), button -> storedWorld.press(this));
           case SettingRow.Account accountRow -> accountAction(accountRow);

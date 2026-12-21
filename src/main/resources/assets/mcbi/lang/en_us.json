@@ -126,7 +126,6 @@
   "mcbi.settings.remember_your_worlds": "Remember your worlds",
   "mcbi.settings.remember_your_worlds.description": "/mcbi tells you where you found structures, where you last died and where you spend the most time.",
   "mcbi.settings.world_history": "Back up your worlds to mcbi.ai",
-  "mcbi.settings.world_history.not_linked": "Link your account to ask BlockGPT about your worlds and see them on mcbi.ai.",
   "mcbi.settings.stored_world": "Delete this world from mcbi.ai",
   "mcbi.settings.stored_world.synced": "This world is synced with mcbi.ai.",
   "mcbi.settings.stored_world.waiting": "This world is not fully synced yet. The mod keeps trying while you play.",

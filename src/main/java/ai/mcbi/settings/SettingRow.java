@@ -20,9 +20,6 @@ public sealed interface SettingRow {
   // Opens the game's Key Binds screen.
   record Keys(String nameKey, String descriptionKey, String buttonKey) implements SettingRow {}
 
-  // In place of the switch that needs a link, one sentence and a button that signs in.
-  record LinkPrompt(String nameKey, String buttonKey) implements SettingRow {}
-
   // Whether the open world is synced to mcbi.ai, and a button that deletes it there. Shown only
   // inside a world the mod keeps a journal of.
   record StoredWorld(String nameKey) implements SettingRow {}
