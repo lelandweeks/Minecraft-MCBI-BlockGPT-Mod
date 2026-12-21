@@ -35,6 +35,7 @@ import ai.mcbi.journal.WorldIds;
 import ai.mcbi.journal.WorldSource;
 import ai.mcbi.journal.WorldToOpen;
 import ai.mcbi.net.RecordingServer;
+import ai.mcbi.net.TokenHeaders;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -402,7 +403,11 @@ class WorldSyncTest {
       config =
           new ConfigState(
               folder.resolve(ConfigFile.NAME), Config.DEFAULT.withWorldHistoryOn(isHistoryOn));
-      sync = new WorldSync(store, new SyncClient(server.site(), token -> {}));
+      sync =
+          new WorldSync(
+              store,
+              new SyncClient(
+                  server.site(), new TokenHeaders(() -> Optional.of("device-1")), token -> {}));
       sync.register();
       new WorldHistory(account, config, server.site()).register(sync::allow);
     }

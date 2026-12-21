@@ -22,6 +22,7 @@ import ai.mcbi.journal.WorldInfo;
 import ai.mcbi.journal.WorldKind;
 import ai.mcbi.journal.WorldRecord;
 import ai.mcbi.net.RecordingServer;
+import ai.mcbi.net.TokenHeaders;
 import ai.mcbi.share.ItemCount;
 import ai.mcbi.structures.StructureNames;
 import java.io.IOException;
@@ -58,7 +59,8 @@ class PlaceDetailsTest {
     try (var server = new RecordingServer("503 Unavailable\n{\"error\": \"unavailable\"}")) {
       assertEquals(
           new PlaceNamesAnswer.Failed(),
-          new AccountClient(server.site()).namePlaces("token-1", details));
+          new AccountClient(server.site(), new TokenHeaders(() -> Optional.of("device-1")))
+              .namePlaces("token-1", details));
 
       final String request = server.requests().getFirst();
       final String body = request.substring(request.indexOf("\r\n\r\n") + 4);
@@ -79,6 +81,7 @@ class PlaceDetailsTest {
               + "Host: 127.0.0.1:PORT\r\n"
               + "Authorization: Bearer token-1\r\n"
               + "Content-Type: application/json\r\n"
+              + "MCBI-Device-Id: device-1\r\n"
               + "User-Agent: test-agent\r\n\r\n"
               + body,
           request);

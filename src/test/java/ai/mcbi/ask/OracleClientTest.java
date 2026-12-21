@@ -3,6 +3,7 @@ package ai.mcbi.ask;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import ai.mcbi.net.RecordingServer;
+import ai.mcbi.net.TokenHeaders;
 import ai.mcbi.share.ItemCount;
 import ai.mcbi.share.WorldDetails;
 import java.io.IOException;
@@ -90,18 +91,19 @@ class OracleClientTest {
   }
 
   private OracleClient client(RecordingServer server) {
-    return new OracleClient(server.site(), refusedTokens::add);
+    return new OracleClient(
+        server.site(), new TokenHeaders(() -> Optional.of("device-1")), refusedTokens::add);
   }
 
   private static String linkedRequest() {
-    return request("Authorization: Bearer token-1\r\n");
+    return request("Authorization: Bearer token-1\r\n", "MCBI-Device-Id: device-1\r\n");
   }
 
   private static String unlinkedRequest() {
-    return request("");
+    return request("", "");
   }
 
-  private static String request(String authorization) {
+  private static String request(String authorization, String deviceId) {
     final String body =
         "{\"question\":\"what can I craft to mine faster\",\"context\":{"
             + "\"game_version\":\"26.4\",\"dimension\":\"minecraft:overworld\","
@@ -113,6 +115,7 @@ class OracleClientTest {
         + "Host: 127.0.0.1:PORT\r\n"
         + authorization
         + "Content-Type: application/json\r\n"
+        + deviceId
         + "User-Agent: test-agent\r\n\r\n"
         + body;
   }

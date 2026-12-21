@@ -2,6 +2,7 @@ package ai.mcbi.account;
 
 import ai.mcbi.Mcbi;
 import ai.mcbi.net.Site;
+import ai.mcbi.net.TokenHeaders;
 import ai.mcbi.places.PlaceDetails;
 import ai.mcbi.places.PlaceNamesAnswer;
 import ai.mcbi.places.PlaceNamesJson;
@@ -37,11 +38,13 @@ public final class AccountClient {
   private static final int HTTP_PORT = 80;
 
   private final Site site;
+  private final TokenHeaders headers;
   private final ModApi api;
 
-  public AccountClient(Site site) {
+  public AccountClient(Site site, TokenHeaders headers) {
     this.site = site;
-    this.api = new ModApi(site);
+    this.headers = headers;
+    this.api = new ModApi(site, headers);
   }
 
   public boolean canSendSecrets() {
@@ -56,12 +59,15 @@ public final class AccountClient {
     };
   }
 
-  public LinkAnswer startLink() {
+  // operatingSystem is the name mcbi.ai knows it by, and names the linked mod on the account page.
+  public LinkAnswer startLink(Optional<String> operatingSystem) {
     if (!api.canSendSecrets()) {
       return new LinkAnswer.Failed(AccountFailure.UNEXPECTED);
     }
+    final var body = new JsonObject();
+    operatingSystem.ifPresent(name -> body.addProperty("os", name));
     final LinkAnswer answer =
-        switch (send(LINK, api.request(LINK).POST(HttpRequest.BodyPublishers.noBody()))) {
+        switch (send(LINK, post(LINK, body))) {
           case Reply.Answered answered -> AccountJson.parseLink(answered.status(), answered.body());
           case Reply.Unanswered unanswered -> new LinkAnswer.Failed(unanswered.failure());
         };
@@ -79,11 +85,8 @@ public final class AccountClient {
     }
     final var body = new JsonObject();
     body.addProperty("device_code", deviceCode);
-    final HttpRequest.Builder request =
-        api.request(TOKEN)
-            .header("Content-Type", "application/json")
-            .POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8));
-    return switch (send(TOKEN, request)) {
+    headers.deviceId().ifPresent(id -> body.addProperty("device_id", id));
+    return switch (send(TOKEN, post(TOKEN, body))) {
       case Reply.Answered answered ->
           AccountJson.parseToken(answered.status(), answered.body(), answered.retryAfter());
       case Reply.Unanswered unanswered -> new TokenAnswer.Failed(unanswered.failure());
@@ -128,6 +131,12 @@ public final class AccountClient {
           PlaceNamesJson.parse(answered.status(), answered.body(), places.size());
       case Reply.Unanswered unanswered -> new PlaceNamesAnswer.Failed();
     };
+  }
+
+  private HttpRequest.Builder post(String endpoint, JsonObject body) {
+    return api.request(endpoint)
+        .header("Content-Type", "application/json")
+        .POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8));
   }
 
   // The player opens this link, so it must lead to mcbi.ai, or to the override address.

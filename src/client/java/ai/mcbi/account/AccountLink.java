@@ -16,6 +16,7 @@ import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.util.Util;
 
 // Signs in to and out of an MCBI account, and at startup reads whether the world features need a
 // link and checks the saved token.
@@ -156,12 +157,22 @@ public final class AccountLink {
 
   // Runs on the sign-in thread.
   private SignInOutcome signInOutcome() {
-    return switch (client.startLink()) {
+    return switch (client.startLink(operatingSystem())) {
       case LinkAnswer.Started started -> {
         Minecraft.getInstance().execute(() -> showCode(started.code()));
         yield polling.poll(started.code());
       }
       case LinkAnswer.Failed failed -> new SignInOutcome.Failed(failed.failure());
+    };
+  }
+
+  // Empty on a system mcbi.ai has no name for.
+  private static Optional<String> operatingSystem() {
+    return switch (Util.getPlatform()) {
+      case OSX -> Optional.of("macos");
+      case WINDOWS -> Optional.of("windows");
+      case LINUX -> Optional.of("linux");
+      case SOLARIS, UNKNOWN -> Optional.empty();
     };
   }
 

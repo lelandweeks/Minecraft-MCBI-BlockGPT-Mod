@@ -5,6 +5,7 @@ import ai.mcbi.account.ModApi;
 import ai.mcbi.account.Reply;
 import ai.mcbi.journal.WorldRecord;
 import ai.mcbi.net.Site;
+import ai.mcbi.net.TokenHeaders;
 import com.google.gson.JsonObject;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -41,8 +42,8 @@ public final class SyncClient {
       CompletableFuture.completedFuture(null);
 
   // tokenRefused takes the token mcbi.ai refused, on the thread that asked.
-  public SyncClient(Site site, Consumer<String> tokenRefused) {
-    this.api = new ModApi(site);
+  public SyncClient(Site site, TokenHeaders headers, Consumer<String> tokenRefused) {
+    this.api = new ModApi(site, headers);
     this.tokenRefused = tokenRefused;
   }
 

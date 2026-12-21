@@ -5,6 +5,7 @@ import ai.mcbi.account.AccountJson;
 import ai.mcbi.net.ExceptionText;
 import ai.mcbi.net.RetryAfter;
 import ai.mcbi.net.Site;
+import ai.mcbi.net.TokenHeaders;
 import ai.mcbi.share.WorldDetails;
 import com.google.gson.JsonObject;
 import java.io.BufferedReader;
@@ -45,12 +46,14 @@ public final class OracleClient {
   private static final int HTTP_UNAUTHORIZED = 401;
 
   private final Site site;
+  private final TokenHeaders headers;
   private final HttpClient http;
   private final Consumer<String> tokenRefused;
 
   // tokenRefused takes the token mcbi.ai refused, on the thread that asked.
-  public OracleClient(Site site, Consumer<String> tokenRefused) {
+  public OracleClient(Site site, TokenHeaders headers, Consumer<String> tokenRefused) {
     this.site = site;
+    this.headers = headers;
     this.tokenRefused = tokenRefused;
     // Never following a redirect keeps the token and the world details from going anywhere else.
     this.http =
@@ -71,8 +74,7 @@ public final class OracleClient {
   // For a linked player. Blocks until the answer has ended. When mcbi.ai refuses the token, asks
   // once more as a player who is not linked.
   public AskOutcome askWhole(String question, WorldDetails details, String token) {
-    final HttpRequest.Builder request =
-        request(question, details).header("Authorization", "Bearer " + token);
+    final HttpRequest.Builder request = headers.add(request(question, details), token);
     final Optional<AskOutcome> outcome =
         send(request, new Reading(WholeAnswerReader::read, WHOLE_ANSWER_TIMEOUT));
     if (outcome.isPresent()) {

@@ -16,6 +16,7 @@ import ai.mcbi.journal.JournalRecorder;
 import ai.mcbi.journal.JournalStore;
 import ai.mcbi.journal.WorldIds;
 import ai.mcbi.net.Site;
+import ai.mcbi.net.TokenHeaders;
 import ai.mcbi.net.UserAgent;
 import ai.mcbi.places.PlaceNaming;
 import ai.mcbi.settings.Settings;
@@ -44,15 +45,17 @@ public final class McbiClient implements ClientModInitializer {
     final Path accountPath = configFolder.resolve(AccountFile.NAME);
     final var accountState = new AccountState(accountPath, AccountFile.read(accountPath));
     final var access = new FeatureAccess(accountState);
-    final var accountClient = new AccountClient(site);
-    final var account = new AccountLink(accountClient, accountState, config);
-    account.register();
-    final var history = new WorldHistory(accountState, config, site);
     final var items = new ItemFormat();
     final var journal =
         new JournalStore(items, new WorldIds(gameFolder().resolve(WorldIds.COMPUTER_FILE)));
+    // Waits for the journal's thread, so never on the client thread.
+    final var headers = new TokenHeaders(() -> journal.deviceId().join());
+    final var accountClient = new AccountClient(site, headers);
+    final var account = new AccountLink(accountClient, accountState, config);
+    account.register();
+    final var history = new WorldHistory(accountState, config, site);
     new JournalRecorder(journal, items, gameFolder().resolve("journal"), config).register();
-    final var sync = new WorldSync(journal, new SyncClient(site, account::tokenRefused));
+    final var sync = new WorldSync(journal, new SyncClient(site, headers, account::tokenRefused));
     sync.register();
     history.register(sync::allow);
     // Runs after the recorder has closed the world.
@@ -74,7 +77,7 @@ public final class McbiClient implements ClientModInitializer {
     new McbiCommand(
             new McbiCommand.Targets(
                 new AskCommand(
-                    new OracleClient(site, account::tokenRefused),
+                    new OracleClient(site, headers, account::tokenRefused),
                     site,
                     worldAnswers::run,
                     account),

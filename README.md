@@ -55,7 +55,7 @@ account, and carries:
 - the biome you are in
 - the id of the item in your main hand
 - how many of each item id you carry, armor and offhand included
-- your account token, when your account is linked
+- your account token and a random id for your computer, when your account is linked
 
 mcbi.ai uses these details for that answer and does not keep them. It keeps the questions it is
 asked, with their answers, for 90 days. With your account linked, the answer is saved to your account
@@ -159,7 +159,9 @@ Signing in links the mod to your MCBI account. You then see whole answers in cha
 mcbi.ai can require a linked account for world answers and the structure stack. The mod asks when
 the game starts and uses the last answer when it cannot reach mcbi.ai.
 
-- `/mcbi signin` shows a code and a link. Approve the code on mcbi.ai to sign in.
+- `/mcbi signin` shows a code and a link. Approve the code on mcbi.ai to sign in. Linking sends your
+  operating system (Windows, macOS or Linux) and a random id for your computer. The id goes with
+  every later request that carries your sign-in, so your account page can tell your linked mods apart.
 - `/mcbi signout` signs you out, unlinks the mod on mcbi.ai and turns "Back up your worlds to
   mcbi.ai" off. Worlds already stored on mcbi.ai stay until you delete them.
 

@@ -5,6 +5,7 @@ import ai.mcbi.net.ExceptionText;
 import ai.mcbi.net.LimitedBody;
 import ai.mcbi.net.RetryAfter;
 import ai.mcbi.net.Site;
+import ai.mcbi.net.TokenHeaders;
 import java.io.IOException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -23,10 +24,12 @@ public final class ModApi {
   private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
 
   private final Site site;
+  private final TokenHeaders headers;
   private final HttpClient http;
 
-  public ModApi(Site site) {
+  public ModApi(Site site, TokenHeaders headers) {
     this.site = site;
+    this.headers = headers;
     // Never following a redirect keeps the token from going to any other address.
     this.http =
         HttpClient.newBuilder()
@@ -40,7 +43,7 @@ public final class ModApi {
   }
 
   public HttpRequest.Builder requestWithToken(String endpoint, String token) {
-    return request(endpoint).header("Authorization", "Bearer " + token);
+    return headers.add(request(endpoint), token);
   }
 
   public boolean canSendSecrets() {

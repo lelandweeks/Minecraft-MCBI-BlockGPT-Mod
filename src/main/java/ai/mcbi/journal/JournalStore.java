@@ -36,6 +36,9 @@ public final class JournalStore {
   // Chosen: enough to write a large journal to a slow disk while the game closes.
   private static final Duration SHUTDOWN_WAIT = Duration.ofSeconds(10);
 
+  // Chosen: longer than reading a small file takes, and short enough not to hold up a sign-in.
+  private static final Duration DEVICE_ID_WAIT = Duration.ofSeconds(5);
+
   private static final byte LINE_BREAK = '\n';
 
   private final ItemVersions items;
@@ -44,6 +47,8 @@ public final class JournalStore {
   private final ScheduledThreadPoolExecutor thread;
   // Written on the journal thread, read on the client thread.
   private volatile List<List<Place>> containerPlaces = List.of();
+  // Written on the journal thread, read on any.
+  private volatile Optional<String> knownDeviceId = Optional.empty();
 
   // Everything below is read and written on the journal thread only.
   private Optional<OpenJournal> open = Optional.empty();
@@ -66,6 +71,22 @@ public final class JournalStore {
             task -> Thread.ofPlatform().name("mcbi-journal").daemon().unstarted(task),
             new ThreadPoolExecutor.DiscardPolicy());
     this.thread.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
+  }
+
+  // This computer's id, at once when a journal has been open since the game started. Empty when it
+  // could not be read or saved, or the journal thread is busy for too long.
+  public CompletableFuture<Optional<String>> deviceId() {
+    if (knownDeviceId.isPresent()) {
+      return CompletableFuture.completedFuture(knownDeviceId);
+    }
+    final var id = new CompletableFuture<Optional<String>>();
+    onJournalThread(() -> id.complete(readDeviceId()));
+    return id.completeOnTimeout(Optional.empty(), DEVICE_ID_WAIT.toMillis(), TimeUnit.MILLISECONDS);
+  }
+
+  private Optional<String> readDeviceId() {
+    knownDeviceId = worldIds.deviceId();
+    return knownDeviceId;
   }
 
   // Called before the first world opens.
@@ -219,7 +240,7 @@ public final class JournalStore {
   // Runs before any other event of the visit, so the world's record comes before every line this
   // computer writes.
   private void recordWorld(WorldToOpen world) {
-    final Optional<String> deviceId = worldIds.deviceId();
+    final Optional<String> deviceId = readDeviceId();
     final Optional<String> worldId = worldIds.worldId(world.source());
     if (deviceId.isEmpty() || worldId.isEmpty()) {
       return;
