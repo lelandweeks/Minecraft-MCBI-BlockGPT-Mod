@@ -90,7 +90,7 @@
   "mcbi.answers.favorite_places.suggested": "BlockGPT suggested these names.",
   "mcbi.answers.favorite_places.container": "1 container",
   "mcbi.answers.favorite_places.containers": "%s containers",
-  "mcbi.answers.favorite_places.none": "No favorite place yet. A place appears after %s minutes in one chunk. Time is counted only since the version of the mod that added places.",
+  "mcbi.answers.favorite_places.none": "No favorite places yet. A place shows up here once you spend %s minutes in it.",
   "mcbi.place_kind.base": "base",
   "mcbi.place_kind.mine": "mine",
   "mcbi.place_kind.farm": "farm",
