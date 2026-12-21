@@ -34,7 +34,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - Validate all external data at the point it enters the mod: responses from mcbi.ai, the config file, and anything a server sends. Parse it into a typed record with explicit checks, using the Gson that ships with Minecraft. Never cast a value whose shape is unknown.
 - Compare identifiers exactly: `equals` or `Set.contains`, never `String.contains`, `startsWith` or a regex.
 - Return an empty collection, never `null`. A single value that may be missing is an `Optional`.
-- Log only through the mod's logger. Configuration comes only from the config file and the one development system property under Network and privacy. The account switch is the one setting read from mcbi.ai, at startup.
+- Log only through the mod's logger. Configuration comes only from the config file and the one development system property under Network and privacy. Whether the world features need a linked account is the one setting read from mcbi.ai, at startup.
 
 ## Minecraft and Fabric
 - Client-only code lives in the client source set (`src/client`). The common source set must never import a client class.
@@ -52,7 +52,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - Close the connection once the first paragraph has arrived, so mcbi.ai stops writing the rest.
 - Requests identify the mod and its version in the `User-Agent`.
 - Without sharing, BlockGPT questions send only the question typed, and account requests send only the account token, and only to mcbi.ai's /api/mod/ endpoints. No telemetry. World details are sent only while the player is signed in and has turned on sharing in settings. Sharing is off until the player turns it on, and signing out turns it off. Every detail that can be sent is listed in the README.
-- The mod makes one request at startup to read the account switch, plus one to check the saved token when the player is signed in.
+- The mod makes one request at startup to read whether the world features need a linked account, plus one to check the saved token when the player is signed in.
 - Never write question or answer text to the log.
 
 ## Player-visible text

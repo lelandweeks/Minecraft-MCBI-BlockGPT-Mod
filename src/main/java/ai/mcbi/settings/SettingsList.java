@@ -48,7 +48,7 @@ public final class SettingsList {
           "mcbi.settings.mcbi_account.signed_in",
           "mcbi.settings.mcbi_account.signout");
 
-  // After SECTIONS, only while accounts are required and the player is signed out.
+  // After SECTIONS, only while the player is signed out.
   public static final SettingSection SIGNED_OUT_ACCOUNT =
       new SettingSection("mcbi.settings.account", false, List.of(MCBI_ACCOUNT));
 

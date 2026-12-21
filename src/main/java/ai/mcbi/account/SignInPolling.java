@@ -69,7 +69,7 @@ public final class SignInPolling {
   private static Optional<SignInOutcome> stopUnlessUnanswered(AccountFailure failure) {
     return switch (failure) {
       case OFFLINE, TIMED_OUT -> Optional.empty();
-      case SIGNIN_OFF, EXPIRED, DENIED, RATE_LIMITED, UNEXPECTED ->
+      case EXPIRED, DENIED, RATE_LIMITED, UNEXPECTED ->
           Optional.of(new SignInOutcome.Failed(failure));
     };
   }

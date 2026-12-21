@@ -74,7 +74,7 @@ class WorldSharingTest {
     final var sharing = new WorldSharing(account, config(ON), new Site(Site.ADDRESS, "test"));
     sharing.register();
 
-    account.changeAccountsRequired(true);
+    account.changeLinkRequired(true);
     account.signIn(new Credentials(TOKEN, "new-handle"));
 
     assertEquals(Optional.of(TOKEN), sharing.token());

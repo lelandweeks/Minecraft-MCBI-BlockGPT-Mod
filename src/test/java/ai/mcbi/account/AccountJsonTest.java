@@ -22,19 +22,21 @@ class AccountJsonTest {
   @Test
   void readsTheSwitch() {
     assertEquals(
-        Optional.of(true), AccountJson.parseSettings(200, "{\"accounts_required\": true}"));
+        Optional.of(true), AccountJson.parseSettings(200, "{\"mod_features_need_link\": true}"));
     assertEquals(
-        Optional.of(false), AccountJson.parseSettings(200, "{\"accounts_required\": false}"));
+        Optional.of(false), AccountJson.parseSettings(200, "{\"mod_features_need_link\": false}"));
   }
 
   @Test
   void aSwitchOfAnotherShapeIsNoAnswer() {
-    assertEquals(Optional.empty(), AccountJson.parseSettings(200, "{\"accounts_required\": 1}"));
     assertEquals(
-        Optional.empty(), AccountJson.parseSettings(200, "{\"accounts_required\": \"true\"}"));
+        Optional.empty(), AccountJson.parseSettings(200, "{\"mod_features_need_link\": 1}"));
+    assertEquals(
+        Optional.empty(), AccountJson.parseSettings(200, "{\"mod_features_need_link\": \"true\"}"));
     assertEquals(Optional.empty(), AccountJson.parseSettings(200, "{}"));
     assertEquals(Optional.empty(), AccountJson.parseSettings(200, HTML));
-    assertEquals(Optional.empty(), AccountJson.parseSettings(500, "{\"accounts_required\": true}"));
+    assertEquals(
+        Optional.empty(), AccountJson.parseSettings(500, "{\"mod_features_need_link\": true}"));
   }
 
   @Test
@@ -61,10 +63,7 @@ class AccountJsonTest {
   }
 
   @Test
-  void signInOffAndRateLimitsEndTheSignIn() {
-    assertEquals(
-        new LinkAnswer.Failed(AccountFailure.SIGNIN_OFF),
-        AccountJson.parseLink(404, "{\"error\": \"sign-in-off\"}"));
+  void rateLimitsAndErrorsEndTheSignIn() {
     assertEquals(
         new LinkAnswer.Failed(AccountFailure.RATE_LIMITED),
         AccountJson.parseLink(429, "{\"error\": \"rate-limited\"}"));

@@ -53,7 +53,7 @@ class UnsharedRequestsTest {
     try (var server = new RecordingServer(REFUSAL, REFUSAL, REFUSAL, REFUSAL, REFUSAL)) {
       final var client = new AccountClient(server.site());
 
-      client.fetchAccountsRequired();
+      client.fetchLinkRequired();
       client.startLink();
       client.collectToken("device-code-1");
       client.checkAccount("token-1");

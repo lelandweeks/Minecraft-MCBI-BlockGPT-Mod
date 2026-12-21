@@ -25,7 +25,7 @@
   "mcbi.journal.not_recording": "The mod keeps no world memory here, because it cannot tell which world or server this is.",
   "mcbi.journal.unreadable": "The world memory for this world could not be read, so nothing is recorded. Move or delete %s to start a new one.",
   "mcbi.journal.too_new": "The world memory for this world comes from a newer version of the mod, so nothing is recorded. Update the mod, or move %s to start a new one.",
-  "mcbi.access.not_allowed": "This needs an MCBI account. Type /mcbi signin to sign in.",
+  "mcbi.access.not_allowed": "This needs your MCBI account linked. Type /mcbi signin to link it.",
   "mcbi.account.signin.code": "To sign in, approve the code %s on mcbi.ai. The code lasts %s.",
   "mcbi.account.signin.link": "Open mcbi.ai to approve the code",
   "mcbi.account.signin.waiting": "A sign-in is already waiting. Approve its code on mcbi.ai, or wait for the code to run out.",
@@ -43,7 +43,6 @@
   "mcbi.account.signout.save_failed": "The sign-out could not be saved to config/mcbi-account.json, so you will be signed in again when the game starts. Check that the config folder can be written to.",
   "mcbi.account.token_invalid.title": "Signed out of MCBI",
   "mcbi.account.token_invalid": "Your MCBI sign-in no longer works. Type /mcbi signin in a world to sign in again.",
-  "mcbi.account.failure.signin_off": "Signing in is off on mcbi.ai right now. Try again later.",
   "mcbi.account.failure.expired": "The code ran out before it was approved. Type /mcbi signin to get a new one.",
   "mcbi.account.failure.denied": "The sign-in was denied on mcbi.ai. Type /mcbi signin to try again.",
   "mcbi.account.failure.rate_limited": "Too many sign-in attempts from your network. Try again in a few minutes.",
@@ -145,7 +144,7 @@
   "mcbi.settings.keys.button": "Key binds…",
   "mcbi.settings.account": "Account",
   "mcbi.settings.mcbi_account": "MCBI account",
-  "mcbi.settings.mcbi_account.description": "Sign in to use the mod's world features.",
+  "mcbi.settings.mcbi_account.description": "Get whole answers in chat, and keep your world memory on any computer.",
   "mcbi.settings.mcbi_account.signed_in": "Signed in as %s.",
   "mcbi.settings.mcbi_account.signin": "Sign in",
   "mcbi.settings.mcbi_account.signout": "Sign out",
@@ -157,6 +156,5 @@
   "key.mcbi.toggle_structure_stack": "Show or hide the structure stack",
   "key.mcbi.open_settings": "Open the MCBI BlockGPT settings",
   "mcbi.structure_stack.shown": "Structure stack shown",
-  "mcbi.structure_stack.hidden": "Structure stack hidden",
-  "mcbi.structure_stack.needs_account": "The structure stack needs an MCBI account. Type /mcbi signin to sign in."
+  "mcbi.structure_stack.hidden": "Structure stack hidden"
 }

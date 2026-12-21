@@ -29,7 +29,7 @@ public final class AccountFile {
             "{} should be an object whose \"{}\" is true or false and whose \"{}\" and \"{}\" are"
                 + " both present or both absent; signed out until the next sign-in",
             path,
-            AccountJson.ACCOUNTS_REQUIRED,
+            AccountJson.LINK_REQUIRED,
             AccountJson.TOKEN,
             AccountJson.HANDLE);
       }
@@ -47,8 +47,8 @@ public final class AccountFile {
   public static boolean save(Path path, SavedAccount saved) {
     final var root = new JsonObject();
     saved
-        .accountsRequired()
-        .ifPresent(isRequired -> root.addProperty(AccountJson.ACCOUNTS_REQUIRED, isRequired));
+        .linkRequired()
+        .ifPresent(isRequired -> root.addProperty(AccountJson.LINK_REQUIRED, isRequired));
     saved
         .credentials()
         .ifPresent(credentials -> {
@@ -71,14 +71,13 @@ public final class AccountFile {
       return Optional.empty();
     }
     final JsonObject object = root.getAsJsonObject();
-    final boolean hasAccountsRequired = object.has(AccountJson.ACCOUNTS_REQUIRED);
-    final Optional<Boolean> accountsRequired = AccountJson.accountsRequired(object);
+    final boolean hasLinkRequired = object.has(AccountJson.LINK_REQUIRED);
+    final Optional<Boolean> linkRequired = AccountJson.linkRequired(object);
     final boolean hasCredentials = object.has(AccountJson.TOKEN) || object.has(AccountJson.HANDLE);
     final Optional<Credentials> credentials = AccountJson.credentials(object);
-    if ((hasAccountsRequired && accountsRequired.isEmpty())
-        || (hasCredentials && credentials.isEmpty())) {
+    if ((hasLinkRequired && linkRequired.isEmpty()) || (hasCredentials && credentials.isEmpty())) {
       return Optional.empty();
     }
-    return Optional.of(new SavedAccount(accountsRequired, credentials));
+    return Optional.of(new SavedAccount(linkRequired, credentials));
   }
 }

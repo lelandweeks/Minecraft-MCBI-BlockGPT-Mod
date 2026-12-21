@@ -7,7 +7,6 @@ import java.util.Locale;
 import java.util.Optional;
 
 public enum AccountFailure {
-  SIGNIN_OFF,
   EXPIRED,
   DENIED,
   RATE_LIMITED,
@@ -20,7 +19,6 @@ public enum AccountFailure {
   // Error names from mcbi.ai's /api/mod/ endpoints. Rate limits answer 429, as /api/oracle does.
   public static AccountFailure forError(int status, Optional<String> error) {
     return switch (error.orElse("")) {
-      case "sign-in-off" -> SIGNIN_OFF;
       case "expired_token" -> EXPIRED;
       case "access_denied" -> DENIED;
       default -> status == HTTP_TOO_MANY_REQUESTS ? RATE_LIMITED : UNEXPECTED;

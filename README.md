@@ -39,8 +39,8 @@ wait.
 
 ## What the mod sends
 
-When the game starts, the mod asks `https://mcbi.ai/api/mod/settings` whether mcbi.ai requires an
-MCBI account for the world features. That request carries nothing but the `User-Agent`. Apart from
+When the game starts, the mod asks `https://mcbi.ai/api/mod/settings` whether its world features
+need a linked MCBI account. That request carries nothing but the `User-Agent`. Apart from
 that and signing in, the mod sends nothing until you type `/mcbi`. Then it sends the question you
 typed to `https://mcbi.ai/api/oracle` and nothing else: no account, no player name, no world or game
 data, no telemetry. The one exception is [sharing world details](#sharing-world-details), which is
@@ -123,8 +123,9 @@ anywhere else.
 
 ## MCBI account
 
-mcbi.ai can require an MCBI account for world answers and the structure stack. BlockGPT questions
-and the journal never need one.
+Signing in links the mod to your MCBI account. BlockGPT questions and the journal never need one.
+mcbi.ai can require a linked account for world answers and the structure stack. The mod asks when
+the game starts and uses the last answer when it cannot reach mcbi.ai.
 
 - `/mcbi signin` shows a code and a link. Approve the code on mcbi.ai to sign in.
 - `/mcbi signout` signs you out and unlinks the mod on mcbi.ai.
@@ -162,8 +163,7 @@ mod has:
   it.
 - Structure stack: "Show the stack" and "Corner".
 - Controls: "Keys" opens the game's Key Binds screen.
-- Account, shown only while mcbi.ai requires an account or you are signed in: "MCBI account"
-  signs you in or out at once, without Done. While you are signed in, "Share with BlockGPT" below
+- Account: "MCBI account" signs you in or out at once, without Done. While you are signed in, "Share with BlockGPT" below
   it turns [sharing world details](#sharing-world-details) on or off.
 
 Done saves your changes to `config/mcbi.json` and applies them at once. If the file cannot be

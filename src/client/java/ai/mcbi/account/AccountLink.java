@@ -16,7 +16,8 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 
-// Signs in to and out of an MCBI account, and checks the switch and the saved token at startup.
+// Signs in to and out of an MCBI account, and at startup reads whether the world features need a
+// link and checks the saved token.
 // Client thread only; the requests run on their own threads.
 public final class AccountLink {
   // Chosen: twice the game's usual 5 s, since the message runs to several lines.
@@ -41,15 +42,11 @@ public final class AccountLink {
     ClientLifecycleEvents.CLIENT_STARTED.register(this::checkAtStartup);
   }
 
-  public boolean isAccountsRequired() {
-    return state.isAccountsRequired();
-  }
-
   public Optional<String> handle() {
     return state.credentials().map(Credentials::handle);
   }
 
-  // listener runs after each change to the account or the switch.
+  // listener runs after each change to the account or to whether a link is required.
   public void listen(Runnable listener) {
     state.listen(listener);
   }
@@ -101,11 +98,11 @@ public final class AccountLink {
     Thread.ofVirtual().name("mcbi-account-startup").start(() -> runStartupChecks(minecraft, token));
   }
 
-  // Runs on the startup thread. When mcbi.ai cannot answer, the saved switch stays in use.
+  // Runs on the startup thread. When mcbi.ai cannot answer, its last saved answer stays in use.
   private void runStartupChecks(Minecraft minecraft, Optional<String> token) {
     client
-        .fetchAccountsRequired()
-        .ifPresent(isRequired -> minecraft.execute(() -> state.changeAccountsRequired(isRequired)));
+        .fetchLinkRequired()
+        .ifPresent(isRequired -> minecraft.execute(() -> state.changeLinkRequired(isRequired)));
     if (token.isEmpty()) {
       return;
     }

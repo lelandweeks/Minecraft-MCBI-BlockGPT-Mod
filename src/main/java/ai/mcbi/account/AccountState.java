@@ -5,22 +5,22 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-// The account in use and whether mcbi.ai requires one. Every change is saved to
+// The account in use and whether the mod's world features need one linked. Every change is saved to
 // config/mcbi-account.json. Client thread only.
 public final class AccountState {
   private final Path path;
   private final List<Runnable> listeners = new ArrayList<>();
-  private Optional<Boolean> accountsRequired;
+  private Optional<Boolean> linkRequired;
   private Optional<Credentials> credentials;
 
   public AccountState(Path path, SavedAccount saved) {
     this.path = path;
-    this.accountsRequired = saved.accountsRequired();
+    this.linkRequired = saved.linkRequired();
     this.credentials = saved.credentials();
   }
 
-  public boolean isAccountsRequired() {
-    return accountsRequired.orElse(false);
+  public boolean isLinkRequired() {
+    return linkRequired.orElse(false);
   }
 
   public Optional<Credentials> credentials() {
@@ -33,11 +33,11 @@ public final class AccountState {
 
   // Each change returns false when the file could not be written; the change still holds until
   // the game closes.
-  public boolean changeAccountsRequired(boolean isRequired) {
-    if (accountsRequired.equals(Optional.of(isRequired))) {
+  public boolean changeLinkRequired(boolean isRequired) {
+    if (linkRequired.equals(Optional.of(isRequired))) {
       return true;
     }
-    accountsRequired = Optional.of(isRequired);
+    linkRequired = Optional.of(isRequired);
     return saveAndTell();
   }
 
@@ -57,8 +57,7 @@ public final class AccountState {
   }
 
   private boolean saveAndTell() {
-    final boolean hasSaved =
-        AccountFile.save(path, new SavedAccount(accountsRequired, credentials));
+    final boolean hasSaved = AccountFile.save(path, new SavedAccount(linkRequired, credentials));
     for (Runnable listener : listeners) {
       listener.run();
     }

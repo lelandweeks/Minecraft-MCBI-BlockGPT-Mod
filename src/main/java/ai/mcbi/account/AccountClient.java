@@ -63,7 +63,7 @@ public final class AccountClient {
   }
 
   // Empty when mcbi.ai cannot be reached or its answer cannot be read.
-  public Optional<Boolean> fetchAccountsRequired() {
+  public Optional<Boolean> fetchLinkRequired() {
     return switch (send(SETTINGS, request(SETTINGS).GET())) {
       case Reply.Answered answered -> AccountJson.parseSettings(answered.status(), answered.body());
       case Reply.Unanswered unanswered -> Optional.empty();

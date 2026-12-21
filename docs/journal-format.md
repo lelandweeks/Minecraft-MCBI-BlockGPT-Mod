@@ -219,7 +219,7 @@ it is not meant to be edited by hand.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `accounts_required` | boolean | mcbi.ai's last answer to whether the world features need an account. When it is missing, they do not. |
+| `mod_features_need_link` | boolean | mcbi.ai's last answer to whether the world features need a linked account. When it is missing, they do not. |
 | `token` | string | The secret that signs the mod in. Present only while signed in. |
 | `handle` | string | The account's handle on mcbi.ai. Present exactly when `token` is. |
 
