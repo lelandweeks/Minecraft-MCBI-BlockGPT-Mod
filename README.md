@@ -3,7 +3,7 @@
 Free answers in chat about Minecraft and about your own world. Remembers the structures you find,
 where you die and where you spend your time. No API key needed.
 
-![Asking BlockGPT a question in Minecraft chat](docs/screenshot.png)
+![BlockGPT's answer to "how do you tame a horse in minecraft", in Minecraft chat](docs/screenshots/answer.png)
 
 [Download from Modrinth](https://modrinth.com/project/1thgUngo)
 
@@ -123,6 +123,8 @@ you have been near with the mod installed.
 Type the word alone. With more words after it, or with capital letters, it is a question for
 BlockGPT.
 
+![The answer to /mcbi what are my favorite places: one place in the Overworld, 10 minutes spent](docs/screenshots/places.png)
+
 ## Structure stack
 
 In single-player, the structure stack lists every structure with a piece in the chunk you are
@@ -136,6 +138,8 @@ To turn it on or off with a key, set one for "Show or hide the structure stack" 
 Controls, Key Binds. The mod sets no key for it.
 
 On a server the stack shows nothing. It sends nothing to mcbi.ai or anywhere else.
+
+![The structure stack in the lower left corner, listing a Mineshaft and a Trial Chamber](docs/screenshots/structure-stack.png)
 
 ## MCBI account
 
@@ -205,6 +209,8 @@ mod has:
 - Account: "MCBI account" signs you in or out at once, without Done.
 
 Done saves your changes and applies them at once. Cancel and Escape change nothing.
+
+![The settings screen, signed in, with "Back up your worlds to mcbi.ai" on](docs/screenshots/settings.png)
 
 ## FAQ
 
