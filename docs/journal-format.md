@@ -286,7 +286,7 @@ that dimension. Once it has a name, the name shows from anywhere.
 ## Sync
 
 `sync.json` in a world memory folder holds how far the world is synced with mcbi.ai. It is not part of the
-world memory. The mod writes it only while "BlockGPT remembers your worlds" is on, or when the player
+world memory. The mod writes it only while "Back up your worlds to mcbi.ai" is on, or when the player
 deletes the world from mcbi.ai.
 
 | Field | Type | Meaning |
@@ -328,7 +328,7 @@ made by hand while the game runs.
 | `journal_enabled` | boolean | `true` | Whether the mod keeps world memory. "Remember your worlds" on the settings screen. |
 | `structure_stack_corner` | string | `lower_left` | The screen corner the structure stack is drawn in: `lower_left`, `lower_right`, `upper_left` or `upper_right`. "Corner" on the settings screen. |
 | `structure_stack_shown` | boolean | `true` | Whether the structure stack is shown. "Show the stack" on the settings screen. The toggle key also changes it. |
-| `world_history` | boolean | `false` | Whether the mod syncs world memory with mcbi.ai and asks it to name favorite places. "BlockGPT remembers your worlds" on the settings screen, shown only while signed in. Signing in sets it to what the player chose when approving the code. Signing out sets it to `false`, and so does starting the game signed out. |
+| `world_history` | boolean | `false` | Whether the mod syncs world memory with mcbi.ai and asks it to name favorite places. "Back up your worlds to mcbi.ai" on the settings screen, shown only while signed in. Signing in sets it to what the player chose when approving the code. Signing out sets it to `false`, and so does starting the game signed out. |
 
 The mod writes the file with the defaults when it is missing. A missing setting takes its default.
 When the file is not a JSON object, or a setting has the wrong type or an unknown value, every

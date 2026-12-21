@@ -13,7 +13,7 @@ public final class SettingsList {
           config -> onOrOff(config.isJournalEnabled()),
           config -> config.withJournalEnabled(!config.isJournalEnabled()));
 
-  private static final SettingRow BLOCKGPT_REMEMBERS_YOUR_WORLDS =
+  private static final SettingRow BACK_UP_YOUR_WORLDS =
       new SettingRow.Value(
           "mcbi.settings.world_history",
           Optional.empty(),
@@ -64,7 +64,7 @@ public final class SettingsList {
           yourWorld(
               List.of(
                   REMEMBER_YOUR_WORLDS,
-                  BLOCKGPT_REMEMBERS_YOUR_WORLDS,
+                  BACK_UP_YOUR_WORLDS,
                   new SettingRow.StoredWorld("mcbi.settings.stored_world"))),
           STRUCTURE_STACK,
           CONTROLS,

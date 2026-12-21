@@ -64,12 +64,12 @@ and opens only for you. Without, anyone with its link can open it. Answers are w
 Without a linked account, the mod closes the connection once the first paragraph has arrived. It
 also does so once BlockGPT asks for an answer from your world memory.
 
-With "BlockGPT remembers your worlds" on, the mod also sends your
-[world memory](#blockgpt-remembers-your-worlds). It is off until you turn it on.
+With "Back up your worlds to mcbi.ai" on, the mod also sends your
+[world memory](#back-up-your-worlds-to-mcbiai). It is off until you turn it on.
 
 Your containers and what is in them are never stored on mcbi.ai. Naming your favorite places sends
 each place's container counts and most common items, for that request only. See
-[world memory](#blockgpt-remembers-your-worlds). The mod never sends what is in your ender chest,
+[world memory](#back-up-your-worlds-to-mcbiai). The mod never sends what is in your ender chest,
 your player name, or your items' custom names and enchantments.
 
 ## World journal
@@ -97,8 +97,8 @@ inside your game folder. It records:
   into, never one you only look into.
 
 Nothing in world memory leaves your computer unless you turn on
-[BlockGPT remembers your worlds](#blockgpt-remembers-your-worlds). Type `/mcbi memory` to see what it holds for the
-world you are in and where its folder is. The file format is in
+[Back up your worlds to mcbi.ai](#back-up-your-worlds-to-mcbiai). Type `/mcbi memory` to see what it
+holds for the world you are in and where its folder is. The file format is in
 [docs/journal-format.md](docs/journal-format.md).
 
 To turn world memory off, open the settings with `/mcbi settings`, set "Remember your worlds" to
@@ -124,7 +124,7 @@ recorded, so they know only chunks loaded while the mod was installed.
   there, how many of your recorded containers stand there, and how far away they are when you are in
   the same dimension. A chunk counts once you have spent 10 minutes in it, and chunks that touch form
   one place. Time is counted only since the version of the mod that added this command. With
-  [BlockGPT remembers your worlds](#blockgpt-remembers-your-worlds) on, a place can also show a name
+  [Back up your worlds to mcbi.ai](#back-up-your-worlds-to-mcbiai) on, a place can also show a name
   and a kind that BlockGPT suggested, such as "Main base (base)".
 
 Type the word alone. With more words after it, or with capital letters, it is a question for
@@ -153,18 +153,18 @@ anywhere else.
 ## MCBI account
 
 Signing in links the mod to your MCBI account. You then see whole answers in chat, and can turn on
-"BlockGPT remembers your worlds". BlockGPT questions and the journal never need an account.
+"Back up your worlds to mcbi.ai". BlockGPT questions and the journal never need an account.
 mcbi.ai can require a linked account for world answers and the structure stack. The mod asks when
 the game starts and uses the last answer when it cannot reach mcbi.ai.
 
 - `/mcbi signin` shows a code and a link. Approve the code on mcbi.ai to sign in.
-- `/mcbi signout` signs you out, unlinks the mod on mcbi.ai and turns "BlockGPT remembers your
-  worlds" off. Worlds already stored on mcbi.ai stay until you delete them.
+- `/mcbi signout` signs you out, unlinks the mod on mcbi.ai and turns "Back up your worlds to
+  mcbi.ai" off. Worlds already stored on mcbi.ai stay until you delete them.
 
 The settings have a button for both. The mod keeps your sign-in in `config/mcbi-account.json` and
 sends it only to mcbi.ai. Do not share that file: anyone who has it is signed in as you.
 
-## BlockGPT remembers your worlds
+## Back up your worlds to mcbi.ai
 
 With your account linked, this switch in the settings keeps your world memory on mcbi.ai. It follows
 you to any computer, and you can ask BlockGPT about your world on mcbi.ai. The mod sends your account
@@ -211,7 +211,7 @@ Configure button opens it too; the mod works without Mod Menu. The screen holds 
 mod has:
 
 - Your world: "Remember your worlds" turns world memory on or off. While your account is linked,
-  [BlockGPT remembers your worlds](#blockgpt-remembers-your-worlds) is below it, and inside a world
+  [Back up your worlds to mcbi.ai](#back-up-your-worlds-to-mcbiai) is below it, and inside a world
   so is whether the world is synced, with "Delete this world from mcbi.ai". Without a linked account,
   a button to sign in is there instead. Inside a world, while the
   journal is on, the screen also shows how many structures, deaths and portal trips it holds for
