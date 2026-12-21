@@ -14,6 +14,7 @@ import ai.mcbi.journal.ItemFormat;
 import ai.mcbi.journal.JournalCommand;
 import ai.mcbi.journal.JournalRecorder;
 import ai.mcbi.journal.JournalStore;
+import ai.mcbi.journal.WorldIds;
 import ai.mcbi.net.Site;
 import ai.mcbi.net.UserAgent;
 import ai.mcbi.places.PlaceNaming;
@@ -23,6 +24,7 @@ import ai.mcbi.structures.StructureNames;
 import ai.mcbi.structures.StructureStack;
 import java.nio.file.Path;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
@@ -46,8 +48,10 @@ public final class McbiClient implements ClientModInitializer {
     final var sharing = new WorldSharing(accountState, config, site);
     sharing.register();
     final var items = new ItemFormat();
-    final var journal = new JournalStore(items);
-    new JournalRecorder(journal, items, gameJournalFolder(), config).register();
+    final var journal =
+        new JournalStore(items, new WorldIds(gameFolder().resolve(WorldIds.COMPUTER_FILE)));
+    new JournalRecorder(journal, items, gameFolder().resolve("journal"), config).register();
+    ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> journal.shutdown());
     final KeyMapping.Category keys = KeyMapping.Category.register(KEY_CATEGORY);
     final StructureNames names = StructureNames.load();
     final var journalCommand = new JournalCommand(journal, config);
@@ -73,8 +77,9 @@ public final class McbiClient implements ClientModInitializer {
     new StructureStack(config, names, access, keys).register();
   }
 
-  private static Path gameJournalFolder() {
-    return FabricLoader.getInstance().getGameDir().resolve("mcbi").resolve("journal");
+  // The mod's folder in the game folder.
+  private static Path gameFolder() {
+    return FabricLoader.getInstance().getGameDir().resolve("mcbi");
   }
 
   private static String modVersion() {

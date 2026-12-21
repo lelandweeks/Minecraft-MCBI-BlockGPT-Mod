@@ -2,6 +2,7 @@ package ai.mcbi.port;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.repository.ServerPacksSource;
 import net.minecraft.world.level.ChunkPos;
@@ -23,6 +24,11 @@ public final class GameCalls {
 
   public static int chunkZ(ChunkPos chunk) {
     return chunk.z();
+  }
+
+  // Read from the world's settings, which never change, so any thread may ask.
+  public static long seed(MinecraftServer server) {
+    return server.getWorldGenSettings().options().seed();
   }
 
   // The game's own data pack, without any data pack a world adds.

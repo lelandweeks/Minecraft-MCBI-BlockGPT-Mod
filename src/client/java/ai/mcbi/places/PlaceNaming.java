@@ -6,8 +6,10 @@ import ai.mcbi.answers.ChatText;
 import ai.mcbi.answers.FavoritePlace;
 import ai.mcbi.answers.FavoritePlaces;
 import ai.mcbi.answers.FavoritePlacesAnswer;
+import ai.mcbi.journal.ChunkPosition;
 import ai.mcbi.journal.Journal;
 import ai.mcbi.journal.JournalStore;
+import ai.mcbi.journal.NamedPlace;
 import ai.mcbi.journal.OpenJournal;
 import ai.mcbi.journal.Place;
 import ai.mcbi.share.PlayerDetails;
@@ -17,6 +19,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import net.minecraft.client.Minecraft;
@@ -46,15 +49,14 @@ public final class PlaceNaming {
     final Optional<String> token = sharing.token();
     if (token.isEmpty()) {
       return open ->
-          FavoritePlacesAnswer.describePlaces(
-              favorites(open.journal()), SavedPlaceNames.NONE, player);
+          FavoritePlacesAnswer.describePlaces(favorites(open.journal()), Map.of(), player);
     }
     final var types =
         new DimensionTypes(
             player.dimension(), PlayerDetails.dimensionType(Minecraft.getInstance().level));
     return open -> {
       // Runs after the list is on its way to chat.
-      store.run(() -> prepareRequest(open, types, token));
+      store.run(() -> prepareRequest(open, types));
       return describeWithNames(open, player);
     };
   }
@@ -66,10 +68,10 @@ public final class PlaceNaming {
   // Journal thread.
   private List<ChatText> describeWithNames(OpenJournal open, Place player) {
     final List<FavoritePlace> places = favorites(open.journal());
-    final SavedPlaceNames saved = PlaceNamesFile.read(open.folder()).orElse(SavedPlaceNames.NONE);
+    final Map<ChunkPosition, PlaceName> names = open.journal().placeNames();
     final List<ChatText> lines =
-        new ArrayList<>(FavoritePlacesAnswer.describePlaces(places, saved, player));
-    if (!hasSaidWhoNames && saved.hasNameAmong(places)) {
+        new ArrayList<>(FavoritePlacesAnswer.describePlaces(places, names, player));
+    if (!hasSaidWhoNames && places.stream().anyMatch(place -> hasName(names, place))) {
       hasSaidWhoNames = true;
       lines.add(
           new ChatText.Note(new ChatText.Translated("mcbi.answers.favorite_places.suggested")));
@@ -77,18 +79,24 @@ public final class PlaceNaming {
     return lines;
   }
 
+  private static boolean hasName(Map<ChunkPosition, PlaceName> names, FavoritePlace place) {
+    return names.containsKey(place.busiestChunk());
+  }
+
   // Journal thread. Nothing is sent unless the time is saved first, so neither a failed request nor
   // a file that cannot be written leads to another request the same day. A place whose dimension
   // type is not known is left out.
-  private void prepareRequest(OpenJournal open, DimensionTypes types, Optional<String> token) {
+  private void prepareRequest(OpenJournal open, DimensionTypes types) {
     final List<FavoritePlace> places =
         favorites(open.journal()).stream()
             .filter(place -> types.typeOf(place.dimension()).isPresent())
             .toList();
+    final Map<ChunkPosition, PlaceName> names = open.journal().placeNames();
+    final boolean hasUnnamed = places.stream().anyMatch(place -> !hasName(names, place));
     final Instant now = Instant.now();
-    final Optional<SavedPlaceNames> due =
-        PlaceNamesFile.read(open.folder()).filter(saved -> saved.isRequestDue(token, places, now));
-    if (due.isEmpty() || !PlaceNamesFile.write(open.folder(), due.get().withRequestAt(now))) {
+    if (!hasUnnamed
+        || !LastNamesRequest.isLongEnoughAgo(open.folder(), now)
+        || !LastNamesRequest.save(open.folder(), now)) {
       return;
     }
     final List<PlaceDetails> details =
@@ -118,17 +126,25 @@ public final class PlaceNaming {
   // Runs on the request's thread.
   private void finish(Unnamed unnamed, String token, PlaceNamesAnswer answer) {
     switch (answer) {
-      case PlaceNamesAnswer.Named named -> store.run(() -> keepNames(unnamed, named));
+      case PlaceNamesAnswer.Named named ->
+          store.read(open -> keepNames(open, unnamed, named), closed -> {});
       case PlaceNamesAnswer.TokenInvalid invalid -> account.tokenRefused(token);
       case PlaceNamesAnswer.Failed failed -> {}
     }
   }
 
-  // Journal thread.
-  private static void keepNames(Unnamed unnamed, PlaceNamesAnswer.Named named) {
-    PlaceNamesFile.read(unnamed.folder())
-        .map(saved -> saved.withNames(unnamed.places(), named.names()))
-        .ifPresent(saved -> PlaceNamesFile.write(unnamed.folder(), saved));
+  // Journal thread. A place keeps the name it has. Names for a world the player has left are
+  // dropped.
+  private void keepNames(OpenJournal open, Unnamed unnamed, PlaceNamesAnswer.Named named) {
+    final Map<ChunkPosition, PlaceName> held = open.journal().placeNames();
+    final Instant now = Instant.now();
+    for (int i = 0; i < unnamed.places().size(); i++) {
+      final FavoritePlace place = unnamed.places().get(i);
+      if (named.names().get(i).isPresent() && !hasName(held, place)) {
+        final var name = new NamedPlace(now, place.busiestChunk(), named.names().get(i).get());
+        store.recordIn(unnamed.folder(), name);
+      }
+    }
   }
 
   // The places of one world as the journal held them when the player asked for the list.

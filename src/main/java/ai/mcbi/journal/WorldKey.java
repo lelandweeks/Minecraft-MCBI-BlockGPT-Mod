@@ -16,13 +16,15 @@ public record WorldKey(String folderName) {
 
   // Host names ignore case, so play.example.com and Play.Example.com share a journal.
   public static WorldKey forServer(String address) {
-    return new WorldKey(SERVER_PREFIX + encode(address.strip().toLowerCase(Locale.ROOT)));
+    return new WorldKey(SERVER_PREFIX + encode(serverId(address)));
   }
 
-  // The game tells the client a Realm's name but not its id, so renaming a Realm starts a new
-  // journal.
-  public static WorldKey forRealm(String name) {
-    return new WorldKey(REALM_PREFIX + encode(name));
+  public static String serverId(String address) {
+    return address.strip().toLowerCase(Locale.ROOT);
+  }
+
+  public static WorldKey forRealm(long id) {
+    return new WorldKey(REALM_PREFIX + id);
   }
 
   private static String encode(String name) {

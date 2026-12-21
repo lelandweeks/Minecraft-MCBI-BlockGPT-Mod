@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import ai.mcbi.places.PlaceKind;
+import ai.mcbi.places.PlaceName;
 import com.google.gson.JsonObject;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -17,9 +19,52 @@ class JournalFileTest {
   private static final String END = "minecraft:the_end";
   private static final Instant TIME = Instant.parse("2026-12-13T10:15:30Z");
   private static final Instant LATER = Instant.parse("2026-12-13T11:15:30Z");
+  private static final WorldRecord SAVE_RECORD =
+      new WorldRecord(
+          TIME,
+          "computer-1",
+          new WorldInfo(
+              "0b1ad6f8-5f0e-4d0c-8a3e-3f6d1d6f2a11",
+              WorldKind.SINGLE_PLAYER,
+              "New World",
+              "26.4.1",
+              Optional.of(-9223372036854775807L)));
   private static final int DATA_VERSION = 200;
   private static final int OLDER_DATA_VERSION = 100;
   private static final ItemVersions ITEMS = new MarkingItemVersions();
+
+  @Test
+  void aWorldRecordAndATrailPointAreWrittenAsTheDocumentedLines() {
+    assertEquals(
+        "{\"schema_version\":5,\"data_version\":200,\"type\":\"world\","
+            + "\"time\":\"2026-12-13T10:15:30Z\","
+            + "\"world_id\":\"0b1ad6f8-5f0e-4d0c-8a3e-3f6d1d6f2a11\",\"name\":\"New World\","
+            + "\"kind\":\"single_player\",\"game_version\":\"26.4.1\","
+            + "\"seed\":\"-9223372036854775807\",\"device_id\":\"computer-1\"}",
+        JournalFile.eventLine(SAVE_RECORD, DATA_VERSION));
+    assertEquals(
+        "{\"schema_version\":5,\"data_version\":200,\"type\":\"trail\","
+            + "\"time\":\"2026-12-13T10:15:30Z\",\"place\":{\"dimension\":\"minecraft:overworld\","
+            + "\"x\":1,\"y\":64,\"z\":2}}",
+        JournalFile.eventLine(new TrailPoint(TIME, new Place(OVERWORLD, 1, 64, 2)), DATA_VERSION));
+  }
+
+  @Test
+  void aVersion4JournalGetsItsWorldRecordAfterItsOwnLines() {
+    final List<JournalEvent> older = version2Events();
+    final List<String> lines = new ArrayList<>();
+    for (String line : lines(older)) {
+      lines.add(line.replace("\"schema_version\":5", "\"schema_version\":4"));
+    }
+    assertEquals(
+        Optional.empty(), loaded(JournalFile.read(Optional.empty(), lines, ITEMS)).world());
+    lines.add(JournalFile.eventLine(SAVE_RECORD, DATA_VERSION));
+
+    final Journal read = loaded(JournalFile.read(Optional.empty(), lines, ITEMS));
+
+    assertEquals(Optional.of(SAVE_RECORD), read.world());
+    assertEquals(applied(older).chunks(), read.chunks());
+  }
 
   @Test
   void journalIsRebuiltFromEventsAlone() {
@@ -340,10 +385,14 @@ class JournalFileTest {
             List.of(
                 new ChunkSeconds(new ChunkPosition(OVERWORLD, -3, 7), 60),
                 new ChunkSeconds(new ChunkPosition(NETHER, 0, 0), 30))),
+        SAVE_RECORD,
+        new TrailPoint(TIME, new Place(OVERWORLD, 1, 64, 2)),
+        new NamedPlace(
+            TIME, new ChunkPosition(OVERWORLD, -3, 7), new PlaceName("Main base", PlaceKind.BASE)),
         new ChunkTime(TIME, List.of(new ChunkSeconds(new ChunkPosition(OVERWORLD, -3, 7), 80))));
   }
 
-  // What a version 2 journal can hold: no chunk time, ship information or located structures.
+  // What a version 2 journal can hold.
   private static List<JournalEvent> version2Events() {
     return sampleEvents().stream().filter(event -> !isNewerThanVersion2(event)).toList();
   }
@@ -351,6 +400,9 @@ class JournalFileTest {
   private static boolean isNewerThanVersion2(JournalEvent event) {
     return event instanceof ChunkTime
         || event instanceof LocatedStructure
+        || event instanceof WorldRecord
+        || event instanceof TrailPoint
+        || event instanceof NamedPlace
         || event instanceof StructureSighting sighting && sighting.hasShip().isPresent();
   }
 
@@ -390,6 +442,8 @@ class JournalFileTest {
     assertEquals(expected.containers(), actual.containers());
     assertEquals(expected.enderChest(), actual.enderChest());
     assertEquals(expected.chunkSeconds(), actual.chunkSeconds());
+    assertEquals(expected.world(), actual.world());
+    assertEquals(expected.namedPlaces(), actual.namedPlaces());
   }
 
   // Marks each upgraded item with the data version it came from.

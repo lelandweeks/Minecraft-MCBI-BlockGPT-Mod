@@ -1,7 +1,9 @@
 package ai.mcbi.journal;
 
+import ai.mcbi.places.PlaceName;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,7 +19,9 @@ public final class Journal {
   private final List<PortalTrip> portalTrips = new ArrayList<>();
   private final List<ContainerContents> containers = new ArrayList<>();
   private final Map<ChunkPosition, Integer> secondsByChunk = new LinkedHashMap<>();
+  private final Map<ChunkPosition, NamedPlace> namedPlaces = new LinkedHashMap<>();
   private Optional<EnderChestContents> enderChest = Optional.empty();
+  private Optional<WorldRecord> world = Optional.empty();
 
   // False when the event changes nothing, so it is left out of the log.
   public boolean apply(JournalEvent event) {
@@ -38,6 +42,11 @@ public final class Journal {
           containers.removeIf(existing -> !Collections.disjoint(existing.places(), gone.places()));
       case EnderChestContents contents -> putEnderChest(contents);
       case ChunkTime time -> addSeconds(time.chunkSeconds());
+      case WorldRecord changed -> putWorld(changed);
+      // Kept only in the log: no answer reads the trail, and it grows for as long as the world is
+      // played.
+      case TrailPoint point -> true;
+      case NamedPlace place -> putNamedPlace(place);
     };
   }
 
@@ -79,6 +88,22 @@ public final class Journal {
 
   public Optional<EnderChestContents> enderChest() {
     return enderChest;
+  }
+
+  // Empty in a journal no version of the mod that writes world records has opened.
+  public Optional<WorldRecord> world() {
+    return world;
+  }
+
+  public List<NamedPlace> namedPlaces() {
+    return List.copyOf(namedPlaces.values());
+  }
+
+  // The names BlockGPT suggested, by the chunk its place had the most time in.
+  public Map<ChunkPosition, PlaceName> placeNames() {
+    final Map<ChunkPosition, PlaceName> names = new HashMap<>();
+    namedPlaces.forEach((chunk, place) -> names.put(chunk, place.name()));
+    return names;
   }
 
   // The ender chest is not a container here: it is one per world, not a block.
@@ -152,6 +177,28 @@ public final class Journal {
       return false;
     }
     enderChest = Optional.of(contents);
+    return true;
+  }
+
+  private boolean putWorld(WorldRecord changed) {
+    final boolean isSame =
+        world.isPresent()
+            && world.get().world().equals(changed.world())
+            && world.get().deviceId().equals(changed.deviceId());
+    if (isSame) {
+      return false;
+    }
+    world = Optional.of(changed);
+    return true;
+  }
+
+  // Two computers can name the same chunk; the later name stays.
+  private boolean putNamedPlace(NamedPlace place) {
+    final NamedPlace recorded = namedPlaces.get(place.chunk());
+    if (recorded != null && !place.time().isAfter(recorded.time())) {
+      return false;
+    }
+    namedPlaces.put(place.chunk(), place);
     return true;
   }
 

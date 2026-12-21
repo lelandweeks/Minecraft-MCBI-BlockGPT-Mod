@@ -1,6 +1,7 @@
 package ai.mcbi.journal;
 
 import ai.mcbi.Mcbi;
+import ai.mcbi.places.PlaceName;
 import ai.mcbi.structures.EndCityShips;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -15,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 
 // Lines of events.jsonl and the state.json file, described in docs/journal-format.md; change both
@@ -27,8 +29,11 @@ public final class JournalFile {
   private static final int CHUNK_TIME_SCHEMA_VERSION = 3;
   // An End City in a version 2 or 3 journal has no has_ship.
   private static final int SHIP_SCHEMA_VERSION = 4;
-  // A version 4 journal has no structure_located events and no located_structures.
+  // A version 4 journal has no structure_located, world, trail or favorite_place events, and no
+  // located_structures, world or favorite_places.
   private static final int LOCATED_SCHEMA_VERSION = 5;
+  private static final Set<String> ADDED_IN_VERSION_5 =
+      Set.of("structure_located", "world", "trail", "favorite_place");
 
   private static final String CHUNK_LOADED = "chunk_loaded";
   private static final String STRUCTURE_SEEN = "structure_seen";
@@ -39,6 +44,9 @@ public final class JournalFile {
   private static final String CONTAINER_GONE = "container_gone";
   private static final String ENDER_CHEST_SEEN = "ender_chest_seen";
   private static final String CHUNK_TIME = "chunk_time";
+  private static final String WORLD = "world";
+  private static final String TRAIL = "trail";
+  private static final String FAVORITE_PLACE = "favorite_place";
 
   private JournalFile() {}
 
@@ -68,6 +76,8 @@ public final class JournalFile {
     root.add("containers", arrayOf(journal.containers(), JournalFile::container));
     journal.enderChest().ifPresent(contents -> root.add("ender_chest", enderChest(contents)));
     root.add("chunk_seconds", arrayOf(journal.chunkSeconds(), JournalFile::chunkSeconds));
+    root.add("favorite_places", arrayOf(journal.namedPlaces(), JournalFile::namedPlace));
+    journal.world().ifPresent(world -> root.add("world", world(world)));
     return new GsonBuilder().setPrettyPrinting().create().toJson(root);
   }
 
@@ -119,6 +129,9 @@ public final class JournalFile {
       case ContainerGone gone -> CONTAINER_GONE;
       case EnderChestContents contents -> ENDER_CHEST_SEEN;
       case ChunkTime time -> CHUNK_TIME;
+      case WorldRecord world -> WORLD;
+      case TrailPoint point -> TRAIL;
+      case NamedPlace place -> FAVORITE_PLACE;
     };
   }
 
@@ -133,6 +146,9 @@ public final class JournalFile {
       case ContainerGone gone -> containerGone(gone);
       case EnderChestContents contents -> enderChest(contents);
       case ChunkTime time -> chunkTime(time);
+      case WorldRecord world -> world(world);
+      case TrailPoint point -> trailPoint(point);
+      case NamedPlace place -> namedPlace(place);
     };
   }
 
@@ -142,9 +158,8 @@ public final class JournalFile {
     if (CHUNK_TIME.equals(type) && schemaVersion < CHUNK_TIME_SCHEMA_VERSION) {
       throw new JsonParseException(CHUNK_TIME + " in a schema_version " + schemaVersion + " line");
     }
-    if (STRUCTURE_LOCATED.equals(type) && schemaVersion < LOCATED_SCHEMA_VERSION) {
-      throw new JsonParseException(
-          STRUCTURE_LOCATED + " in a schema_version " + schemaVersion + " line");
+    if (ADDED_IN_VERSION_5.contains(type) && schemaVersion < LOCATED_SCHEMA_VERSION) {
+      throw new JsonParseException(type + " in a schema_version " + schemaVersion + " line");
     }
     return switch (type) {
       case CHUNK_LOADED -> readChunk(line);
@@ -156,6 +171,9 @@ public final class JournalFile {
       case CONTAINER_GONE -> readContainerGone(line);
       case ENDER_CHEST_SEEN -> readEnderChest(line, dataVersion, items);
       case CHUNK_TIME -> readChunkTime(line);
+      case WORLD -> readWorld(line);
+      case TRAIL -> new TrailPoint(instant(line, "time"), readPlace(object(line, "place")));
+      case FAVORITE_PLACE -> readNamedPlace(line);
       default -> throw new JsonParseException("unknown event type " + type);
     };
   }
@@ -186,6 +204,12 @@ public final class JournalFile {
       }
       if (version >= CHUNK_TIME_SCHEMA_VERSION) {
         journal.addSeconds(list(root, "chunk_seconds", JournalFile::readChunkSeconds));
+      }
+      if (root.has("favorite_places")) {
+        list(root, "favorite_places", JournalFile::readNamedPlace).forEach(journal::apply);
+      }
+      if (root.has("world")) {
+        journal.apply(readWorld(object(root, "world")));
       }
       return new JournalRead.Loaded(journal, integer(root, "event_count"));
     } catch (JsonParseException exception) {
@@ -293,6 +317,34 @@ public final class JournalFile {
     object.addProperty("x", chunk.chunk().x());
     object.addProperty("z", chunk.chunk().z());
     object.addProperty("seconds", chunk.seconds());
+    return object;
+  }
+
+  // The seed is text because a JSON number cannot hold every 64-bit seed exactly.
+  private static JsonObject world(WorldRecord changed) {
+    final WorldInfo world = changed.world();
+    final JsonObject object = timed(changed);
+    object.addProperty("world_id", world.id());
+    object.addProperty("name", world.name());
+    object.addProperty("kind", world.kind().journalName());
+    object.addProperty("game_version", world.gameVersion());
+    world.seed().ifPresent(seed -> object.addProperty("seed", seed.toString()));
+    object.addProperty("device_id", changed.deviceId());
+    return object;
+  }
+
+  private static JsonObject trailPoint(TrailPoint point) {
+    final JsonObject object = timed(point);
+    object.add("place", place(point.place()));
+    return object;
+  }
+
+  private static JsonObject namedPlace(NamedPlace place) {
+    final JsonObject object = timed(place);
+    object.addProperty("dimension", place.chunk().dimension());
+    object.addProperty("x", place.chunk().x());
+    object.addProperty("z", place.chunk().z());
+    place.name().writeTo(object);
     return object;
   }
 
@@ -420,6 +472,36 @@ public final class JournalFile {
     return new ChunkSeconds(
         new ChunkPosition(string(object, "dimension"), integer(object, "x"), integer(object, "z")),
         seconds);
+  }
+
+  private static WorldRecord readWorld(JsonObject object) {
+    final String kind = string(object, "kind");
+    return new WorldRecord(
+        instant(object, "time"),
+        string(object, "device_id"),
+        new WorldInfo(
+            string(object, "world_id"),
+            WorldKind.fromJournalName(kind)
+                .orElseThrow(() -> new JsonParseException("unknown kind " + kind)),
+            string(object, "name"),
+            string(object, "game_version"),
+            optionalString(object, "seed").map(JournalFile::seed)));
+  }
+
+  private static long seed(String text) {
+    try {
+      return Long.parseLong(text);
+    } catch (NumberFormatException exception) {
+      throw new JsonParseException("seed is not a whole number");
+    }
+  }
+
+  private static NamedPlace readNamedPlace(JsonObject object) {
+    return new NamedPlace(
+        instant(object, "time"),
+        new ChunkPosition(string(object, "dimension"), integer(object, "x"), integer(object, "z")),
+        PlaceName.read(object)
+            .orElseThrow(() -> new JsonParseException("name or kind is not one the mod shows")));
   }
 
   private static List<Place> readPlaces(JsonObject object) {

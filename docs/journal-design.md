@@ -18,6 +18,9 @@ server sends to the client.
 | Portal trips | The client's position before and after a dimension change made while standing in a nether portal. | The same. |
 | Containers | The block the open menu belongs to, from the integrated server. | The block clicked in the 2 seconds before, when the screen fits it. |
 | Time in each chunk | Counted by the client every tick, without paused time. | Counted by the client every tick. |
+| Trail | The client's position, compared with the last point every tick. | The same. |
+| World record | The world's name and seed, from the integrated server. | The server list's name. No seed: servers do not send one. |
+| Realm id | | Read from the game's chat report context, the one place it keeps the id. |
 
 Favorite places are worked out from the time in each chunk when asked for, and are not stored.
 
@@ -37,7 +40,10 @@ Favorite places are worked out from the time in each chunk when asked for, and a
 | `JournalRecorder` | Listens to the game and hands events to `JournalStore`. |
 | `Journal` | Holds the current state. It changes only by applying events, so replaying the log rebuilds it. An event that changes nothing is not logged. |
 | `JournalFile` | Reads and writes the lines of `events.jsonl` and `state.json`. |
+| `WorldFinder` | Finds which world, server or Realm the player joined. |
 | `WorldKey` | Names the folder of a server or Realm. All worlds behind one server address share a journal. |
+| `WorldIds` | Keeps this computer's id and the ids of single-player worlds. |
+| `TrailSampler` | Picks the positions that make up the trail. |
 | `ContainerOrigins`, `ContainerScreens` | Find the block an open container belongs to. |
 | `RemovedContainers`, `ContainerRemoval` | Find recorded containers whose block is gone. |
 | `LocateAnswer`, `LocateRequests` | Read the `/locate` answer and match it to the player's command. |

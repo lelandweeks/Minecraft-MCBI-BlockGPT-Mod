@@ -1,6 +1,7 @@
 package ai.mcbi.journal;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
 import java.nio.file.Files;
@@ -18,8 +19,10 @@ class JournalStoreTest {
   void eventsThatFailedToSaveAreNotAddedToTheNextJournal(@TempDir Path folder) throws Exception {
     final Path first = folder.resolve("first");
     final Path second = folder.resolve("second");
-    final var store = new JournalStore(new CurrentItemVersions());
-    store.open(first);
+    final var store =
+        new JournalStore(
+            new CurrentItemVersions(), new WorldIds(folder.resolve(WorldIds.COMPUTER_FILE)));
+    store.open(world(first));
     store.record(new ChunkLoaded(Instant.now(), "minecraft:overworld", 0, 0, List.of()));
     final var recorded = new CompletableFuture<JournalStatus>();
     store.status(recorded::complete);
@@ -27,10 +30,16 @@ class JournalStoreTest {
     // A folder where the log should be makes every write to it fail.
     Files.createDirectories(first.resolve(JournalStore.EVENTS_FILE));
 
-    store.open(second);
+    store.open(world(second));
     store.shutdown();
 
-    assertFalse(Files.exists(second.resolve(JournalStore.EVENTS_FILE)));
+    final List<String> lines = Files.readAllLines(second.resolve(JournalStore.EVENTS_FILE));
+    assertEquals(1, lines.size());
+    assertTrue(lines.getFirst().contains("\"type\":\"world\""), lines.getFirst());
+  }
+
+  private static WorldToOpen world(Path folder) {
+    return new WorldToOpen(folder, new WorldSource.Realm(1), "Our Realm", "26.4");
   }
 
   private static final class CurrentItemVersions implements ItemVersions {

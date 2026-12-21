@@ -12,6 +12,9 @@ public sealed interface JournalEvent
         ContainerContents,
         ContainerGone,
         EnderChestContents,
-        ChunkTime {
+        ChunkTime,
+        WorldRecord,
+        TrailPoint,
+        NamedPlace {
   Instant time();
 }

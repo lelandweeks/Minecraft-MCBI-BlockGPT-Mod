@@ -75,6 +75,9 @@ inside your game folder. It records:
 - where and when you die, and in single-player what killed you
 - where you leave and arrive when you go through a nether portal
 - how long you spend in each chunk, not counting time paused in single-player
+- where you go: your position each time you are 8 blocks from the last one recorded, change dimension
+  or teleport
+- the world's name and game version, and in single-player its seed
 - what is inside each container you open, including shulker boxes inside it, and your ender chest
 
 Nothing in world memory leaves your computer unless you turn on

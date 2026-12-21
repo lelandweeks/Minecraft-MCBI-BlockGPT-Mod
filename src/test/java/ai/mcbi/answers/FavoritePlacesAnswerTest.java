@@ -6,10 +6,8 @@ import ai.mcbi.journal.ChunkPosition;
 import ai.mcbi.journal.Place;
 import ai.mcbi.places.PlaceKind;
 import ai.mcbi.places.PlaceName;
-import ai.mcbi.places.SavedPlaceNames;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -21,7 +19,7 @@ class FavoritePlacesAnswerTest {
     assertEquals(
         List.of(
             new ChatText.Translated("mcbi.answers.favorite_places.none", new ChatText.Plain(10))),
-        FavoritePlacesAnswer.describePlaces(List.of(), SavedPlaceNames.NONE, PLAYER));
+        FavoritePlacesAnswer.describePlaces(List.of(), Map.of(), PLAYER));
   }
 
   @Test
@@ -53,7 +51,7 @@ class FavoritePlacesAnswerTest {
                 new ChatText.Translated("mcbi.duration.minutes", new ChatText.Plain(11)),
                 new ChatText.Translated(
                     "mcbi.answers.favorite_places.containers", new ChatText.Plain(0)))),
-        FavoritePlacesAnswer.describePlaces(places, SavedPlaceNames.NONE, PLAYER));
+        FavoritePlacesAnswer.describePlaces(places, Map.of(), PLAYER));
   }
 
   @Test
@@ -62,11 +60,9 @@ class FavoritePlacesAnswerTest {
     final FavoritePlace unnamed = place("minecraft:overworld", 200, 8, 700, 0);
     final FavoritePlace namedElsewhere = place("minecraft:the_nether", 8, 8, 700, 0);
     final var names =
-        new SavedPlaceNames(
-            Optional.empty(),
-            Map.of(
-                named.busiestChunk(), new PlaceName("Main base", PlaceKind.BASE),
-                namedElsewhere.busiestChunk(), new PlaceName("Portal", PlaceKind.PORTAL)));
+        Map.of(
+            named.busiestChunk(), new PlaceName("Main base", PlaceKind.BASE),
+            namedElsewhere.busiestChunk(), new PlaceName("Portal", PlaceKind.PORTAL));
 
     final List<ChatText> lines =
         FavoritePlacesAnswer.describePlaces(List.of(named, unnamed, namedElsewhere), names, PLAYER);
@@ -89,10 +85,7 @@ class FavoritePlacesAnswerTest {
   @Test
   void aNameKeptForACustomDimensionShowsWhileThePlayerIsElsewhere() {
     final FavoritePlace custom = place("minecraft:steves_world", 8, 8, 700, 0);
-    final var names =
-        new SavedPlaceNames(
-            Optional.empty(),
-            Map.of(custom.busiestChunk(), new PlaceName("Main base", PlaceKind.BASE)));
+    final var names = Map.of(custom.busiestChunk(), new PlaceName("Main base", PlaceKind.BASE));
 
     final var line =
         (ChatText.Translated)

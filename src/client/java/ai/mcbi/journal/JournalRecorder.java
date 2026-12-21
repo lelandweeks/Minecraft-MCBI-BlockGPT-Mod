@@ -29,7 +29,6 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
@@ -56,16 +55,12 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
-import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 
 public final class JournalRecorder {
   // Chosen: a server opens a container's screen within a few ticks of the click; 2 s allows lag.
   private static final Duration CLICK_TO_SCREEN_MAX = Duration.ofSeconds(2);
-
-  // Inside a world's save folder, the folder that holds its journal.
-  private static final Path SAVE_JOURNAL_FOLDER = Path.of("mcbi", "journal");
 
   // Chosen: a full 32-chunk render distance of new chunks, 4225 of them, is looked up in about 7 s
   // without lengthening any one server tick much.
@@ -76,13 +71,13 @@ public final class JournalRecorder {
 
   private final JournalStore store;
   private final ItemFormat items;
-  // The game folder's journal folder, which holds one folder per server or Realm.
-  private final Path gameJournalFolder;
+  private final WorldFinder worldFinder;
   private final ConfigState config;
 
   // Everything below is read and written on the client thread only.
   private final NewChunks newChunks = new NewChunks();
   private final ChunkTimer chunkTimer = new ChunkTimer();
+  private final TrailSampler trail = new TrailSampler();
   private boolean isRecording;
   private boolean isJournalEnabled;
   private Optional<LocalPlayer> trackedPlayer = Optional.empty();
@@ -97,7 +92,7 @@ public final class JournalRecorder {
       JournalStore store, ItemFormat items, Path gameJournalFolder, ConfigState config) {
     this.store = store;
     this.items = items;
-    this.gameJournalFolder = gameJournalFolder;
+    this.worldFinder = new WorldFinder(gameJournalFolder);
     this.config = config;
     this.isJournalEnabled = config.current().isJournalEnabled();
   }
@@ -106,11 +101,9 @@ public final class JournalRecorder {
     config.listen(this::configChanged);
     ClientPlayConnectionEvents.JOIN.register((connection, sender, minecraft) -> join(minecraft));
     ClientPlayConnectionEvents.DISCONNECT.register((connection, minecraft) -> leave());
-    ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> {
-      recordRemainingTime();
-      store.shutdown();
-    });
+    ClientLifecycleEvents.CLIENT_STOPPING.register(minecraft -> leave());
     ClientTickEvents.END_CLIENT_TICK.register(this::tick);
+    PlayerMovedByServer.EVENT.register(trail::movedByServer);
     ClientChunkEvents.CHUNK_LOAD.register(this::chunkLoaded);
     UseBlockCallback.EVENT.register(this::useBlock);
     UseEntityCallback.EVENT.register(this::useEntity);
@@ -126,9 +119,10 @@ public final class JournalRecorder {
   private void join(Minecraft minecraft) {
     recordRemainingTime();
     forgetWorld();
-    final Optional<Path> folder = isJournalEnabled ? journalFolder(minecraft) : Optional.empty();
-    isRecording = folder.isPresent();
-    folder.ifPresentOrElse(store::open, store::close);
+    final Optional<WorldToOpen> world =
+        isJournalEnabled ? worldFinder.find(minecraft) : Optional.empty();
+    isRecording = world.isPresent();
+    world.ifPresentOrElse(store::open, store::close);
   }
 
   private void leave() {
@@ -186,29 +180,13 @@ public final class JournalRecorder {
 
   private void forgetWorld() {
     chunkTimer.start(System.nanoTime());
+    trail.restart();
     trackedPlayer = Optional.empty();
     newChunks.clear();
     tripStart = Optional.empty();
     lastClick = Optional.empty();
     watchedScreen = Optional.empty();
     locateRequests.clear();
-  }
-
-  private Optional<Path> journalFolder(Minecraft minecraft) {
-    final IntegratedServer server = minecraft.getSingleplayerServer();
-    if (server != null) {
-      return Optional.of(
-          server.getWorldPath(LevelResource.ROOT).normalize().resolve(SAVE_JOURNAL_FOLDER));
-    }
-    final ServerData serverData = minecraft.getCurrentServer();
-    if (serverData == null) {
-      return Optional.empty();
-    }
-    final WorldKey key =
-        serverData.isRealm()
-            ? WorldKey.forRealm(serverData.name)
-            : WorldKey.forServer(serverData.ip);
-    return Optional.of(gameJournalFolder.resolve(key.folderName()));
   }
 
   private void tick(Minecraft minecraft) {
@@ -232,6 +210,7 @@ public final class JournalRecorder {
       return;
     }
     countTime(minecraft, player);
+    recordTrail(player);
     if (tripStart.isPresent()) {
       store.record(
           new PortalTrip(
@@ -262,6 +241,13 @@ public final class JournalRecorder {
             GameCalls.chunkX(player.chunkPosition()),
             GameCalls.chunkZ(player.chunkPosition()));
     recordDueTime(chunkTimer.count(chunk, now));
+  }
+
+  private void recordTrail(LocalPlayer player) {
+    final Place position = place(player.level().dimension(), player.blockPosition());
+    if (trail.isPoint(position)) {
+      store.record(new TrailPoint(Instant.now(), position));
+    }
   }
 
   private void recordDueTime(Optional<List<ChunkSeconds>> due) {

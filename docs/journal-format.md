@@ -9,7 +9,7 @@ world. This page describes schema version 5.
 | --- | --- |
 | Single-player | `mcbi/journal/` inside the world's save folder, so it moves with the world |
 | Server | `mcbi/journal/server_<address>/` in the game folder, the address as it is saved in the server list, lowercased |
-| Realm | `mcbi/journal/realm_<name>/` in the game folder. Renaming a Realm starts a new world memory. |
+| Realm | `mcbi/journal/realm_<id>/` in the game folder, the id the one the game gives the Realm, so a renamed Realm keeps its world memory |
 
 In folder names, letters, digits, `.`, `_` and `-` are kept as they are. Every other character is
 written as `%` and two hex digits for each of its UTF-8 bytes, so `play.example.com:25566`
@@ -22,7 +22,8 @@ Each folder holds two files, and [`place_names.json`](#place-names) once names w
 | `events.jsonl` | Every change to the world memory, one JSON object per line, oldest first. Lines are only ever added. |
 | `state.json` | The world memory as it stands after the first `event_count` lines of `events.jsonl`. |
 
-Applying every line of `events.jsonl` in order gives the same world memory as `state.json`. When
+Applying every line of `events.jsonl` in order gives the same world memory as `state.json`. `trail` lines
+are the one thing the state leaves out: they are only in `events.jsonl`. When
 `state.json` is missing, cannot be read, or reflects fewer lines than the log holds, the mod applies
 the lines it does not reflect and writes it again. A last line without a line break was cut off
 mid-write and is removed.
@@ -39,7 +40,7 @@ versions.
 | --- | --- | --- |
 | 3 | `chunk_time` lines and the state's `chunk_seconds` | No time is recorded. |
 | 4 | `has_ship` on End Cities | Whether an End City has a ship is not known. A `has_ship` makes the world memory invalid. |
-| 5 | `structure_located` lines and the state's `located_structures` | No structure is located. A `structure_located` line makes the world memory invalid. |
+| 5 | `structure_located`, `world`, `trail` and `favorite_place` lines, and the state's `located_structures`, `world` and `favorite_places` | None of these is recorded. One of these lines makes the world memory invalid. A version 4 world memory gets its `world` line the next time the world is opened. |
 
 ## Event lines
 
@@ -62,6 +63,9 @@ Every line has these fields, followed by the fields of its type:
 | `container_seen` | `places`, `block`, `items` | The player closes a container whose contents differ from its record. |
 | `container_gone` | `places` | A recorded container's block is seen to be gone. `places` are its record's places. |
 | `ender_chest_seen` | `items` | The player closes their ender chest and its contents differ from its record. |
+| `world` | `world_id`, `name`, `kind`, `game_version`, `seed` in single-player, and `device_id` | The world is opened and one of these differs from the last `world` line. |
+| `trail` | `place` | The player joins the world, is 8 blocks or more in a straight line from the last `trail` line's place, changes dimension, or is moved by the server, as in a teleport. |
+| `favorite_place` | `dimension`, `x`, `z`, `name`, `kind` | BlockGPT names a favorite place. `x` and `z` are the chunk the place had the most time in. |
 | `chunk_time` | `chunk_seconds` | At most once a minute while the player is in the world, and when they leave it, for the time counted since the last such line. Paused single-player time, loading screens, and gaps of more than 5 seconds between game ticks, as when the game freezes or the computer sleeps, do not count. No line is written when no whole second was counted. |
 
 ## State
@@ -81,6 +85,8 @@ Every line has these fields, followed by the fields of its type:
 | `containers` | list | The current `container_seen` record of each container. |
 | `ender_chest` | object | The latest `ender_chest_seen` record. Missing until the player opens one. |
 | `chunk_seconds` | list | The total `seconds` spent in each chunk, one chunk time object per chunk. |
+| `favorite_places` | list | The latest `favorite_place` of each chunk. |
+| `world` | object | The latest `world`. Missing until a version of the mod that writes it opens the world. |
 
 Each object in these lists has the same fields as its event line, without `schema_version`,
 `data_version` and `type`, except `chunk_seconds`, whose chunk time objects are described under
@@ -105,6 +111,13 @@ Fields.
 | `block` | string | Block id, such as `minecraft:chest`. |
 | `items` | list of item | What the container held when the player closed it. |
 | `chunk_seconds` | list of chunk time | In a `chunk_time` line, the chunks the player spent time in since the last such line. In the state, the totals. |
+| `world_id` | string | Which world this is. See [World identity](#world-identity). |
+| `name` on a `world` line | string | The world's name in the world list, or the server's or Realm's in the server list. |
+| `kind` on a `world` line | string | `single_player`, `server` or `realm`. |
+| `game_version` | string | The game's version, such as `26.4.1`. |
+| `seed` | string | The world's seed, a whole number written as text, since a JSON number cannot hold every seed exactly. |
+| `device_id` | string | On a `world` line, the computer that recorded the lines after it. See [World identity](#world-identity). |
+| `name`, `kind` on a `favorite_place` line | string | See [Place names](#place-names). |
 | chunk time | object | `dimension`, chunk `x` and `z`, and `seconds`, a whole number above 0. In a line, the part of a second left in a chunk carries to the next line, and is dropped when the player leaves the world. |
 
 A seen structure is identified by its id, dimension and start chunk. `structure_seen` is written
@@ -134,6 +147,30 @@ dealt it such as `minecraft:zombie`, missing when nothing did.
 A portal trip's `from` is the player's block position just before the trip, and `to` their block
 position once the new dimension has loaded. A trip is recorded when the player, standing in a
 nether portal, moves into or out of the Nether alive.
+
+## World identity
+
+| World | `world_id` |
+| --- | --- |
+| Single-player | A random id in `mcbi/world.json` inside the save folder, so it moves with the save |
+| Server | The server's address as it is saved in the server list, lowercased |
+| Realm | The Realm's id |
+
+`mcbi/world.json` holds `schema_version`, `1`, and `world_id`. `mcbi/computer.json` in the game
+folder holds:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `schema_version` | integer | `1`. |
+| `device_id` | string | This computer's random id, made once. |
+| `worlds` | list | One object per single-player world opened here: its `world_id` and the save `folder` it was last opened in. |
+
+When a save is opened whose `world_id` is listed with another folder, and that folder still holds the
+same `world_id`, the save is a copy and gets a new `world_id`. When the listed folder no longer holds
+it, the save was moved and keeps it. The same `world_id` on another computer is the same world.
+
+The lines after a `world` line were recorded by the computer it names, up to the next `world` line.
+The lines before the first one were recorded by the computer the first one names.
 
 ## Containers
 
@@ -174,16 +211,10 @@ newer one as they are.
 
 ## Place names
 
-`place_names.json` holds the names BlockGPT suggested for the world's favorite places. It is not
-part of the world memory, which is read and rebuilt without it. The mod writes it when it asks for
-names, which it does only while the player shares world details, and when the answer comes. A
-missing file, or one that does not match this table, holds no names, and the next write replaces it.
-
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `schema_version` | integer | `1`. |
-| `last_request` | time | When the mod last asked mcbi.ai to name places in this world, whether or not an answer came. Missing when it never did. |
-| `names` | list | One object per named place: `dimension` and chunk `x` and `z` of the chunk the place had the most time in, `name`, and `kind`. |
+A `favorite_place` line holds a name BlockGPT suggested. `place_names.json` holds `schema_version`,
+`1`, and `last_request`, the time the mod last asked mcbi.ai to name places in this world, whether
+or not an answer came. The mod asks at most once a day. A missing or broken file means it never
+asked.
 
 A `name` is 1 to 24 letters, digits, spaces, hyphens and apostrophes, and not only spaces. A `kind` is one of `base`,
 `mine`, `farm`, `storage`, `village`, `portal`, `outpost` and `other`.

@@ -5,6 +5,7 @@ import ai.mcbi.journal.Death;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -15,8 +16,9 @@ public final class DeathAnswer {
     if (deaths.isEmpty()) {
       return List.of(new ChatText.Translated("mcbi.answers.death.none"));
     }
-    // Recorded order, since the player's clock can be set back.
-    final Death death = deaths.getLast();
+    // By time, since deaths from another computer are recorded when they arrive.
+    final Death death =
+        deaths.stream().sorted(Comparator.comparing(Death::time)).toList().getLast();
     final List<ChatText> lines = new ArrayList<>();
     lines.add(
         new ChatText.Translated(

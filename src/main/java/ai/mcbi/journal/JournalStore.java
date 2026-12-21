@@ -6,9 +6,9 @@ import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -32,10 +32,11 @@ public final class JournalStore {
   // Chosen: enough to write a large journal to a slow disk while the game closes.
   private static final Duration SHUTDOWN_WAIT = Duration.ofSeconds(10);
 
-  private static final String TEMPORARY_SUFFIX = ".tmp";
   private static final byte LINE_BREAK = '\n';
 
   private final ItemVersions items;
+  private final WorldIds worldIds;
+  private final List<JournalListener> listeners = new ArrayList<>();
   private final ScheduledThreadPoolExecutor thread;
   // Written on the journal thread, read on the client thread.
   private volatile List<List<Place>> containerPlaces = List.of();
@@ -51,8 +52,9 @@ public final class JournalStore {
   private boolean hasSaveFailed;
   private long lastStateNanos = System.nanoTime();
 
-  public JournalStore(ItemVersions items) {
+  public JournalStore(ItemVersions items, WorldIds worldIds) {
     this.items = items;
+    this.worldIds = worldIds;
     // Work handed over after shutdown is dropped: the game is closing and the last save has run.
     this.thread =
         new ScheduledThreadPoolExecutor(
@@ -62,10 +64,18 @@ public final class JournalStore {
     this.thread.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
   }
 
-  public void open(Path folder) {
+  // Called before the first world opens.
+  public void listen(JournalListener listener) {
+    listeners.add(listener);
+  }
+
+  public void open(WorldToOpen world) {
     onJournalThread(() -> {
       closeOpenJournal();
-      load(folder);
+      load(world.journalFolder());
+      if (open.isPresent()) {
+        recordWorld(world);
+      }
     });
   }
 
@@ -75,15 +85,15 @@ public final class JournalStore {
 
   // Ignored while no journal is open.
   public void record(JournalEvent event) {
+    onJournalThread(() -> recordNow(event));
+  }
+
+  // Ignored unless the journal in folder is the one open.
+  public void recordIn(Path folder, JournalEvent event) {
     onJournalThread(() -> {
-      if (open.isEmpty() || !open.get().journal().apply(event)) {
-        return;
+      if (isOpen(folder)) {
+        recordNow(event);
       }
-      unwritten.add(event);
-      if (event instanceof ContainerContents || event instanceof ContainerGone) {
-        containerPlaces = open.get().journal().containerPlaces();
-      }
-      scheduleWrite();
     });
   }
 
@@ -113,7 +123,8 @@ public final class JournalStore {
     onJournalThread(task);
   }
 
-  // Blocks until the last save is written, or SHUTDOWN_WAIT has passed.
+  // After the last world was closed. Blocks until the last save is written, or SHUTDOWN_WAIT has
+  // passed.
   public void shutdown() {
     close();
     thread.shutdown();
@@ -139,6 +150,51 @@ public final class JournalStore {
     } catch (RuntimeException exception) {
       Mcbi.LOGGER.warn("A journal task failed", exception);
     }
+  }
+
+  private boolean isOpen(Path folder) {
+    return open.isPresent() && open.get().folder().equals(folder);
+  }
+
+  private void recordNow(JournalEvent event) {
+    if (open.isEmpty() || !open.get().journal().apply(event)) {
+      return;
+    }
+    unwritten.add(event);
+    if (event instanceof ContainerContents || event instanceof ContainerGone) {
+      containerPlaces = open.get().journal().containerPlaces();
+    }
+    scheduleWrite();
+  }
+
+  // Runs before any other event of the visit, so the world's record comes before every line this
+  // computer writes.
+  private void recordWorld(WorldToOpen world) {
+    final Optional<String> deviceId = worldIds.deviceId();
+    final Optional<String> worldId = worldIds.worldId(world.source());
+    if (deviceId.isEmpty() || worldId.isEmpty()) {
+      return;
+    }
+    final WorldInfo info =
+        new WorldInfo(
+            worldId.get(), kind(world.source()), world.name(), world.gameVersion(), seed(world));
+    final var changed = new WorldRecord(Instant.now(), deviceId.get(), info);
+    recordNow(changed);
+    listeners.forEach(listener -> listener.opened(world.journalFolder(), changed));
+  }
+
+  private static WorldKind kind(WorldSource source) {
+    return switch (source) {
+      case WorldSource.Save save -> WorldKind.SINGLE_PLAYER;
+      case WorldSource.Server server -> WorldKind.SERVER;
+      case WorldSource.Realm realm -> WorldKind.REALM;
+    };
+  }
+
+  private static Optional<Long> seed(WorldToOpen world) {
+    return world.source() instanceof WorldSource.Save save
+        ? Optional.of(save.seed())
+        : Optional.empty();
   }
 
   private void load(Path folder) {
@@ -212,6 +268,9 @@ public final class JournalStore {
           open.orElseThrow().folder());
       unwritten.clear();
     }
+    if (open.isPresent()) {
+      listeners.forEach(JournalListener::closed);
+    }
     open = Optional.empty();
     containerPlaces = List.of();
     closedStatus = new JournalStatus.NotOpen();
@@ -268,21 +327,18 @@ public final class JournalStore {
     }
   }
 
-  // Written beside state.json and moved over it, so a crash never leaves half a file. Waits while
-  // events are unwritten, since the state must reflect exactly the first eventCount lines.
+  // Waits while events are unwritten, since the state must reflect exactly the first eventCount
+  // lines.
   private void writeState() {
     if (open.isEmpty() || !unwritten.isEmpty() || stateEventCount == eventCount) {
       return;
     }
     lastStateNanos = System.nanoTime();
     final Path path = open.get().folder().resolve(STATE_FILE);
-    final Path temporary = path.resolveSibling(STATE_FILE + TEMPORARY_SUFFIX);
     try {
       Files.createDirectories(path.getParent());
-      Files.writeString(
-          temporary, JournalFile.state(open.get().journal(), eventCount, items.current()));
-      Files.move(
-          temporary, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+      ReplacedFile.write(
+          path, JournalFile.state(open.get().journal(), eventCount, items.current()));
       stateEventCount = eventCount;
     } catch (IOException exception) {
       Mcbi.LOGGER.warn("Could not save the journal {}: {}", path, exception.toString());
