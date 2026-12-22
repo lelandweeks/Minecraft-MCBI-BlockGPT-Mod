@@ -92,9 +92,9 @@ public final class AccountLink {
     }
   }
 
-  // Empty while not linked, or when the development address could let others read the token.
+  // Empty while not linked.
   public Optional<String> token() {
-    return state.credentials().filter(linked -> client.canSendSecrets()).map(Credentials::token);
+    return state.credentials().map(Credentials::token);
   }
 
   // Signs out after mcbi.ai answered 401 to a request that carried token. Any thread.

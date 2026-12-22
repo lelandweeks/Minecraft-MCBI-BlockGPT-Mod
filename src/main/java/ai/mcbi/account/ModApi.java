@@ -46,16 +46,6 @@ public final class ModApi {
     return headers.add(request(endpoint), token);
   }
 
-  public boolean canSendSecrets() {
-    if (site.canSendSecrets()) {
-      return true;
-    }
-    Mcbi.LOGGER.warn(
-        "Not sending the MCBI token or sign-in code to {}: it is neither https nor this computer",
-        site.address());
-    return false;
-  }
-
   // Cancelling the future stops the request.
   public CompletableFuture<HttpResponse<String>> start(
       HttpRequest.Builder request, Duration timeout, long bodyMaxBytes) {

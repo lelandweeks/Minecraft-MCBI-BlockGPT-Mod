@@ -3,7 +3,6 @@ package ai.mcbi.sync;
 import ai.mcbi.account.AccountState;
 import ai.mcbi.account.Credentials;
 import ai.mcbi.config.ConfigState;
-import ai.mcbi.net.Site;
 import java.util.Optional;
 import java.util.function.Consumer;
 
@@ -12,12 +11,10 @@ import java.util.function.Consumer;
 public final class WorldHistory {
   private final AccountState account;
   private final ConfigState config;
-  private final Site site;
 
-  public WorldHistory(AccountState account, ConfigState config, Site site) {
+  public WorldHistory(AccountState account, ConfigState config) {
     this.account = account;
     this.config = config;
-    this.site = site;
   }
 
   // tokenChanged takes token() now and after each change to the account or the settings. Each link
@@ -34,9 +31,9 @@ public final class WorldHistory {
   }
 
   // The account token to send world history with. Empty when none may be sent: the player is not
-  // linked or has the switch off, or the development address could let others read the token.
+  // linked or has the switch off.
   public Optional<String> token() {
-    if (!config.current().isWorldHistoryOn() || !site.canSendSecrets()) {
+    if (!config.current().isWorldHistoryOn()) {
       return Optional.empty();
     }
     return account.credentials().map(Credentials::token);

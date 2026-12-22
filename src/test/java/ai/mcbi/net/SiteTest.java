@@ -1,8 +1,6 @@
 package ai.mcbi.net;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -21,49 +19,60 @@ class SiteTest {
 
   @Test
   void answerUriFollowsTheAddressOverride() {
-    System.setProperty(Site.ADDRESS_PROPERTY, "http://localhost:3000");
-    try {
-      assertEquals(
-          URI.create("http://localhost:3000/blockgpt/a/Ab3-x_9"),
-          Site.fromSystemProperty(USER_AGENT).answerUri("Ab3-x_9"));
-    } finally {
-      System.clearProperty(Site.ADDRESS_PROPERTY);
-    }
+    assertEquals(
+        URI.create("http://localhost:3000/blockgpt/a/Ab3-x_9"),
+        overriddenWith("http://localhost:3000").answerUri("Ab3-x_9"));
   }
 
   @Test
-  void secretsGoOverHttps() {
-    assertTrue(site("https://mcbi.ai").canSendSecrets());
-    assertTrue(site("https://staging.example.com").canSendSecrets());
+  void withoutAnOverrideRequestsGoToMcbiAi() {
+    assertEquals(URI.create("https://mcbi.ai"), Site.fromSystemProperty(USER_AGENT).address());
   }
 
   @Test
-  void secretsGoOverHttpOnlyToThisComputer() {
-    assertTrue(site("http://localhost:3000").canSendSecrets());
-    assertTrue(site("http://127.0.0.1:3000").canSendSecrets());
-    assertTrue(site("http://[::1]:3000").canSendSecrets());
+  void anOverrideToThisComputerIsUsed() {
+    assertUsed("http://localhost:3000");
+    assertUsed("http://127.0.0.1:3000");
+    assertUsed("http://[::1]:3000");
+    assertUsed("https://localhost:3000");
   }
 
   @Test
-  void secretsNeverGoOverHttpToAnotherHost() {
-    assertFalse(site("http://localhost.example.com").canSendSecrets());
-    assertFalse(site("http://localhost.example.com:3000").canSendSecrets());
-    assertFalse(site("http://127.0.0.1.example.com").canSendSecrets());
-    assertFalse(site("http://127.0.0.2:3000").canSendSecrets());
-    assertFalse(site("http://mcbi.ai").canSendSecrets());
+  void anyOtherOverrideIsIgnored() {
+    assertIgnored("https://staging.example.com");
+    assertIgnored("http://localhost.example.com");
+    assertIgnored("http://127.0.0.1.example.com");
+    assertIgnored("http://127.0.0.2:3000");
+    assertIgnored("http://localhost@example.com");
+    assertIgnored("not an address");
   }
 
   @Test
   void requestsOverPlainHttpUseHttp11() {
     assertEquals(Optional.of(HttpClient.Version.HTTP_1_1), requestVersion("http://localhost:3000"));
-    assertEquals(
-        Optional.of(HttpClient.Version.HTTP_1_1), requestVersion("http://staging.example.com"));
   }
 
   @Test
   void requestsOverHttpsLeaveTheVersionToTheClient() {
     assertEquals(Optional.empty(), requestVersion("https://mcbi.ai"));
     assertEquals(Optional.empty(), requestVersion("https://localhost:3000"));
+  }
+
+  private static void assertUsed(String override) {
+    assertEquals(URI.create(override), overriddenWith(override).address());
+  }
+
+  private static void assertIgnored(String override) {
+    assertEquals(URI.create("https://mcbi.ai"), overriddenWith(override).address());
+  }
+
+  private static Site overriddenWith(String override) {
+    System.setProperty(Site.ADDRESS_PROPERTY, override);
+    try {
+      return Site.fromSystemProperty(USER_AGENT);
+    } finally {
+      System.clearProperty(Site.ADDRESS_PROPERTY);
+    }
   }
 
   private static Optional<HttpClient.Version> requestVersion(String address) {

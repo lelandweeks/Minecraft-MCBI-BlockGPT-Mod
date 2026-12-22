@@ -9,9 +9,7 @@ import ai.mcbi.account.Credentials;
 import ai.mcbi.account.SavedAccount;
 import ai.mcbi.config.ConfigFile;
 import ai.mcbi.config.ConfigState;
-import ai.mcbi.net.Site;
 import java.io.IOException;
-import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
@@ -31,19 +29,18 @@ class WorldHistoryTest {
 
   @Test
   void onlySignedInWithTheSettingOnIsAllowed() throws IOException {
-    assertEquals(Optional.of(TOKEN), history(SIGNED_IN, ON, Site.ADDRESS).token());
-    assertEquals(Optional.empty(), history(SIGNED_IN, OFF, Site.ADDRESS).token());
-    assertEquals(Optional.empty(), history(SIGNED_IN, MISSING, Site.ADDRESS).token());
-    assertEquals(Optional.empty(), history(SIGNED_OUT, ON, Site.ADDRESS).token());
-    assertEquals(Optional.empty(), history(SIGNED_OUT, OFF, Site.ADDRESS).token());
-    assertEquals(Optional.empty(), history(SIGNED_OUT, MISSING, Site.ADDRESS).token());
+    assertEquals(Optional.of(TOKEN), history(SIGNED_IN, ON).token());
+    assertEquals(Optional.empty(), history(SIGNED_IN, OFF).token());
+    assertEquals(Optional.empty(), history(SIGNED_IN, MISSING).token());
+    assertEquals(Optional.empty(), history(SIGNED_OUT, ON).token());
+    assertEquals(Optional.empty(), history(SIGNED_OUT, OFF).token());
+    assertEquals(Optional.empty(), history(SIGNED_OUT, MISSING).token());
   }
 
   @Test
   void turningTheSettingOffEndsItAtOnce() throws IOException {
     final var config = config(ON);
-    final var history =
-        new WorldHistory(account(SIGNED_IN), config, new Site(Site.ADDRESS, "test"));
+    final var history = new WorldHistory(account(SIGNED_IN), config);
 
     config.change(config.current().withWorldHistoryOn(false));
 
@@ -54,7 +51,7 @@ class WorldHistoryTest {
   void signingOutTurnsTheSettingOffAndSavesIt() throws IOException {
     final var account = account(SIGNED_IN);
     final var config = config(ON);
-    final var history = new WorldHistory(account, config, new Site(Site.ADDRESS, "test"));
+    final var history = new WorldHistory(account, config);
     history.register(token -> {});
 
     account.signOut();
@@ -71,7 +68,7 @@ class WorldHistoryTest {
   @Test
   void otherAccountChangesKeepTheSettingOn() throws IOException {
     final var account = account(SIGNED_IN);
-    final var history = new WorldHistory(account, config(ON), new Site(Site.ADDRESS, "test"));
+    final var history = new WorldHistory(account, config(ON));
     history.register(token -> {});
 
     account.changeLinkRequired(true);
@@ -84,23 +81,14 @@ class WorldHistoryTest {
   void startingSignedOutTurnsTheSettingOff() throws IOException {
     final var config = config(ON);
 
-    new WorldHistory(account(SIGNED_OUT), config, new Site(Site.ADDRESS, "test"))
-        .register(token -> {});
+    new WorldHistory(account(SIGNED_OUT), config).register(token -> {});
 
     assertFalse(config.readFile().isWorldHistoryOn());
   }
 
-  @Test
-  void aDevelopmentAddressOverHttpIsAllowedOnlyOnThisComputer() throws IOException {
-    assertEquals(
-        Optional.of(TOKEN), history(SIGNED_IN, ON, URI.create("http://localhost:3000")).token());
-    assertEquals(
-        Optional.empty(), history(SIGNED_IN, ON, URI.create("http://example.com")).token());
-  }
-
-  private WorldHistory history(Optional<Credentials> credentials, String configText, URI address)
+  private WorldHistory history(Optional<Credentials> credentials, String configText)
       throws IOException {
-    return new WorldHistory(account(credentials), config(configText), new Site(address, "test"));
+    return new WorldHistory(account(credentials), config(configText));
   }
 
   private AccountState account(Optional<Credentials> credentials) {

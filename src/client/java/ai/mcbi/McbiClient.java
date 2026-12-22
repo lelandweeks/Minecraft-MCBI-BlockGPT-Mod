@@ -56,7 +56,7 @@ public final class McbiClient implements ClientModInitializer {
     final var accountClient = new AccountClient(site, headers);
     final var account = new AccountLink(accountClient, accountState, config);
     account.register();
-    final var history = new WorldHistory(accountState, config, site);
+    final var history = new WorldHistory(accountState, config);
     new JournalRecorder(journal, items, gameFolder().resolve("journal"), config).register();
     final var sync = new WorldSync(journal, new SyncClient(site, headers, account::tokenRefused));
     sync.register();

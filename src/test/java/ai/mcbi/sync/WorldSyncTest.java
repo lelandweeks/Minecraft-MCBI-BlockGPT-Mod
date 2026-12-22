@@ -409,7 +409,7 @@ class WorldSyncTest {
               new SyncClient(
                   server.site(), new TokenHeaders(() -> Optional.of("device-1")), token -> {}));
       sync.register();
-      new WorldHistory(account, config, server.site()).register(sync::allow);
+      new WorldHistory(account, config).register(sync::allow);
     }
 
     // Until the work the journal and sync threads were handed so far is done.
