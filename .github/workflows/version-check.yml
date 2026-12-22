@@ -80,7 +80,7 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew $GRADLE_ARGUMENTS build 2>&1 | tee build.log
-      - name: start the game and ask one question
+      - name: run the game tests
         id: game_test
         if: steps.build.outcome == 'success'
         continue-on-error: true

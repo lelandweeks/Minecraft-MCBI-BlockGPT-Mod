@@ -36,3 +36,63 @@ jobs:
         run: ./gradlew build
       - name: test the version check script
         run: python3 -m unittest discover -s .github/scripts
+
+  lines:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    outputs:
+      lines: ${{ steps.list.outputs.lines }}
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v6
+      - name: list the release lines
+        id: list
+        run: echo "lines=$(ls versions | jq --raw-input . | jq --slurp --compact-output .)" >> "$GITHUB_OUTPUT"
+
+  gametest:
+    needs: lines
+    runs-on: ubuntu-24.04
+    # Chosen: several times what a run takes, so a game that hangs does not hold a runner for hours.
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        line: ${{ fromJSON(needs.lines.outputs.lines) }}
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@v6
+      - name: setup jdk
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+      - name: setup gradle with its cache
+        uses: gradle/actions/setup-gradle@v6
+      - name: install a virtual display for the game
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb mesa-vulkan-drivers libgl1-mesa-dri
+      - name: make gradle wrapper executable
+        run: chmod +x ./gradlew
+      - name: download dependencies
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew -Pline=${{ matrix.line }} runClientGameTest --dry-run && exit 0
+            echo "dependency download failed, attempt $attempt of 3"
+            if [ "$attempt" -lt 3 ]; then sleep 15; fi
+          done
+          exit 1
+      - name: run the game tests
+        # Fabric's docs: the network synchronizer can fail game tests on GitHub Actions.
+        env:
+          JAVA_TOOL_OPTIONS: -Dfabric.client.gametest.disableNetworkSynchronizer=true
+        run: xvfb-run --auto-servernum ./gradlew -Pline=${{ matrix.line }} runClientGameTest
+      - name: keep the screenshots and logs
+        if: '!cancelled()'
+        uses: actions/upload-artifact@v7
+        with:
+          name: gametest-${{ matrix.line }}
+          path: |
+            versions/*/build/run/clientGameTest/logs/
+            versions/*/build/run/clientGameTest/screenshots/
+          if-no-files-found: ignore
