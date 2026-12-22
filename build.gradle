@@ -59,6 +59,8 @@ subprojects {
 			createSourceSet = true
 			modId = 'mcbi-gametest'
 			enableGameTests = false
+			// Agrees to the Minecraft EULA, https://aka.ms/MinecraftEULA, which the dedicated server test needs.
+			eula = true
 		}
 	}
 
