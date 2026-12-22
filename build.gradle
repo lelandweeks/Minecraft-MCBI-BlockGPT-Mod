@@ -163,7 +163,7 @@ subprojects {
 	modrinth {
 		projectId = project.modrinth_project
 		versionType = project.findProperty('modrinth_channel') ?: 'release'
-		uploadFile = isObfuscated ? remapJar : jar
+		uploadFile = project.findProperty('modrinth_file') ?: (isObfuscated ? remapJar : jar)
 		gameVersions = (project.findProperty('modrinth_game_versions') ?: line).tokenize(',')
 		loaders = ['fabric']
 		def changelogFile = project.findProperty('modrinth_changelog')

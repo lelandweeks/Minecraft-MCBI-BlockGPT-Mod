@@ -11,11 +11,15 @@ on:
 
 permissions:
   contents: write
+  # Both are for the attestation.
+  id-token: write
+  attestations: write
 
 jobs:
   release:
     runs-on: ubuntu-24.04
     env:
+      JARS: release-jars
       # Read only through these, never written into a command.
       TAG: ${{ github.event.release.tag_name }}
       RELEASE_NOTES: ${{ github.event.release.body }}
@@ -56,8 +60,11 @@ jobs:
         with:
           java-version: '25'
           distribution: 'microsoft'
-      - name: setup gradle with its cache
+      # Without the cache, no file another workflow run saved can get into a release.
+      - name: setup gradle without its cache
         uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-disabled: true
       - name: make gradle wrapper executable
         run: chmod +x ./gradlew
       - name: download dependencies
@@ -70,16 +77,29 @@ jobs:
           exit 1
       - name: build
         run: ./gradlew build
-      - name: attach the jars to the release
-        if: github.event_name == 'release'
+      # Uploading runs Gradle again, so every later step takes the jars from here and not from build/.
+      - name: collect the jars
         run: |
           MOD_VERSION=$(sed -n 's/^mod_version=//p' gradle.properties)
-          gh release upload "$TAG" --clobber \
-            $(for line in $(ls versions); do echo "versions/$line/build/libs/mcbi-$MOD_VERSION+$line.jar"; done)
+          mkdir "$JARS"
+          for line in $(ls versions); do
+            cp "versions/$line/build/libs/mcbi-$MOD_VERSION+$line.jar" "$JARS"
+          done
+          cd "$JARS"
+          sha512sum *.jar > SHA512SUMS
+          cat SHA512SUMS
+      - name: attest the jars
+        if: github.event_name == 'release'
+        uses: actions/attest@v4
+        with:
+          subject-path: ${{ env.JARS }}/*.jar
+      - name: attach the jars to the release
+        if: github.event_name == 'release'
+        run: python3 .github/scripts/release.py attach --repository . --jars "$JARS"
       - name: upload to Modrinth
         run: |
           printf '%s' "$RELEASE_NOTES" > "$RUNNER_TEMP/changelog.md"
-          python3 .github/scripts/release.py --repository . \
+          python3 .github/scripts/release.py upload --repository . --jars "$JARS" \
             --channel "$([ "$PRERELEASE" = true ] && echo beta || echo release)" \
             --changelog-file "$RUNNER_TEMP/changelog.md" \
             $([ "$DRY_RUN" = true ] && echo --dry-run)
