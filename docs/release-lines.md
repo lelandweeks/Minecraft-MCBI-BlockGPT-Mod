@@ -44,7 +44,7 @@ this computer. One test starts a dedicated server, which accepts the Minecraft E
 `versions/<line>/build/run/clientGameTest/screenshots/`.
 
 The build workflow runs the game tests on every line for each pull request, and keeps the
-screenshots and logs with its run.
+screenshots and logs with its run. Its `gametest-result` check passes only when every line passes.
 
 ## Adding a line
 

@@ -96,3 +96,17 @@ jobs:
             versions/*/build/run/clientGameTest/logs/
             versions/*/build/run/clientGameTest/screenshots/
           if-no-files-found: ignore
+
+  # The one game test check to require. It covers every line in versions/.
+  gametest-result:
+    if: always() && github.event_name == 'pull_request'
+    needs: [lines, gametest]
+    runs-on: ubuntu-24.04
+    steps:
+      # The matrix's result is success only when every line's is. It is skipped when lines fails.
+      - name: check that every line passed
+        env:
+          RESULT: ${{ needs.gametest.result }}
+        run: |
+          echo "game tests: $RESULT"
+          test "$RESULT" = success
