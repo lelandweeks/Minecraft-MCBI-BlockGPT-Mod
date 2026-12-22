@@ -6,7 +6,17 @@
 	"environment": "client",
 	"entrypoints": {
 		"fabric-client-gametest": [
-			"ai.mcbi.gametest.AskGameTest"
+			"ai.mcbi.gametest.AskGameTest",
+			"ai.mcbi.gametest.ShortCommandGameTest",
+			"ai.mcbi.gametest.FailuresGameTest",
+			"ai.mcbi.gametest.FirstParagraphGameTest",
+			"ai.mcbi.gametest.StructuresGameTest",
+			"ai.mcbi.gametest.NearestStructureGameTest",
+			"ai.mcbi.gametest.StructureStackGameTest",
+			"ai.mcbi.gametest.LastDeathGameTest",
+			"ai.mcbi.gametest.MemoryGameTest",
+			"ai.mcbi.gametest.MemoryOffGameTest",
+			"ai.mcbi.gametest.SettingsGameTest"
 		]
 	},
 	"mixins": [
