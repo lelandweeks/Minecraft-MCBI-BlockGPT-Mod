@@ -62,7 +62,7 @@ with a payload of `{ version, kind, released_at, fabric: { loader_version, fabri
   and Fabric API versions, then runs its game tests.
 - A version on a newer line does the same with the newest line's code.
 - A failure opens the issue "Breaks on <version>", or comments on the open one when the result is
-  new.
+  new. It names the game test that failed. The game stops there, so the tests after it do not run.
 - A snapshot, pre-release or release candidate compiles against the line's pinned Mod Menu. A
   release compiles against the newest Mod Menu build Modrinth lists for it. "No Mod Menu build for
   <version>" opens when a release has no build, or when the Mod Menu version fails to compile. A
