@@ -5,6 +5,7 @@ import ai.mcbi.account.AccountClient;
 import ai.mcbi.account.AccountFile;
 import ai.mcbi.account.AccountLink;
 import ai.mcbi.account.AccountState;
+import ai.mcbi.account.StartupAccount;
 import ai.mcbi.answers.WorldAnswers;
 import ai.mcbi.ask.AskCommand;
 import ai.mcbi.ask.OracleClient;
@@ -26,6 +27,7 @@ import ai.mcbi.sync.SyncClient;
 import ai.mcbi.sync.WorldHistory;
 import ai.mcbi.sync.WorldSync;
 import java.nio.file.Path;
+import java.util.Optional;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
@@ -45,18 +47,23 @@ public final class McbiClient implements ClientModInitializer {
     final Path configFolder = FabricLoader.getInstance().getConfigDir();
     final Path configPath = configFolder.resolve(ConfigFile.NAME);
     final var config = new ConfigState(configPath, ConfigFile.load(configPath));
-    final Path accountPath = configFolder.resolve(AccountFile.NAME);
-    final var accountState = new AccountState(accountPath, AccountFile.read(accountPath));
+    // Read before the journal's thread gets worldIds, so the two threads never use it at once.
+    final var worldIds = new WorldIds(gameFolder().resolve(WorldIds.COMPUTER_FILE));
+    final Path homeFolder = Path.of(System.getProperty("user.home"));
+    final Optional<Path> accountPath =
+        worldIds.deviceId().map(deviceId -> AccountFile.path(homeFolder, deviceId));
+    final Path oldAccountPath = configFolder.resolve(StartupAccount.OLD_NAME);
+    final var accountState =
+        new AccountState(accountPath, StartupAccount.load(accountPath, oldAccountPath));
     final var access = new FeatureAccess(accountState);
     final var items = new ItemFormat();
-    final var journal =
-        new JournalStore(items, new WorldIds(gameFolder().resolve(WorldIds.COMPUTER_FILE)));
+    final var journal = new JournalStore(items, worldIds);
     // Waits for the journal's thread, so never on the client thread.
     final var headers = new TokenHeaders(() -> journal.deviceId().join());
     final var accountClient = new AccountClient(site, headers);
     final var account = new AccountLink(accountClient, accountState, config);
     account.register();
-    final var history = new WorldHistory(accountState, config, site);
+    final var history = new WorldHistory(accountState, config);
     new JournalRecorder(journal, items, gameFolder().resolve("journal"), config).register();
     final var sync = new WorldSync(journal, new SyncClient(site, headers, account::tokenRefused));
     sync.register();

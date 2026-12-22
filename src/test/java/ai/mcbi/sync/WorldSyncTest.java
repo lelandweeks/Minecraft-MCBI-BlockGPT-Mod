@@ -399,7 +399,8 @@ class WorldSyncTest {
         throws IOException {
       account =
           new AccountState(
-              folder.resolve(AccountFile.NAME), new SavedAccount(Optional.empty(), credentials));
+              Optional.of(AccountFile.path(folder, "device-1")),
+              new SavedAccount(Optional.empty(), credentials));
       config =
           new ConfigState(
               folder.resolve(ConfigFile.NAME), Config.DEFAULT.withWorldHistoryOn(isHistoryOn));
@@ -409,7 +410,7 @@ class WorldSyncTest {
               new SyncClient(
                   server.site(), new TokenHeaders(() -> Optional.of("device-1")), token -> {}));
       sync.register();
-      new WorldHistory(account, config, server.site()).register(sync::allow);
+      new WorldHistory(account, config).register(sync::allow);
     }
 
     // Until the work the journal and sync threads were handed so far is done.

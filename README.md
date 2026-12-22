@@ -151,8 +151,9 @@ BlockGPT questions and world memory never need an account.
 - `/mcbi signout` signs you out and turns "Back up your worlds to mcbi.ai" off. Worlds already
   stored on mcbi.ai stay until you delete them.
 
-The settings have a button for both. The mod keeps your sign-in in `config/mcbi-account.json` and
-sends it only to mcbi.ai. Do not share that file: anyone who has it is signed in as you.
+The settings have a button for both. The mod keeps your sign-in in the `.mcbi` folder in your home
+folder, outside Minecraft, and sends it only to mcbi.ai. Do not share that folder: anyone who has
+your sign-in can use the mod as you. If you shared it, press Unlink on your mcbi.ai account page.
 
 ## Back up your worlds to mcbi.ai
 
@@ -239,6 +240,12 @@ mod then gives the copy its own entry. To remove mixed data, use "Delete this wo
 
 Yes. The mod runs on your computer only, so it works in single-player and on any server, and the
 server does not need it installed.
+
+### How can I check what the mod does?
+
+All of its code is in this repository. [SECURITY.md](SECURITY.md) lists what it sends and stores
+with the code that shows it, how to check that your download was built from this code, and a prompt
+for having an AI review it.
 
 ## License
 

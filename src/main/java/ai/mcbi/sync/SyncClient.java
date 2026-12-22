@@ -104,9 +104,6 @@ public final class SyncClient {
   // False when mcbi.ai may still hold the world. Carries no world history, so it needs only the
   // link.
   public boolean delete(WorldRecord world, String linkedToken) {
-    if (!api.canSendSecrets()) {
-      return false;
-    }
     final HttpRequest.Builder request =
         api.requestWithToken(worldAddress(world), linkedToken).DELETE();
     final Reply reply =
@@ -128,7 +125,7 @@ public final class SyncClient {
     final CompletableFuture<HttpResponse<String>> response;
     final String allowed;
     synchronized (lock) {
-      if (token.isEmpty() || !api.canSendSecrets()) {
+      if (token.isEmpty()) {
         return new Reply.Unanswered(AccountFailure.UNEXPECTED);
       }
       allowed = token.get();

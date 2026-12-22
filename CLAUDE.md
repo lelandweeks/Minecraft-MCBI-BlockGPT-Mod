@@ -47,7 +47,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - Pure logic, such as reading the streamed answer and cutting the first paragraph, lives in plain Java classes with no Minecraft imports.
 
 ## Network and privacy
-- Send requests only to mcbi.ai. The address lives in one constant. A JVM system property may override it for local development, and the override is logged at startup. To use it: `JAVA_TOOL_OPTIONS="-Dmcbi.address=http://localhost:3000" ./gradlew :26.4:runClient`.
+- Send requests only to mcbi.ai. The address lives in one constant. For local development, a JVM system property may override it for every request, only with an `http` or `https` address on this computer (`localhost`, `127.0.0.1` or `[::1]`). The override is logged at startup, and any other is ignored with a warning. To use it: `JAVA_TOOL_OPTIONS="-Dmcbi.address=http://localhost:3000" ./gradlew :26.4:runClient`.
 - Never make a web request on the client or server thread. Every request has a timeout.
 - One question at a time per player. A second `/mcbi` while one is in flight says so in chat and sends nothing.
 - For a player who is not linked, close the connection once the first paragraph has arrived. For a linked player, read the stream to its end.
@@ -78,6 +78,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 ## Docs
 - The README is for players: what the mod does, how to install it, its commands, what it sends, its settings. Everything in it is something a player can see or do. It says "signed in", not "linked", and holds no endpoint addresses. A feature adds a row or a line, not a section.
 - `CONTRIBUTING.md` says how to build and release the mod. The README does not link to it.
+- `SECURITY.md` lists what the mod sends and stores, with the file that shows each. A change to either updates it in the same pull request.
 - `docs/` holds what a contributor needs that the code does not show. It describes what is true now.
 - None of them holds history, decisions, research or plans.
 

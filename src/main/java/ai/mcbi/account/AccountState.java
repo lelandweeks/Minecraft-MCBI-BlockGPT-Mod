@@ -6,14 +6,15 @@ import java.util.List;
 import java.util.Optional;
 
 // The account in use and whether the mod's world features need one linked. Every change is saved to
-// config/mcbi-account.json. Client thread only.
+// the account file. Client thread only.
 public final class AccountState {
-  private final Path path;
+  // Empty when this computer's id is not known, so nothing can be saved.
+  private final Optional<Path> path;
   private final List<Runnable> listeners = new ArrayList<>();
   private Optional<Boolean> linkRequired;
   private Optional<Credentials> credentials;
 
-  public AccountState(Path path, SavedAccount saved) {
+  public AccountState(Optional<Path> path, SavedAccount saved) {
     this.path = path;
     this.linkRequired = saved.linkRequired();
     this.credentials = saved.credentials();
@@ -57,7 +58,8 @@ public final class AccountState {
   }
 
   private boolean saveAndTell() {
-    final boolean hasSaved = AccountFile.save(path, new SavedAccount(linkRequired, credentials));
+    final var changed = new SavedAccount(linkRequired, credentials);
+    final boolean hasSaved = path.isPresent() && AccountFile.save(path.get(), changed);
     for (Runnable listener : listeners) {
       listener.run();
     }

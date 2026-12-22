@@ -1,14 +1,17 @@
-"""Uploads each release line's jar to Modrinth, one Modrinth version per line.
+"""Attaches each release line's jar to the GitHub release and uploads it to Modrinth, one Modrinth
+version per line. No jar is published unless it is the one the release workflow attested.
 
 The functions above the command line section are pure and unit tested in test_release.py.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -16,6 +19,7 @@ from pathlib import Path
 from version_check import (
     REQUEST_TIMEOUT_SECONDS,
     VERSION_PATTERN,
+    gh,
     is_full_release,
     release_line,
     supported_lines,
@@ -23,6 +27,8 @@ from version_check import (
 
 MODRINTH_API = "https://api.modrinth.com/v2"
 USER_AGENT = "mcbi-mod-release"
+# The attested jars' SHA-512, in sha512sum's format, beside the jars.
+CHECKSUMS_FILE = "SHA512SUMS"
 
 
 def property_value(properties, name):
@@ -46,8 +52,41 @@ def version_number(mod_version, line):
     return f"{mod_version}+{line}"
 
 
+def jar_name(number):
+    return f"mcbi-{number}.jar"
+
+
 def existing_version_numbers(modrinth_versions):
     return {entry["version_number"] for entry in modrinth_versions}
+
+
+def parse_checksums(text):
+    """Each file's SHA-512 by its name, from the output of sha512sum."""
+    checksums = {}
+    for line in text.splitlines():
+        checksum, name = line.split(maxsplit=1)
+        checksums[name] = checksum
+    return checksums
+
+
+def modrinth_sha512(modrinth_versions, number):
+    """The SHA-512 Modrinth reports for a version's jar, or None when it has no such jar."""
+    for entry in modrinth_versions:
+        if entry["version_number"] == number:
+            for file in entry["files"]:
+                if file["filename"] == jar_name(number):
+                    return file["hashes"]["sha512"]
+    return None
+
+
+def mismatch(actual_place, actual, expected_place, expected):
+    """What to report when two SHA-512 values differ or one is missing, or None when they match."""
+    if actual is not None and actual == expected:
+        return None
+    return (
+        f"{actual_place} has SHA-512 {actual or 'none'},"
+        f" but {expected_place} has {expected or 'none'}"
+    )
 
 
 def summary(uploaded, skipped, failed, dry_run):
@@ -69,41 +108,113 @@ def fetch_json(path, token):
         return json.loads(response.read().decode("utf-8"))
 
 
+def file_sha512(path):
+    return hashlib.sha512(path.read_bytes()).hexdigest()
+
+
+def release_sha512(tag, name):
+    """The SHA-512 of a jar attached to the GitHub release, or None when it cannot be downloaded."""
+    with tempfile.TemporaryDirectory() as folder:
+        try:
+            gh("release", "download", tag, "--pattern", name, "--dir", folder)
+        except subprocess.CalledProcessError as error:
+            print(f"Could not download {name} from the release {tag}: {error.stderr}")
+            return None
+        return file_sha512(Path(folder) / name)
+
+
+def is_match(actual_place, actual, expected_place, expected):
+    problem = mismatch(actual_place, actual, expected_place, expected)
+    if problem:
+        print(f"::error::{problem}")
+    return problem is None
+
+
+def command_attach(arguments):
+    """Attaches the jars. One already attached stays, and stops the run when it differs."""
+    properties = (Path(arguments.repository) / "gradle.properties").read_text()
+    tag = f"v{property_value(properties, 'mod_version')}"
+    jars = Path(arguments.jars)
+    checksums = parse_checksums((jars / CHECKSUMS_FILE).read_text())
+    assets = json.loads(gh("release", "view", tag, "--json", "assets"))["assets"]
+    attached = checksums.keys() & {asset["name"] for asset in assets}
+    matches = [
+        is_match(
+            f"{name} on the GitHub release",
+            release_sha512(tag, name),
+            "the attested jar",
+            checksums[name],
+        )
+        for name in sorted(attached)
+    ]
+    if not all(matches):
+        return 1
+    for name in sorted(checksums.keys() - attached):
+        gh("release", "upload", tag, str(jars / name))
+        print(f"{name}: attached to {tag}")
+    return 0
+
+
 def upload(line, gradle_arguments):
     result = subprocess.run(["./gradlew", f"-Pline={line}", f":{line}:modrinth", *gradle_arguments])
     return result.returncode == 0
 
 
-def upload_lines(arguments):
+def command_upload(arguments):
     token = os.environ["MODRINTH_TOKEN"]
     repository = Path(arguments.repository)
     properties = (repository / "gradle.properties").read_text()
     mod_version = property_value(properties, "mod_version")
     project = property_value(properties, "modrinth_project")
+    versions_path = f"/project/{project}/version"
+    jars = Path(arguments.jars).resolve()
+    checksums = parse_checksums((jars / CHECKSUMS_FILE).read_text())
 
     modrinth_game_versions = fetch_json("/tag/game_version", token)
-    existing = existing_version_numbers(fetch_json(f"/project/{project}/version", token))
+    modrinth_versions = fetch_json(versions_path, token)
+    existing = existing_version_numbers(modrinth_versions)
 
     uploaded, skipped, failed = [], [], []
     for line in supported_lines(repository):
         number = version_number(mod_version, line)
+        name = jar_name(number)
         if number in existing:
             print(f"{number}: already on Modrinth, skipped")
-            skipped.append(number)
+            matches = is_match(
+                f"{name} on Modrinth",
+                modrinth_sha512(modrinth_versions, number),
+                "the one on the GitHub release",
+                release_sha512(f"v{mod_version}", name),
+            )
+            (skipped if matches else failed).append(number)
             continue
         versions = game_versions(line, modrinth_game_versions)
         print(
-            f"{number}: versions/{line}/build/libs/mcbi-{number}.jar,"
+            f"{number}: {jars / name},"
             f" game versions {', '.join(versions)}, channel {arguments.channel}"
         )
         gradle_arguments = [
+            f"-Pmodrinth_file={jars / name}",
             f"-Pmodrinth_game_versions={','.join(versions)}",
             f"-Pmodrinth_channel={arguments.channel}",
             f"-Pmodrinth_changelog={arguments.changelog_file}",
         ]
         if arguments.dry_run:
             gradle_arguments.append("-Pmodrinth_dry_run=true")
-        (uploaded if upload(line, gradle_arguments) else failed).append(number)
+        is_published = (
+            is_match(name, file_sha512(jars / name), "the attested jar", checksums[name])
+            and upload(line, gradle_arguments)
+            and (
+                arguments.dry_run
+                or is_match(
+                    f"{name} on Modrinth",
+                    modrinth_sha512(fetch_json(versions_path, token), number),
+                    "the attested jar",
+                    checksums[name],
+                )
+            )
+        )
+        (uploaded if is_published else failed).append(number)
 
     print(summary(uploaded, skipped, failed, arguments.dry_run))
     return 1 if failed else 0
@@ -111,11 +222,19 @@ def upload_lines(arguments):
 
 def parse_arguments(argv):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--repository", required=True)
-    parser.add_argument("--channel", choices=["release", "beta"], required=True)
-    parser.add_argument("--changelog-file", required=True)
+    commands = parser.add_subparsers(required=True)
+    attach_parser = commands.add_parser("attach")
+    attach_parser.set_defaults(run=command_attach)
+    upload_parser = commands.add_parser("upload")
+    upload_parser.set_defaults(run=command_upload)
+    for command_parser in (attach_parser, upload_parser):
+        command_parser.add_argument("--repository", required=True)
+        # The folder with the attested jars and their SHA512SUMS.
+        command_parser.add_argument("--jars", required=True)
+    upload_parser.add_argument("--channel", choices=["release", "beta"], required=True)
+    upload_parser.add_argument("--changelog-file", required=True)
     # Minotaur prints each version it would upload and uploads nothing.
-    parser.add_argument("--dry-run", action="store_true")
+    upload_parser.add_argument("--dry-run", action="store_true")
     return parser.parse_args(argv)
 
 
@@ -124,9 +243,12 @@ def main(argv):
     sys.stdout.reconfigure(line_buffering=True)
     arguments = parse_arguments(argv)
     try:
-        return upload_lines(arguments)
+        return arguments.run(arguments)
     except urllib.error.URLError as error:
-        print(f"::error::Could not read from Modrinth, nothing was uploaded: {error}")
+        print(f"::error::Could not read from Modrinth: {error}")
+        return 1
+    except subprocess.CalledProcessError as error:
+        print(f"::error::Could not read or change the GitHub release: {error.stderr}")
         return 1
 
 

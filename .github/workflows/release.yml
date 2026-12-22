@@ -11,11 +11,15 @@ on:
 
 permissions:
   contents: write
+  # Both are for the attestation.
+  id-token: write
+  attestations: write
 
 jobs:
   release:
     runs-on: ubuntu-24.04
     env:
+      JARS: release-jars
       # Read only through these, never written into a command.
       TAG: ${{ github.event.release.tag_name }}
       RELEASE_NOTES: ${{ github.event.release.body }}
@@ -36,7 +40,7 @@ jobs:
           echo "::error::A manual run only does a dry run. Publish a GitHub release to upload."
           exit 1
       - name: checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 0
       - name: check the tag and its branch
@@ -52,12 +56,15 @@ jobs:
             exit 1
           fi
       - name: setup jdk
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           java-version: '25'
           distribution: 'microsoft'
-      - name: setup gradle with its cache
-        uses: gradle/actions/setup-gradle@v6
+      # Without the cache, no file another workflow run saved can get into a release.
+      - name: setup gradle without its cache
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-disabled: true
       - name: make gradle wrapper executable
         run: chmod +x ./gradlew
       - name: download dependencies
@@ -70,16 +77,29 @@ jobs:
           exit 1
       - name: build
         run: ./gradlew build
-      - name: attach the jars to the release
-        if: github.event_name == 'release'
+      # Uploading runs Gradle again, so every later step takes the jars from here and not from build/.
+      - name: collect the jars
         run: |
           MOD_VERSION=$(sed -n 's/^mod_version=//p' gradle.properties)
-          gh release upload "$TAG" --clobber \
-            $(for line in $(ls versions); do echo "versions/$line/build/libs/mcbi-$MOD_VERSION+$line.jar"; done)
+          mkdir "$JARS"
+          for line in $(ls versions); do
+            cp "versions/$line/build/libs/mcbi-$MOD_VERSION+$line.jar" "$JARS"
+          done
+          cd "$JARS"
+          sha512sum *.jar > SHA512SUMS
+          cat SHA512SUMS
+      - name: attest the jars
+        if: github.event_name == 'release'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ env.JARS }}/*.jar
+      - name: attach the jars to the release
+        if: github.event_name == 'release'
+        run: python3 .github/scripts/release.py attach --repository . --jars "$JARS"
       - name: upload to Modrinth
         run: |
           printf '%s' "$RELEASE_NOTES" > "$RUNNER_TEMP/changelog.md"
-          python3 .github/scripts/release.py --repository . \
+          python3 .github/scripts/release.py upload --repository . --jars "$JARS" \
             --channel "$([ "$PRERELEASE" = true ] && echo beta || echo release)" \
             --changelog-file "$RUNNER_TEMP/changelog.md" \
             $([ "$DRY_RUN" = true ] && echo --dry-run)

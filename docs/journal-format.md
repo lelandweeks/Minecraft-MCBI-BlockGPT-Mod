@@ -347,8 +347,14 @@ use, and Done replaces the broken file.
 
 ## Account
 
-`config/mcbi-account.json` in the game's config folder holds the MCBI account. The mod writes it;
-it is not meant to be edited by hand.
+`.mcbi/accounts/<device_id>.json` in the player's home folder holds the MCBI account. `<device_id>`
+is the one in the game folder's [`mcbi/computer.json`](#world-identity), so each game folder has its
+own sign-in, and a game folder copied to another computer is signed out there. The mod writes the
+file; it is not meant to be edited by hand.
+
+On Mac and Linux, `.mcbi` and `.mcbi/accounts` are open only to their owner (`700`), and so are the
+file and the temporary file it is written through (`600`). On Windows they keep the access rules of
+the home folder.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -359,6 +365,10 @@ it is not meant to be edited by hand.
 A missing file means signed out. When the file is not a JSON object, a field has the wrong type, or
 only one of `token` and `handle` is present, the mod treats the player as signed out with no saved
 answer, and logs a warning.
+
+Version 0.2.0 kept the same fields in `config/mcbi-account.json` in the game folder. At startup the
+mod moves that file to the new place, or deletes it when the new file is already there or the old one
+is broken. When the new file cannot be saved, the old one stays and is used until the game closes.
 
 ## Example
 
