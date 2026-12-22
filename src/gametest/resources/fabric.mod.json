@@ -2,11 +2,19 @@
 	"schemaVersion": 1,
 	"id": "mcbi-gametest",
 	"version": "1.0.0",
-	"name": "MCBI BlockGPT game test",
+	"name": "MCBI BlockGPT game tests",
 	"environment": "client",
 	"entrypoints": {
-		"fabric-client-gametest": ["ai.mcbi.gametest.AskGameTest"]
+		"fabric-client-gametest": [
+			"ai.mcbi.gametest.AskGameTest"
+		]
 	},
+	"mixins": [
+		{
+			"config": "mcbi-gametest.client.mixins.json",
+			"environment": "client"
+		}
+	],
 	"depends": {
 		"mcbi": "*"
 	}

@@ -1,0 +1,139 @@
+package ai.mcbi.gametest;
+
+import ai.mcbi.gametest.mixin.ChatMessagesAccessor;
+import ai.mcbi.port.ClientGameCalls;
+import com.mojang.blaze3d.platform.InputConstants;
+import java.net.URI;
+import java.util.List;
+import java.util.Optional;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+
+// The player in the open world: types commands into chat, reads chat and moves.
+final class TestPlayer {
+  // The client ticks 20 times a second; 30 s is OracleClient's own first paragraph timeout.
+  private static final int CHAT_TIMEOUT_TICKS = 30 * 20;
+
+  // Chosen: one second for chat, the structure stack's scan and the screen to settle.
+  private static final int SETTLE_TICKS = 20;
+
+  // Chosen: a minute for a slow CI runner to make and draw the chunks of a new place.
+  private static final int MOVE_TIMEOUT_TICKS = 60 * 20;
+
+  // The middle of a block.
+  private static final double BLOCK_CENTER = 0.5;
+
+  private final ClientGameTestContext context;
+  private final TestServerContext server;
+
+  TestPlayer(ClientGameTestContext context, TestServerContext server) {
+    this.context = context;
+    this.server = server;
+  }
+
+  // Opens chat, types the command with its slash and presses Enter. Chat holds only what comes
+  // after it.
+  void type(String command) {
+    context.runOnClient(client -> ClientGameCalls.chat().clearMessages(true));
+    context.getInput().pressKey(options -> options.keyChat);
+    context.waitForScreen(ChatScreen.class);
+    context.getInput().typeChars(command);
+    context.getInput().pressKey(InputConstants.KEY_RETURN);
+  }
+
+  // Waits until chat holds exactly these lines, oldest first.
+  void waitForChat(List<String> expected) {
+    try {
+      context.waitFor(client -> chatText().equals(expected), CHAT_TIMEOUT_TICKS);
+    } catch (AssertionError error) {
+      final List<String> shown = context.computeOnClient(client -> chatText());
+      throw new AssertionError("Chat shows " + shown + " and not " + expected, error);
+    }
+  }
+
+  // The address the chat line with this text opens when clicked.
+  URI linkIn(String line) {
+    final Optional<ClickEvent> click =
+        context.computeOnClient(client ->
+            chat().stream()
+                .filter(message -> message.getString().equals(line))
+                .findFirst()
+                .flatMap(message -> Optional.ofNullable(message.getStyle().getClickEvent())));
+    if (click.orElse(null) instanceof ClickEvent.OpenUrl link) {
+      return link.uri();
+    }
+    throw new AssertionError("No link in \"" + line + "\"");
+  }
+
+  BlockPos position() {
+    return context.computeOnClient(client -> client.player.blockPosition());
+  }
+
+  // Puts the player on top of whatever stands at x and z, and waits until the place is drawn.
+  void moveTo(int x, int z) {
+    server.runOnServer(running -> {
+      final ServerPlayer player = running.getPlayerList().getPlayers().getFirst();
+      final ServerLevel level = player.level();
+      // Makes the chunk, since the height of one that is not loaded reads as the world's lowest.
+      level.getChunk(new BlockPos(x, 0, z));
+      final int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+      player.teleportTo(x + BLOCK_CENTER, y, z + BLOCK_CENTER);
+    });
+    context.waitFor(
+        client -> client.player.getBlockX() == x && client.player.getBlockZ() == z,
+        MOVE_TIMEOUT_TICKS);
+    waitForChunks();
+  }
+
+  // Waits until the chunks around the player have come and are drawn.
+  void waitForChunks() {
+    context.waitTicks(SETTLE_TICKS);
+    context.waitFor(
+        client ->
+            client.getConnection().hasClientLoaded()
+                && client.level.isLoaded(client.player.blockPosition())
+                && client.levelRenderer.hasRenderedAllSections(),
+        MOVE_TIMEOUT_TICKS);
+  }
+
+  // Looks at the middle of the block and right-clicks.
+  void use(BlockPos block) {
+    context.runOnClient(
+        client -> client.player.lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(block)));
+    context.getInput().pressKey(options -> options.keyUse);
+  }
+
+  // Runs with the server's own permissions, without its feedback in chat.
+  void runAsServer(String command) {
+    server.runOnServer(running ->
+        running
+            .getCommands()
+            .performPrefixedCommand(
+                running.createCommandSourceStack().withSuppressedOutput(), command));
+  }
+
+  void takeScreenshot(String name) {
+    context.waitTicks(SETTLE_TICKS);
+    context.takeScreenshot(name);
+  }
+
+  // Client thread only.
+  private static List<String> chatText() {
+    return chat().stream().map(Component::getString).toList();
+  }
+
+  // Oldest first. Client thread only.
+  private static List<Component> chat() {
+    return ((ChatMessagesAccessor) ClientGameCalls.chat())
+        .mcbi$messages().reversed().stream().map(message -> message.content()).toList();
+  }
+}
