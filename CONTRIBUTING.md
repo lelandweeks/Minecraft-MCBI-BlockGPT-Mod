@@ -20,6 +20,8 @@ Each jar is in `versions/<version>/build/libs`.
    changelog as its notes. Mark it pre-release to publish to Modrinth's Beta channel.
 3. Watch the release workflow in the Actions tab. It builds every version, attaches the jars to
    the release and uploads them to Modrinth, and lists which versions uploaded.
+4. After it finishes, download one jar from Modrinth and run the command in
+   [SECURITY.md](SECURITY.md#check-your-download).
 
 ## File formats
 
