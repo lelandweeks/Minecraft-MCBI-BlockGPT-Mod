@@ -70,8 +70,10 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 
 ## Testing
 - Unit tests are regression guards for critical logic, not a way to anchor behavior.
-- Write tests only for critical pure logic, to keep CI time down: the streamed-answer readers, the first-paragraph cut, response parsing and error mapping, the sync cursor, merging, world identity and trail sampling, sessions, villager trades and which containers are the player's, and that no world memory is sent without a link or with the switch off.
+- Write unit tests only for critical pure logic, to keep CI time down: the streamed-answer readers, the first-paragraph cut, response parsing and error mapping, the sync cursor, merging, world identity and trail sampling, sessions, villager trades and which containers are the player's, and that no world memory is sent without a link or with the switch off.
 - JUnit. The build fails when a test fails.
+- Every feature a player can see gets a client game test in `src/gametest/`. A feature is not done until its test passes on every line.
+- Run the game tests on one line: `./gradlew :26.4:runClientGameTest`. CI runs them on every line.
 
 ## Docs
 - The README is for players: what the mod does, how to install it, its commands, what it sends, its settings. Everything in it is something a player can see or do. It says "signed in", not "linked", and holds no endpoint addresses. A feature adds a row or a line, not a section.

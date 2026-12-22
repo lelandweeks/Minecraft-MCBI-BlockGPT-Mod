@@ -53,18 +53,22 @@ subprojects {
 		}
 	}
 
-	// The client game test the version check runs. Its world is made fresh on every run.
+	// The client game tests CI and the version check run. Their game folder is made fresh on every run.
 	fabricApi {
 		configureTests {
 			createSourceSet = true
 			modId = 'mcbi-gametest'
 			enableGameTests = false
+			// Agrees to the Minecraft EULA, https://aka.ms/MinecraftEULA, which the dedicated server test needs.
+			eula = true
 		}
 	}
 
-	// The game test's stub of mcbi.ai listens at this address. The port is an arbitrary free one.
+	// The game tests' stub of mcbi.ai listens at this address. The first port is an arbitrary free one,
+	// and each line has its own, so lines can run at the same time.
+	def stubPort = 47613 + rootProject.childProjects.keySet().toList().indexOf(line)
 	loom.runs.matching { it.name == 'clientGameTest' }.configureEach {
-		vmArg '-Dmcbi.address=http://127.0.0.1:47613'
+		vmArg "-Dmcbi.address=http://127.0.0.1:$stubPort"
 	}
 
 	sourceSets {
@@ -147,7 +151,7 @@ subprojects {
 		useJUnitPlatform()
 	}
 
-	// Keeps the game test compiling on every build, though only the version check runs it.
+	// Keeps the game tests compiling on every build, which does not run them.
 	tasks.named('check') {
 		dependsOn 'gametestClasses'
 	}

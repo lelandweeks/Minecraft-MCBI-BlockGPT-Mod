@@ -31,6 +31,9 @@ MIXIN_ERROR_PATTERN = re.compile(
     r"|MixinApplyError|MixinTransformerError|Critical injection failure"
 )
 
+# The line of a failed game test's stack trace that names the test.
+GAME_TEST_PATTERN = re.compile(r"\bai\.mcbi\.gametest\.(\w+)\.runTest\(")
+
 # A javac error as Gradle prints it: the source file, its line, then "error:".
 JAVA_ERROR_PATTERN = re.compile(r"^\s*(\S+\.java):\d+: error:")
 # The one class that compiles against Mod Menu, and what Gradle says when Mod Menu cannot be had.
@@ -294,7 +297,15 @@ def mod_menu_problem(is_missing, build_log):
     return None
 
 
-def failures(build_outcome, game_test_outcome, mixin_outcome, build_log):
+def game_test_failure(game_test_log):
+    """Names the test that failed. The game stops at the first one, so there is never a second."""
+    match = GAME_TEST_PATTERN.search(game_test_log)
+    if match is None:
+        return "game tests: the game stopped and its log names no test"
+    return f"game tests: {match.group(1)} failed, and the tests after it did not run"
+
+
+def failures(build_outcome, game_test_outcome, mixin_outcome, build_log, game_test_log):
     """The failed checks, from the outcomes GitHub gives each step: success, failure or skipped.
 
     A build stopped by Mod Menu alone is a Mod Menu issue, not a break.
@@ -303,7 +314,7 @@ def failures(build_outcome, game_test_outcome, mixin_outcome, build_log):
         build_outcome = "skipped"
     named = [
         (build_outcome, "build or unit tests"),
-        (game_test_outcome, "game test: the game crashed or /mcbi failed"),
+        (game_test_outcome, game_test_failure(game_test_log)),
         (mixin_outcome, "mixin errors in the game's log"),
     ]
     return tuple(name for outcome, name in named if outcome == "failure")
@@ -369,13 +380,14 @@ def read_check(arguments):
             arguments.build_outcome,
             arguments.game_test_outcome,
             arguments.mixin_outcome,
-            read_build_log(arguments.build_log),
+            read_log(arguments.build_log),
+            read_log(arguments.game_test_log),
         ),
         run_url=arguments.run_url,
     )
 
 
-def read_build_log(path):
+def read_log(path):
     log = Path(path)
     return log.read_text(errors="replace") if log.exists() else ""
 
@@ -431,7 +443,7 @@ def command_report(arguments):
     if check.failures:
         report_failures(check)
     problem = mod_menu_problem(
-        arguments.mod_menu_missing == "true", read_build_log(arguments.build_log)
+        arguments.mod_menu_missing == "true", read_log(arguments.build_log)
     )
     if problem is not None:
         report_mod_menu(problem, check, arguments.mod_menu_version)
@@ -526,6 +538,7 @@ def parse_arguments(argv):
         command.add_argument("--run-url", required=True)
         command.add_argument("--mod-menu-version", required=True)
         command.add_argument("--build-log", required=True)
+        command.add_argument("--game-test-log", required=True)
     commands.choices["report"].add_argument("--mod-menu-missing", required=True)
     commands.choices["add-line"].add_argument("--repository", required=True)
     commands.choices["add-line"].add_argument("--base", required=True)

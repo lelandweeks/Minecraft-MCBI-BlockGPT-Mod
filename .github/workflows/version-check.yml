@@ -80,14 +80,17 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew $GRADLE_ARGUMENTS build 2>&1 | tee build.log
-      - name: start the game and ask one question
+      - name: run the game tests
         id: game_test
         if: steps.build.outcome == 'success'
         continue-on-error: true
         # Fabric's docs: the network synchronizer can fail game tests on GitHub Actions.
         env:
           JAVA_TOOL_OPTIONS: -Dfabric.client.gametest.disableNetworkSynchronizer=true
-        run: xvfb-run --auto-servernum ./gradlew $GRADLE_ARGUMENTS runClientGameTest
+        # The log tells the report which test failed.
+        run: |
+          set -o pipefail
+          xvfb-run --auto-servernum ./gradlew $GRADLE_ARGUMENTS runClientGameTest 2>&1 | tee game_test.log
       - name: look for mixin errors in the game's log
         id: mixins
         if: steps.game_test.outcome != 'skipped'
@@ -104,6 +107,7 @@ jobs:
           name: version-check-${{ github.run_id }}
           path: |
             build.log
+            game_test.log
             versions/*/build/reports/
             versions/*/build/run/clientGameTest/logs/
             versions/*/build/run/clientGameTest/screenshots/
@@ -124,7 +128,7 @@ jobs:
           --build-outcome "$BUILD_OUTCOME" --game-test-outcome "$GAME_TEST_OUTCOME"
           --mixin-outcome "$MIXIN_OUTCOME" --run-url "$RUN_URL"
           --mod-menu-version "$MOD_MENU_VERSION" --mod-menu-missing "$MOD_MENU_MISSING"
-          --build-log build.log
+          --build-log build.log --game-test-log game_test.log
       - name: open the draft pull request that adds the line
         if: steps.plan.outputs.opens_pull_request == 'true'
         env:
@@ -141,7 +145,8 @@ jobs:
             --fabric-api-version "$FABRIC_API_VERSION" --build-line "$BUILD_LINE" \
             --build-outcome "$BUILD_OUTCOME" --game-test-outcome "$GAME_TEST_OUTCOME" \
             --mixin-outcome "$MIXIN_OUTCOME" --run-url "$RUN_URL" \
-            --mod-menu-version "$MOD_MENU_VERSION" --build-log build.log
+            --mod-menu-version "$MOD_MENU_VERSION" --build-log build.log \
+            --game-test-log game_test.log
 
   mark-ready:
     if: github.event_name == 'schedule'

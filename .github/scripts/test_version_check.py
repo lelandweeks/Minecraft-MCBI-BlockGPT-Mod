@@ -14,6 +14,13 @@ FAILED = Check(
     run_url="https://github.com/example/actions/runs/1",
 )
 
+GAME_TEST_LOG = (
+    "[Render thread/INFO] (mcbi-gametest) loaded\n"
+    "java.lang.AssertionError: Chat shows [] and not [Signed in as GameTester]\n"
+    "\tat knot//ai.mcbi.gametest.TestPlayer.waitForChat(TestPlayer.java:63)\n"
+    "\tat knot//ai.mcbi.gametest.BackupGameTest.runTest(BackupGameTest.java:75)\n"
+)
+
 
 class ReleaseLineTest(unittest.TestCase):
     def test_real_ids_are_on_the_line_of_their_first_two_parts(self):
@@ -252,24 +259,33 @@ class FailuresTest(unittest.TestCase):
     def test_each_failed_step_is_named_and_skipped_steps_are_not(self):
         self.assertEqual(
             ("build or unit tests",),
-            version_check.failures("failure", "skipped", "skipped", TEST_FAILURE_LOG),
+            version_check.failures("failure", "skipped", "skipped", TEST_FAILURE_LOG, ""),
         )
         self.assertEqual(
-            ("game test: the game crashed or /mcbi failed", "mixin errors in the game's log"),
-            version_check.failures("success", "failure", "failure", ""),
+            (
+                "game tests: BackupGameTest failed, and the tests after it did not run",
+                "mixin errors in the game's log",
+            ),
+            version_check.failures("success", "failure", "failure", "", GAME_TEST_LOG),
         )
-        self.assertEqual((), version_check.failures("success", "success", "success", ""))
+        self.assertEqual((), version_check.failures("success", "success", "success", "", ""))
+
+    def test_a_game_that_stops_outside_a_test_names_none(self):
+        self.assertEqual(
+            ("game tests: the game stopped and its log names no test",),
+            version_check.failures("success", "failure", "success", "", "Minecraft has crashed!"),
+        )
 
     def test_a_build_stopped_by_mod_menu_alone_is_not_a_break(self):
         self.assertEqual(
-            (), version_check.failures("failure", "skipped", "skipped", MOD_MENU_ONLY_LOG)
+            (), version_check.failures("failure", "skipped", "skipped", MOD_MENU_ONLY_LOG, "")
         )
-        self.assertEqual((), version_check.failures("failure", "skipped", "skipped", UNRESOLVED_LOG))
+        self.assertEqual((), version_check.failures("failure", "skipped", "skipped", UNRESOLVED_LOG, ""))
 
     def test_a_build_with_other_errors_besides_mod_menu_is_a_break(self):
         self.assertEqual(
             ("build or unit tests",),
-            version_check.failures("failure", "skipped", "skipped", MOD_MENU_ERROR + OTHER_ERROR),
+            version_check.failures("failure", "skipped", "skipped", MOD_MENU_ERROR + OTHER_ERROR, ""),
         )
 
 
