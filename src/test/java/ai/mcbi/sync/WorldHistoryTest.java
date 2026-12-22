@@ -93,7 +93,8 @@ class WorldHistoryTest {
 
   private AccountState account(Optional<Credentials> credentials) {
     return new AccountState(
-        folder.resolve(AccountFile.NAME), new SavedAccount(Optional.empty(), credentials));
+        Optional.of(AccountFile.path(folder, "device-1")),
+        new SavedAccount(Optional.empty(), credentials));
   }
 
   private ConfigState config(String text) throws IOException {

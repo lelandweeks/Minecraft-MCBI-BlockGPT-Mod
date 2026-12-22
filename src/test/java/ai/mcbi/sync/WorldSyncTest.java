@@ -399,7 +399,8 @@ class WorldSyncTest {
         throws IOException {
       account =
           new AccountState(
-              folder.resolve(AccountFile.NAME), new SavedAccount(Optional.empty(), credentials));
+              Optional.of(AccountFile.path(folder, "device-1")),
+              new SavedAccount(Optional.empty(), credentials));
       config =
           new ConfigState(
               folder.resolve(ConfigFile.NAME), Config.DEFAULT.withWorldHistoryOn(isHistoryOn));

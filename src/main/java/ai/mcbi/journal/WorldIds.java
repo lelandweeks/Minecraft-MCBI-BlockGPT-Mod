@@ -19,7 +19,8 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 // This computer's id and the ids of single-player worlds, in the two files docs/journal-format.md
-// describes; change both together. Journal thread only.
+// describes; change both together. Client thread until a JournalStore has it, then journal thread
+// only.
 public final class WorldIds {
   public static final String COMPUTER_FILE = "computer.json";
 

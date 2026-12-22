@@ -46,7 +46,8 @@ class FeatureAccessTest {
   void signingOutWhileAccountsAreRequiredRefuses() {
     final var state =
         new AccountState(
-            folder.resolve(AccountFile.NAME), new SavedAccount(Optional.of(true), SIGNED_IN));
+            Optional.of(AccountFile.path(folder, "device-1")),
+            new SavedAccount(Optional.of(true), SIGNED_IN));
     final var access = new FeatureAccess(state);
 
     state.signOut();
@@ -58,7 +59,9 @@ class FeatureAccessTest {
   private boolean isAllowed(
       Optional<Boolean> saved, Optional<Credentials> credentials, Optional<Boolean> fetched) {
     final var state =
-        new AccountState(folder.resolve(AccountFile.NAME), new SavedAccount(saved, credentials));
+        new AccountState(
+            Optional.of(AccountFile.path(folder, "device-1")),
+            new SavedAccount(saved, credentials));
     fetched.ifPresent(state::changeLinkRequired);
     return new FeatureAccess(state).isAllowed();
   }

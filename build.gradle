@@ -67,8 +67,11 @@ subprojects {
 	// The game tests' stub of mcbi.ai listens at this address. The first port is an arbitrary free one,
 	// and each line has its own, so lines can run at the same time.
 	def stubPort = 47613 + rootProject.childProjects.keySet().toList().indexOf(line)
+	// The mod keeps the sign-in in the home folder, so the tests get a home folder of their own.
+	def testHome = layout.buildDirectory.dir('run/clientGameTestHome').get().asFile
 	loom.runs.matching { it.name == 'clientGameTest' }.configureEach {
 		vmArg "-Dmcbi.address=http://127.0.0.1:$stubPort"
+		vmArg "-Duser.home=$testHome"
 	}
 
 	sourceSets {
