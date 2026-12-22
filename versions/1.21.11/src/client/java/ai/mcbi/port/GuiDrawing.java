@@ -1,0 +1,52 @@
+package ai.mcbi.port;
+
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.item.ItemStack;
+
+public final class GuiDrawing implements Drawing {
+  private final GuiGraphics graphics;
+  private final int mouseX;
+  private final int mouseY;
+  private final float partialTick;
+
+  public GuiDrawing(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    this.graphics = graphics;
+    this.mouseX = mouseX;
+    this.mouseY = mouseY;
+    this.partialTick = partialTick;
+  }
+
+  @Override
+  public int width() {
+    return graphics.guiWidth();
+  }
+
+  @Override
+  public int height() {
+    return graphics.guiHeight();
+  }
+
+  @Override
+  public void item(ItemStack item, int left, int top) {
+    graphics.renderItem(item, left, top);
+  }
+
+  @Override
+  public void text(Font font, String text, int left, int top, int color, boolean hasShadow) {
+    graphics.drawString(font, text, left, top, color, hasShadow);
+  }
+
+  @Override
+  public void text(
+      Font font, FormattedCharSequence text, int left, int top, int color, boolean hasShadow) {
+    graphics.drawString(font, text, left, top, color, hasShadow);
+  }
+
+  @Override
+  public void widget(AbstractWidget widget) {
+    widget.render(graphics, mouseX, mouseY, partialTick);
+  }
+}

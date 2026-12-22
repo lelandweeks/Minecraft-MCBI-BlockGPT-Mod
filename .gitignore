@@ -43,7 +43,7 @@ replay_*.log
 *.hprof
 *.jfr
 
-# python, from the release script's tests
+# python, from the version check script's tests
 
 __pycache__/
 

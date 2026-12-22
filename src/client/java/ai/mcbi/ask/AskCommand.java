@@ -1,15 +1,15 @@
 package ai.mcbi.ask;
 
+import ai.mcbi.account.AccountLink;
 import ai.mcbi.net.Site;
 import ai.mcbi.port.ClientGameCalls;
+import ai.mcbi.share.PlayerDetails;
+import ai.mcbi.share.WorldDetails;
 import com.mojang.brigadier.Command;
-import com.mojang.brigadier.arguments.StringArgumentType;
-import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-import com.mojang.brigadier.builder.RequiredArgumentBuilder;
-import com.mojang.brigadier.context.CommandContext;
 import java.net.URI;
 import java.time.Duration;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import java.util.Optional;
+import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -19,33 +19,26 @@ import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 
 public final class AskCommand {
-  private static final String QUESTION_ARGUMENT = "question";
   private static final Duration ONE_MINUTE = Duration.ofMinutes(1);
   private static final long SECONDS_PER_MINUTE = 60;
 
   private final OracleClient oracle;
   private final Site site;
+  // Runs on the client thread.
+  private final Consumer<WorldAction> worldActions;
+  private final AccountLink account;
   // Read and written on the client thread only.
   private boolean isAsking;
 
-  public AskCommand(OracleClient oracle, Site site) {
+  public AskCommand(
+      OracleClient oracle, Site site, Consumer<WorldAction> worldActions, AccountLink account) {
     this.oracle = oracle;
     this.site = site;
+    this.worldActions = worldActions;
+    this.account = account;
   }
 
-  public void register() {
-    ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) ->
-        dispatcher.register(
-            LiteralArgumentBuilder.<FabricClientCommandSource>literal("mcbi")
-                .then(
-                    RequiredArgumentBuilder.<FabricClientCommandSource, String>argument(
-                            QUESTION_ARGUMENT, StringArgumentType.greedyString())
-                        .executes(this::ask))));
-  }
-
-  private int ask(CommandContext<FabricClientCommandSource> context) {
-    final FabricClientCommandSource source = context.getSource();
-    final String question = StringArgumentType.getString(context, QUESTION_ARGUMENT).strip();
+  public int ask(FabricClientCommandSource source, String question) {
     if (isAsking) {
       source.sendError(Component.translatable("mcbi.ask.still_answering"));
       return 0;
@@ -59,12 +52,17 @@ public final class AskCommand {
           Component.translatable(Failure.TOO_LONG.langKey(), OracleClient.QUESTION_MAX_CHARS));
       return 0;
     }
+    final WorldDetails details = PlayerDetails.read(source.getPlayer());
+    final Optional<String> token = account.token();
     isAsking = true;
     source.sendFeedback(Component.translatable("mcbi.ask.asking").withStyle(ChatFormatting.GRAY));
     Thread.ofVirtual()
         .name("mcbi-ask")
         .start(() -> {
-          final AskOutcome outcome = oracle.ask(question);
+          final AskOutcome outcome =
+              token.isPresent()
+                  ? oracle.askWhole(question, details, token.get())
+                  : oracle.askFirstParagraph(question, details);
           Minecraft.getInstance().execute(() -> show(question, outcome));
         });
     return Command.SINGLE_SUCCESS;
@@ -75,15 +73,26 @@ public final class AskCommand {
     switch (outcome) {
       case AskOutcome.Answered answered -> {
         ClientGameCalls.showInChat(Component.literal(answered.paragraph()));
-        ClientGameCalls.showInChat(fullAnswerLink(fullAnswerUri(question, answered)));
+        ClientGameCalls.showInChat(fullAnswerLink(answerUri(question, answered.answerId())));
+        ClientGameCalls.showInChat(
+            Component.translatable("mcbi.ask.see_whole_answers").withStyle(ChatFormatting.GRAY));
       }
+      case AskOutcome.AnsweredWhole answered -> {
+        for (String paragraph : answered.paragraphs()) {
+          ClientGameCalls.showInChat(Component.literal(paragraph));
+        }
+        if (answered.hasPictures()) {
+          ClientGameCalls.showInChat(fullAnswerLink(answerUri(question, answered.answerId())));
+        }
+      }
+      case AskOutcome.Acted acted -> worldActions.accept(acted.action());
       case AskOutcome.Failed failed ->
           ClientGameCalls.showInChat(failureMessage(failed).withStyle(ChatFormatting.RED));
     }
   }
 
-  private URI fullAnswerUri(String question, AskOutcome.Answered answered) {
-    return answered.answerId().map(site::answerUri).orElseGet(() -> site.askUri(question));
+  private URI answerUri(String question, Optional<String> answerId) {
+    return answerId.map(site::answerUri).orElseGet(() -> site.askUri(question));
   }
 
   private static Component fullAnswerLink(URI uri) {

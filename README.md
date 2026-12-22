@@ -1,48 +1,224 @@
 # MCBI BlockGPT
 
-Free answers to Minecraft questions, right in chat. No API key or account needed.
+Free answers in chat about Minecraft and about your own world. Remembers the structures you find,
+where you die and where you spend your time. No API key needed.
 
-![Asking BlockGPT a question in Minecraft chat](docs/screenshot.png)
+![BlockGPT's answer to "how do you tame a horse in minecraft", in Minecraft chat](docs/screenshots/answer.png)
 
-<!-- Replace with the Modrinth project page once it exists. -->
-[Download from Modrinth](https://modrinth.com/mod/mcbi-blockgpt)
+[Download from Modrinth](https://modrinth.com/project/1thgUngo)
 
-A Fabric mod for Minecraft: Java Edition 26.4. The answers come from BlockGPT on
-[mcbi.ai](https://mcbi.ai).
+A Fabric mod for Minecraft: Java Edition 1.21.11 and 26.1 to 26.4. Every feature works on every
+one of them. The answers come from BlockGPT on [mcbi.ai](https://mcbi.ai).
 
 ## Install
 
-1. Install [Fabric Loader](https://fabricmc.net/use/) for Minecraft 26.4.
-2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for 26.4 in your `mods` folder.
-3. Put the MCBI BlockGPT jar in your `mods` folder.
+1. Install [Fabric Loader](https://fabricmc.net/use/) for your Minecraft version.
+2. Put [Fabric API](https://modrinth.com/mod/fabric-api) for that version in your `mods` folder.
+3. Put the MCBI BlockGPT jar for your Minecraft version in your `mods` folder.
 4. Start Minecraft with the Fabric profile.
 
 ## Ask a question
 
 Type `/mcbi` and your question. The first paragraph of the answer shows up in chat, with a link to
-the full answer on mcbi.ai.
+the whole answer on mcbi.ai. When you are [signed in](#mcbi-account), the whole answer shows up in
+chat, and the link comes with it only when mcbi.ai has pictures or tables to show.
 
 Some questions to try:
 
-- `/mcbi how do I find ancient debris`
-- `/mcbi what does the mending enchantment do`
-- `/mcbi how do I make a piston door`
-- `/mcbi which blocks can endermen pick up`
+- `/mcbi How do you tame a horse?`
+- `/mcbi What's the best way to find diamonds?`
+- `/mcbi How do people break bedrock in survival with pistons?`
+- `/mcbi How long does the llama guy who sells random stuff stick around before he disappears?`
+- `/mcbi Wait...when does the game start? How do you win?`
+
+`/bi` is a short form of `/mcbi`.
 
 You can ask one question at a time. If you ask again before the answer arrives, the mod tells you to
 wait.
 
 ## What the mod sends
 
-The mod sends nothing until you type `/mcbi`. Then it sends the question you typed to
-`https://mcbi.ai/api/oracle` and nothing else: no account, no player name, no world or game data,
-no telemetry. The request names the mod and its version in its `User-Agent`. The mod closes the
-connection once the first paragraph has arrived.
+The mod sends to mcbi.ai and nowhere else. Everything it sends says which version of the mod and of
+Minecraft you are playing. There is no telemetry.
 
-mcbi.ai keeps the questions it is asked, with their answers, for 90 days, and nothing about who
-asked them. Answers are written by AI and can be wrong.
+Every question you ask with `/mcbi` sends to mcbi.ai, signed in or not:
+
+- the question you typed
+- your Minecraft version
+- the dimension you are in, and your position in it as block x, y and z
+- the biome you are in
+- the item in your main hand
+- how many of each item you carry, armor and offhand included
+- when you are signed in, your sign-in and a random id for your computer
+
+mcbi.ai uses these details for that answer and does not keep them. It keeps the questions it is
+asked, with their answers, for 90 days. When you are signed in, the answer is saved to your account
+and opens only for you. When you are not, anyone with its link can open it. Answers are written by
+AI and can be wrong.
+
+Signing in sends your operating system (Windows, macOS or Linux) and the random id for your
+computer. From then on, the id goes wherever your sign-in does, so your account page on mcbi.ai can
+tell your computers apart.
+
+While you are signed in with "Back up your worlds to mcbi.ai" on, the mod also sends your
+[world memory](#back-up-your-worlds-to-mcbiai). It is on once you sign in, unless you turn it off
+when you approve the sign-in or in the settings.
+
+Your containers and what is in them are never stored on mcbi.ai. Naming your favorite places sends
+how many containers each place has and the most common items in them, for that request only. See
+[Back up your worlds to mcbi.ai](#back-up-your-worlds-to-mcbiai). The mod never sends what is in
+your ender chest, your player name, or your items' custom names and enchantments.
+
+## World memory
+
+The mod keeps a memory of each world you play in, saved on your computer: for a single-player
+world in `mcbi/journal/` inside its save folder, and for a server or Realm in `mcbi/journal/`
+inside your game folder. It records:
+
+- every chunk loaded around you and the biomes in it
+- structures that reach those chunks or that your explorer maps show, in single-player only, and
+  structures you find with `/locate structure`, on servers too
+- where and when you die, and what killed you. On a server, that is the last hit the server told the
+  game about.
+- where you leave and arrive when you go through a nether portal
+- how long you spend in each chunk, not counting time paused in single-player
+- where you go: your position each time you are 8 blocks from the last one recorded, change
+  dimension or teleport
+- the world's name and Minecraft version, and in single-player its seed
+- when you start and stop playing, and how long the game was paused
+- the trades of each villager whose trade screen you open: who it is, where it stands and what it
+  offers. Not wandering traders.
+- which containers you place, and their kind, and which you put an item into
+- what is inside each container you open, including the shulker boxes and bundles in it, and your
+  ender chest. On a server, a Realm or a world open to LAN, only containers you placed or put an
+  item into, never one you only look into.
+
+World memory stays on your computer unless you are signed in with
+[Back up your worlds to mcbi.ai](#back-up-your-worlds-to-mcbiai) on. Type `/mcbi memory` to see what
+it holds for the world you are in and where its folder is.
+
+To turn world memory off, open the settings with `/mcbi settings`, set "Remember your worlds" to
+Off and press Done. Recording stops at once, and turning it back on starts recording in the
+world you are in, including the chunks already loaded around you.
+
+## World answers
+
+These answer from the memory of the world you are in, in chat. They know only the parts of the world
+you have been near with the mod installed.
+
+- `/mcbi structures` lists up to ten kinds of structure found in your dimension, nearest first: how
+  many of each, and where the nearest one is and how far. The position and distance are the ones the
+  game's `/locate` command shows. When you are in it, above it or below it, the answer says so. End
+  Cities with a ship are listed as "End City with Ship", apart from other End Cities. On a server,
+  only structures you found with `/locate structure` are listed.
+- `/mcbi death` shows where and how long ago you last died, and in single-player what killed you.
+- `/mcbi places` lists up to five places where you spend the most time, with the time you spent
+  there, how many of your containers stand there, and how far away they are when you are in the same
+  dimension. Containers in world memory count, and those you placed even before you open them.
+  On a server or Realm, only those you placed or put an item into count. A chunk counts once you
+  have spent 10 minutes in it, and chunks that touch form one place. While you are signed in with
+  [Back up your worlds to mcbi.ai](#back-up-your-worlds-to-mcbiai) on, a place can also show a name
+  and a kind that BlockGPT suggested, such as "Main base (base)".
+
+Type the word alone. With more words after it, or with capital letters, it is a question for
+BlockGPT.
+
+![The answer to /mcbi what are my favorite places: one place in the Overworld, 10 minutes spent](docs/screenshots/places.png)
+
+## Structure stack
+
+In single-player, the structure stack lists every structure with a piece in the chunk you are
+standing in: its icon from mcbi.ai's seed map, then its name. It sits in the corner of the screen
+chosen in the settings, the lower left until you choose another. An End City with a ship shows as
+"End City with Ship" wherever you stand in it. In a lower corner, the list moves up while chat is
+open.
+
+To show or hide the stack, or move it to another corner, open the settings with `/mcbi settings`.
+To turn it on or off with a key, set one for "Show or hide the structure stack" in Options,
+Controls, Key Binds. The mod sets no key for it.
+
+On a server the stack shows nothing. It sends nothing to mcbi.ai or anywhere else.
+
+![The structure stack in the lower left corner, listing a Mineshaft and a Trial Chamber](docs/screenshots/structure-stack.png)
+
+## MCBI account
+
+When you are signed in, you see whole answers in chat, and
+"[Back up your worlds to mcbi.ai](#back-up-your-worlds-to-mcbiai)" is on unless you turn it off.
+BlockGPT questions and world memory never need an account.
+
+- `/mcbi signin` shows a code and a link. Approve the code on mcbi.ai to sign in.
+- `/mcbi signout` signs you out and turns "Back up your worlds to mcbi.ai" off. Worlds already
+  stored on mcbi.ai stay until you delete them.
+
+The settings have a button for both. The mod keeps your sign-in in `config/mcbi-account.json` and
+sends it only to mcbi.ai. Do not share that file: anyone who has it is signed in as you.
+
+## Back up your worlds to mcbi.ai
+
+While you are signed in, this switch in the settings keeps your world memory on mcbi.ai. It is on
+once you sign in, unless you turn it off when you approve the sign-in. Your world memory follows you
+to any computer you sign in on, and you can ask BlockGPT about your world on mcbi.ai. The mod sends
+your sign-in and, for each world you play in:
+
+- the world's name, its Minecraft version, whether it is single-player, a server or a Realm, and in
+  single-player its seed
+- an id for the world: a random one kept in the save folder, the server's address, or the Realm's id
+- a random id for your computer
+- each chunk loaded around you, with its biomes, and the time you spent in it
+- your position over time, one point each time you are 8 blocks from the last, change dimension or
+  teleport
+- the structures found, your deaths and your trips through nether portals
+- the names BlockGPT gave your favorite places
+- when you start and stop playing, and how long the game was paused
+- the villager trades you opened, with who each villager is and where it stands
+
+The first time, it sends all of this that world memory already holds for the world, even from before
+you signed in. After that it sends what is new, at most once a minute and once when you leave the
+world. What does not arrive is sent again later. The containers world memory holds, which of them
+are yours, what is in them and your ender chest are never stored on mcbi.ai.
+
+When you open a world, the mod downloads what your other computers recorded there and adds it to the
+world memory on this computer. `/mcbi structures`, `/mcbi death` and `/mcbi places` then answer from
+all of them.
+
+When you list your favorite places, at most once a day for each world, the mod also asks BlockGPT to
+name them. It sends each place's dimension, the time you spent there, how many containers of each
+kind stand there, the 20 most common items in them with their counts, its biomes and its kinds of
+structure. On a server or Realm, only containers you placed or put an item into count. For a
+container you placed and have not opened, only its kind is sent. mcbi.ai does not keep these.
+
+Turning the switch off, or signing out, stops all of this at once. What is already on mcbi.ai stays
+until you delete it. "Delete this world from mcbi.ai" in the settings deletes the world you are in
+from mcbi.ai for every computer. "Sync again" starts sending it again.
+
+## Settings
+
+Type `/mcbi settings`, or press the key you set for "Open the MCBI BlockGPT settings" in Key Binds,
+to open the settings screen. With [Mod Menu](https://modrinth.com/mod/modmenu) installed, its
+Configure button opens it too; the mod works without Mod Menu. The screen holds every setting the
+mod has:
+
+- Your world: "Remember your worlds" turns world memory on or off. While you are signed in,
+  [Back up your worlds to mcbi.ai](#back-up-your-worlds-to-mcbiai) is below it. Inside a world,
+  while world memory is on, the screen also shows how many structures, deaths and portal trips it
+  holds, and while you are signed in, whether the world is synced, with "Delete this world from
+  mcbi.ai".
+- Structure stack: "Show the stack" and "Corner".
+- Controls: "Keys" opens the game's Key Binds screen.
+- Account: "MCBI account" signs you in or out at once, without Done.
+
+Done saves your changes and applies them at once. Cancel and Escape change nothing.
+
+![The settings screen, signed in, with "Back up your worlds to mcbi.ai" on](docs/screenshots/settings.png)
 
 ## FAQ
+
+### Which file do I download?
+
+The one whose name ends in the first two numbers of your Minecraft version:
+`mcbi-0.2.0+26.4.jar` is for 26.4 and 26.4.1. For 1.21.11 it is `mcbi-0.2.0+1.21.11.jar`. 1.21.11
+needs Java 21 or newer, the 26 versions Java 25.
 
 ### Is it free?
 
@@ -51,25 +227,18 @@ When you reach one, the mod says so in chat.
 
 ### Do I need an account?
 
-No. You do not need an mcbi.ai account or an API key.
+Not for BlockGPT questions or world memory, and no API key ever. See [MCBI account](#mcbi-account).
+
+### I copied a world to another computer and now play both. Why do they show as one world on mcbi.ai?
+
+The mod treats a world it sees on two computers as the same world played in two places, so their
+data is combined. To keep a copy separate, open it on the same computer as the original first. The
+mod then gives the copy its own entry. To remove mixed data, use "Delete this world" on mcbi.ai.
 
 ### Does it work on servers?
 
 Yes. The mod runs on your computer only, so it works in single-player and on any server, and the
 server does not need it installed.
-
-## Building from source
-
-You need Java 25. Use the Gradle wrapper:
-
-```sh
-./gradlew build       # formatting check, tests and the jar in build/libs
-./gradlew runClient   # the game with the mod
-./gradlew spotlessApply
-```
-
-To test against a local copy of mcbi.ai, start the game with
-`-Dmcbi.address=http://localhost:3000`.
 
 ## License
 

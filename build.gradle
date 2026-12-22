@@ -32,6 +32,14 @@ subprojects {
 
 	repositories {
 		mavenCentral()
+		// Mod Menu, compile-only: its Configure button opens the settings when a player has it.
+		maven {
+			name = 'TerraformersMC'
+			url = 'https://maven.terraformersmc.com/releases/'
+			content {
+				includeGroup 'com.terraformersmc'
+			}
+		}
 	}
 
 	loom {
@@ -45,18 +53,22 @@ subprojects {
 		}
 	}
 
-	// The client game test, run with runClientGameTest. Its world is made fresh on every run.
+	// The client game tests CI and the version check run. Their game folder is made fresh on every run.
 	fabricApi {
 		configureTests {
 			createSourceSet = true
 			modId = 'mcbi-gametest'
 			enableGameTests = false
+			// Agrees to the Minecraft EULA, https://aka.ms/MinecraftEULA, which the dedicated server test needs.
+			eula = true
 		}
 	}
 
-	// The game test's stub of mcbi.ai listens at this address. The port is an arbitrary free one.
+	// The game tests' stub of mcbi.ai listens at this address. The first port is an arbitrary free one,
+	// and each line has its own, so lines can run at the same time.
+	def stubPort = 47613 + rootProject.childProjects.keySet().toList().indexOf(line)
 	loom.runs.matching { it.name == 'clientGameTest' }.configureEach {
-		vmArg '-Dmcbi.address=http://127.0.0.1:47613'
+		vmArg "-Dmcbi.address=http://127.0.0.1:$stubPort"
 	}
 
 	sourceSets {
@@ -82,9 +94,17 @@ subprojects {
 			mappings loom.officialMojangMappings()
 			modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 			modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+			// Not in the mod's jar. Only its API is compiled against, so its own dependencies are left out.
+			modClientCompileOnly("com.terraformersmc:modmenu:${project.modmenu_version}") {
+				transitive = false
+			}
 		} else {
 			implementation "net.fabricmc:fabric-loader:${project.loader_version}"
 			implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+			// Not in the mod's jar. Only its API is compiled against, so its own dependencies are left out.
+			clientCompileOnly("com.terraformersmc:modmenu:${project.modmenu_version}") {
+				transitive = false
+			}
 		}
 
 		testImplementation platform("org.junit:junit-bom:${project.junit_version}")
@@ -96,7 +116,8 @@ subprojects {
 		def properties = [
 			"version": project.version,
 			"loader_version": project.loader_version,
-			"minecraft_dependency": "~${line}",
+			// The version check overrides this to run a line's code on a version outside its range.
+			"minecraft_dependency": project.findProperty('minecraft_dependency') ?: "~${line}",
 			"java_version": javaVersion
 		]
 		inputs.properties properties
@@ -130,7 +151,7 @@ subprojects {
 		useJUnitPlatform()
 	}
 
-	// Keeps the game test compiling on every build, though the build does not run it.
+	// Keeps the game tests compiling on every build, which does not run them.
 	tasks.named('check') {
 		dependsOn 'gametestClasses'
 	}
@@ -149,6 +170,7 @@ subprojects {
 		debugMode = project.findProperty('modrinth_dry_run') == 'true'
 		dependencies {
 			required.project 'fabric-api'
+			optional.project 'modmenu'
 		}
 	}
 

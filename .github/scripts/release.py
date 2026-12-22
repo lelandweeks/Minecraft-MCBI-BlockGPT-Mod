@@ -13,30 +13,16 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from version_check import (
+    REQUEST_TIMEOUT_SECONDS,
+    VERSION_PATTERN,
+    is_full_release,
+    release_line,
+    supported_lines,
+)
+
 MODRINTH_API = "https://api.modrinth.com/v2"
 USER_AGENT = "mcbi-mod-release"
-# Chosen: Modrinth answers in well under a second; 30 s allows a slow runner.
-REQUEST_TIMEOUT_SECONDS = 30
-
-# 26.4, 26.4.1, 26.4.1-rc-2, 27.1-pre-1, 26.1-snapshot-1, and the old 1.21.11.
-VERSION_PATTERN = re.compile(r"^(\d+)\.(\d+)(?:\.(\d+))?(?:-([a-z]+)-(\d+))?$")
-
-
-def release_line(version):
-    """The release number's first two parts: 26.4.1-rc-2 is on 26.4.
-
-    Before 26.1 the first number was always 1 and the second named the release, so 1.21.11 keeps
-    all three parts, as its folder does.
-    """
-    major, minor, patch = VERSION_PATTERN.match(version).group(1, 2, 3)
-    if major == "1" and patch is not None:
-        return f"{major}.{minor}.{patch}"
-    return f"{major}.{minor}"
-
-
-def is_full_release(version):
-    """A version with no -pre-, -rc- or -snapshot- part."""
-    return VERSION_PATTERN.match(version).group(4) is None
 
 
 def property_value(properties, name):
@@ -73,10 +59,6 @@ def summary(uploaded, skipped, failed, dry_run):
 
 
 # Command line section
-
-
-def supported_lines(repository):
-    return sorted(path.name for path in (repository / "versions").iterdir() if path.is_dir())
 
 
 def fetch_json(path, token):

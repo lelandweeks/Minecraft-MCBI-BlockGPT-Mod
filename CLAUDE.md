@@ -3,13 +3,14 @@
 ## Repo overview
 MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai into the game. Mod id `mcbi`. MIT licensed, public source.
 
-- Minecraft 26.4, Fabric Loader, Fabric API. Java 25.
-- Build with the Gradle wrapper only: `./gradlew build`. Never a system Gradle.
-- Run the game: `./gradlew runClient`. Format: `./gradlew spotlessApply`. Test: `./gradlew test`.
-- Before writing code that depends on Fabric or Minecraft APIs, read the current Fabric documentation and the 26.4 template for the exact names. Do not write from memory; these APIs change every Minecraft version.
+- Minecraft 1.21.11 and 26.1 to 26.4, one jar per release line, Fabric Loader, Fabric API. Java 21 for 1.21.11, Java 25 for the 26.x lines. Each line's versions and its own classes are in `versions/<line>/`; see `docs/release-lines.md`.
+- Build with the Gradle wrapper only: `./gradlew build` builds every line, `-Pline=26.4` one. Never a system Gradle.
+- Run the game: `./gradlew :26.4:runClient`. Format: `./gradlew spotlessApply`. Test: `./gradlew test`.
+- Before writing code that depends on Fabric or Minecraft APIs, read the current Fabric documentation and each line's template for the exact names. Do not write from memory; these APIs change every Minecraft version.
 
 ## Features
-- `/mcbi <question>` sends the question to mcbi.ai's BlockGPT and shows the first paragraph of the answer in chat, followed by a link to the full answer on mcbi.ai.
+- `/mcbi <question>` sends the question to mcbi.ai's BlockGPT with what the player carries and where they are. A player who is not linked sees the first paragraph in chat and a link to the full answer on mcbi.ai. A linked player sees the whole answer, and the link only when mcbi.ai draws pictures or tables with it.
+- "Back up your worlds to mcbi.ai" syncs the journal's world memory to mcbi.ai and back, for a player who is signed in. It is on once they sign in, unless they turn it off.
 - A stack in the lower-left corner of the screen lists every structure whose pieces touch the player's current chunk: one line per structure, the game's icon and the structure's name, no distances. Single-player only for now. It reads the structure data from the game running on the player's computer, never from the seed. It moves up or hides while chat is open. A key turns it on or off, and its corner can be changed in the config.
 
 ## Branching
@@ -21,6 +22,9 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - Never push a commit whose build or tests fail. Amend rather than adding fix commits before a push.
 - No trailers or attribution in commit messages or pull request descriptions: no `Co-Authored-By`, no `Claude-Session`, no "Generated with" line. Strip any that tooling adds by default.
 - No adjacent work. Name anything else worth doing in one line in the report; do not start it.
+- A pull request description says what changed, in a few bullets. No test checklist, no "not checked" section, no review notes and no decision log.
+- A pull request title follows the commit subject rule: `area: what changed`.
+- Open every pull request as a draft. Leland marks it ready.
 
 ## Code quality and taste
 - All code must be human readable by someone who has not seen it before.
@@ -31,7 +35,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - Validate all external data at the point it enters the mod: responses from mcbi.ai, the config file, and anything a server sends. Parse it into a typed record with explicit checks, using the Gson that ships with Minecraft. Never cast a value whose shape is unknown.
 - Compare identifiers exactly: `equals` or `Set.contains`, never `String.contains`, `startsWith` or a regex.
 - Return an empty collection, never `null`. A single value that may be missing is an `Optional`.
-- Log only through the mod's logger. Configuration comes only from the config file and the one development system property under Network and privacy.
+- Log only through the mod's logger. Configuration comes only from the config file and the one development system property under Network and privacy. Whether the world features need a linked account is the one setting read from mcbi.ai, at startup.
 
 ## Minecraft and Fabric
 - Client-only code lives in the client source set (`src/client`). The common source set must never import a client class.
@@ -43,18 +47,20 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - Pure logic, such as reading the streamed answer and cutting the first paragraph, lives in plain Java classes with no Minecraft imports.
 
 ## Network and privacy
-- Send requests only to mcbi.ai. The address lives in one constant. A JVM system property may override it for local development, and the override is logged at startup.
+- Send requests only to mcbi.ai. The address lives in one constant. A JVM system property may override it for local development, and the override is logged at startup. To use it: `JAVA_TOOL_OPTIONS="-Dmcbi.address=http://localhost:3000" ./gradlew :26.4:runClient`.
 - Never make a web request on the client or server thread. Every request has a timeout.
 - One question at a time per player. A second `/mcbi` while one is in flight says so in chat and sends nothing.
-- Close the connection once the first paragraph has arrived, so mcbi.ai stops writing the rest.
-- Requests identify the mod and its version in the `User-Agent`.
-- Send only the question typed. No telemetry, no identifiers, no world data.
+- For a player who is not linked, close the connection once the first paragraph has arrived. For a linked player, read the stream to its end.
+- Requests identify the mod, its version and the Minecraft version in the `User-Agent`.
+- Every BlockGPT question carries what the player carries, their position, dimension, biome and game version, from every player, and the account token when the player is linked. Every request with the token also carries this computer's random id. Account requests send nothing more, except that linking sends the operating system and that id. No telemetry. World memory and details of favorite places are sent only while the player is linked and has "Back up your worlds to mcbi.ai" on. Signing in turns it on, unless the player turns it off while approving the code, and signing out turns it off. Every request that carries world memory goes through `SyncClient`. The journal's containers, whose they are, their items and the ender chest are never synced. Every detail that can be sent is listed in the README.
+- The mod makes one request at startup to read whether the world features need a linked account, plus one to check the saved token when the player is signed in.
 - Never write question or answer text to the log.
 
 ## Player-visible text
 - Every message the player can see is a key in `assets/mcbi/lang/en_us.json`, never a string in code.
 - Sentence case. Plain words. No "please", no exclamation marks, no "successfully".
 - Every failure shows the player a short message that says what happened and what to do: rate limited, daily limit reached, busy, offline, timed out. Never a stack trace or a raw error string. Log the details at warn.
+- A failed startup request or sync with mcbi.ai is logged at warn and shows the player nothing.
 
 ## Formatting
 - Spotless with google-java-format, checked by the build. Run `./gradlew spotlessApply` before every commit.
@@ -64,11 +70,19 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 
 ## Testing
 - Unit tests are regression guards for critical logic, not a way to anchor behavior.
-- Write tests only for critical pure logic, to keep CI time down: the streamed-answer reader, the first-paragraph cut, response parsing and error mapping.
+- Write unit tests only for critical pure logic, to keep CI time down: the streamed-answer readers, the first-paragraph cut, response parsing and error mapping, the sync cursor, merging, world identity and trail sampling, sessions, villager trades and which containers are the player's, and that no world memory is sent without a link or with the switch off.
 - JUnit. The build fails when a test fails.
+- Every feature a player can see gets a client game test in `src/gametest/`. A feature is not done until its test passes on every line.
+- Run the game tests on one line: `./gradlew :26.4:runClientGameTest`. CI runs them on every line.
+
+## Docs
+- The README is for players: what the mod does, how to install it, its commands, what it sends, its settings. Everything in it is something a player can see or do. It says "signed in", not "linked", and holds no endpoint addresses. A feature adds a row or a line, not a section.
+- `CONTRIBUTING.md` says how to build and release the mod. The README does not link to it.
+- `docs/` holds what a contributor needs that the code does not show. It describes what is true now.
+- None of them holds history, decisions, research or plans.
 
 ## Versioning and release
-- Mod version is semantic version plus Minecraft version: `0.1.0+26.4`.
+- Mod version is semantic version plus Minecraft version: `0.2.0+26.4`.
 - The Modrinth page states that the mod sends the typed question to mcbi.ai, and carries the AI-generated content disclosure.
 
 ## Scratch files
