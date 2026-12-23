@@ -45,6 +45,8 @@ this computer. One test starts a dedicated server, which accepts the Minecraft E
 
 The build workflow runs the game tests on every line for each pull request, and keeps the
 screenshots and logs with its run. Its `gametest-result` check passes only when every line passes.
+It also builds every line on Windows, with its unit tests, and runs the sign-in game test there on
+26.4.
 
 ## Adding a line
 
