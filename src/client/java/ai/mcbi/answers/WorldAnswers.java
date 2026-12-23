@@ -133,7 +133,8 @@ public final class WorldAnswers {
       say(Component.translatable("mcbi.answers.no_biome", biome));
       return;
     }
-    say(updateTheMod());
+    final Place player = playerPlace();
+    answer(open -> List.of(BiomeAnswer.describeNearest(open.journal().chunks(), biome, player)));
   }
 
   private void showTrades(WantedTrade wanted) {

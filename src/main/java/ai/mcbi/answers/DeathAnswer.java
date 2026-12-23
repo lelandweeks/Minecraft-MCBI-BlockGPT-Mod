@@ -32,14 +32,9 @@ public final class DeathAnswer {
     }
     if (death.killer().isPresent()) {
       lines.add(
-          new ChatText.Translated("mcbi.answers.death.killer", entityName(death.killer().get())));
+          new ChatText.Translated(
+              "mcbi.answers.death.killer", GameNames.entity(death.killer().get())));
     }
     return lines;
-  }
-
-  // The game's own name for an entity type, keyed as EntityType.getDescriptionId builds it.
-  private static ChatText entityName(String entityTypeId) {
-    final String key = "entity." + entityTypeId.replace(':', '.').replace('/', '.');
-    return new ChatText.GameName(key, IdNames.toTitleWords(entityTypeId));
   }
 }
