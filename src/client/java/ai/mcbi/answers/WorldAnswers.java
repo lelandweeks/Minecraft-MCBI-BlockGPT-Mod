@@ -2,6 +2,7 @@ package ai.mcbi.answers;
 
 import ai.mcbi.Mcbi;
 import ai.mcbi.access.FeatureAccess;
+import ai.mcbi.account.AccountLink;
 import ai.mcbi.ask.WorldAction;
 import ai.mcbi.config.ConfigState;
 import ai.mcbi.journal.Death;
@@ -32,6 +33,7 @@ public final class WorldAnswers {
   private final FeatureAccess access;
   private final JournalCommand journalCommand;
   private final PlaceNaming placeNaming;
+  private final AccountLink account;
 
   public WorldAnswers(Sources sources) {
     this.store = sources.store();
@@ -40,6 +42,7 @@ public final class WorldAnswers {
     this.access = sources.access();
     this.journalCommand = sources.journalCommand();
     this.placeNaming = sources.placeNaming();
+    this.account = sources.account();
   }
 
   public record Sources(
@@ -48,14 +51,15 @@ public final class WorldAnswers {
       StructureNames names,
       FeatureAccess access,
       JournalCommand journalCommand,
-      PlaceNaming placeNaming) {}
+      PlaceNaming placeNaming,
+      AccountLink account) {}
 
   // The answer arrives after the request, when the player may have left the world.
   public void run(WorldAction action) {
     if (Minecraft.getInstance().player == null) {
       return;
     }
-    if (!(action instanceof WorldAction.JournalSummary) && !access.isAllowed()) {
+    if (isGated(action) && !access.isAllowed()) {
       say(notAllowed());
       return;
     }
@@ -65,8 +69,23 @@ public final class WorldAnswers {
       case WorldAction.LastDeath death -> showDeath();
       case WorldAction.JournalSummary summary -> journalCommand.show();
       case WorldAction.FavoritePlaces places -> showPlaces();
+      case WorldAction.LeastExplored least -> say(updateTheMod());
+      case WorldAction.NearestBiome nearest -> showNearestBiome(nearest.biome());
+      case WorldAction.FindTrade find -> showTrades(find.wanted());
+      case WorldAction.CurrentSession current -> say(updateTheMod());
+      case WorldAction.LastSession last -> say(updateTheMod());
+      case WorldAction.ListPortals portals -> say(updateTheMod());
+      case WorldAction.SignIn signIn -> account.signIn();
+      case WorldAction.SignOut signOut -> account.signOut();
       case WorldAction.Unsupported unsupported -> say(updateTheMod());
     }
+  }
+
+  // Signing in is how a player gets access, so it never needs any.
+  private static boolean isGated(WorldAction action) {
+    return !(action instanceof WorldAction.JournalSummary
+        || action instanceof WorldAction.SignIn
+        || action instanceof WorldAction.SignOut);
   }
 
   public void showStructures() {
@@ -102,6 +121,23 @@ public final class WorldAnswers {
     }
     final Place player = playerPlace();
     answer(placeNaming.answer(player));
+  }
+
+  private void showNearestBiome(String biome) {
+    if (!GameIds.hasBiome(biome)) {
+      say(Component.translatable("mcbi.answers.no_biome", biome));
+      return;
+    }
+    say(updateTheMod());
+  }
+
+  private void showTrades(WantedTrade wanted) {
+    final Optional<Component> unknown = GameIds.describeUnknown(wanted);
+    if (unknown.isPresent()) {
+      say(unknown.get());
+      return;
+    }
+    say(updateTheMod());
   }
 
   private void showNearest(String groupKey) {

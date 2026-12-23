@@ -3,7 +3,9 @@ package ai.mcbi.ask;
 import static ai.mcbi.net.JsonFields.parseObject;
 import static ai.mcbi.net.JsonFields.stringField;
 
+import ai.mcbi.IdFormat;
 import ai.mcbi.Mcbi;
+import ai.mcbi.answers.WantedTrade;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.Optional;
@@ -90,7 +92,45 @@ public final class OracleJson {
       case "last_death" -> Optional.of(new WorldAction.LastDeath());
       case "journal_summary" -> Optional.of(new WorldAction.JournalSummary());
       case "favorite_places" -> Optional.of(new WorldAction.FavoritePlaces());
+      case "least_explored" -> Optional.of(new WorldAction.LeastExplored());
+      case "nearest_biome" -> idField(args, "biome").map(WorldAction.NearestBiome::new);
+      case "find_trade" -> wantedTrade(args).map(WorldAction.FindTrade::new);
+      case "session_summary" -> stringField(args, "session").flatMap(OracleJson::session);
+      case "list_portals" -> Optional.of(new WorldAction.ListPortals());
+      case "sign_in" -> Optional.of(new WorldAction.SignIn());
+      case "sign_out" -> Optional.of(new WorldAction.SignOut());
       default -> Optional.empty();
     };
+  }
+
+  // Empty when the args name both an enchantment and an item, since only one can be meant.
+  private static Optional<WantedTrade> wantedTrade(JsonObject args) {
+    if (args.has("enchantment")) {
+      return args.has("item")
+          ? Optional.empty()
+          : idField(args, "enchantment").map(WantedTrade.SellsEnchantment::new);
+    }
+    final Optional<String> item = idField(args, "item");
+    final Optional<String> side = stringField(args, "side");
+    if (item.isEmpty() || side.isEmpty()) {
+      return Optional.empty();
+    }
+    return switch (side.get()) {
+      case "sells" -> Optional.of(new WantedTrade.SellsItem(item.get()));
+      case "buys" -> Optional.of(new WantedTrade.BuysItem(item.get()));
+      default -> Optional.empty();
+    };
+  }
+
+  private static Optional<WorldAction> session(String name) {
+    return switch (name) {
+      case "current" -> Optional.of(new WorldAction.CurrentSession());
+      case "last" -> Optional.of(new WorldAction.LastSession());
+      default -> Optional.empty();
+    };
+  }
+
+  private static Optional<String> idField(JsonObject args, String name) {
+    return stringField(args, name).filter(IdFormat::isId);
   }
 }

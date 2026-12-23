@@ -5,6 +5,7 @@ import static ai.mcbi.net.JsonFields.objectField;
 import static ai.mcbi.net.JsonFields.stringField;
 import static ai.mcbi.net.JsonFields.wholeNumberField;
 
+import ai.mcbi.IdFormat;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -15,14 +16,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.regex.Pattern;
 
 // Turns items in the game's own format into the form mcbi.ai is sent. A custom name can hold
 // personal text, so only the fields named here are read.
 public final class SentItems {
-  // The game's namespace:path form, with the characters it allows in each part.
-  private static final Pattern ID = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
-
   private SentItems() {}
 
   // Leaves out an item whose id is not in the game's form.
@@ -89,7 +86,7 @@ public final class SentItems {
       final JsonObject levels = objectField(components, name).orElseGet(JsonObject::new);
       for (String id : levels.keySet()) {
         wholeNumberField(levels, id, 1, Integer.MAX_VALUE)
-            .filter(level -> ID.matcher(id).matches())
+            .filter(level -> IdFormat.isId(id))
             .ifPresent(level -> enchantments.add(new TradeEnchantment(id, level)));
       }
     }
@@ -98,7 +95,7 @@ public final class SentItems {
   }
 
   private static Optional<String> id(JsonObject object, String name) {
-    return stringField(object, name).filter(id -> ID.matcher(id).matches());
+    return stringField(object, name).filter(IdFormat::isId);
   }
 
   private static JsonObject components(JsonObject item) {

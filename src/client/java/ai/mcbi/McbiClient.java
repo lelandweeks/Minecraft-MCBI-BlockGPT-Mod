@@ -81,7 +81,8 @@ public final class McbiClient implements ClientModInitializer {
             new PlaceNaming.Services(journal, history, sync, accountClient, account, names));
     final var worldAnswers =
         new WorldAnswers(
-            new WorldAnswers.Sources(journal, config, names, access, journalCommand, placeNaming));
+            new WorldAnswers.Sources(
+                journal, config, names, access, journalCommand, placeNaming, account));
     final var settings = new Settings(new Settings.Sources(config, journal, account, sync), keys);
     settings.register();
     new McbiCommand(
