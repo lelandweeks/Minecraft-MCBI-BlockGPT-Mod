@@ -14,6 +14,8 @@
 			"ai.mcbi.gametest.NearestStructureGameTest",
 			"ai.mcbi.gametest.StructureStackGameTest",
 			"ai.mcbi.gametest.LastDeathGameTest",
+			"ai.mcbi.gametest.WorldActionsGameTest",
+			"ai.mcbi.gametest.VillagerTradesGameTest",
 			"ai.mcbi.gametest.MemoryGameTest",
 			"ai.mcbi.gametest.MemoryOffGameTest",
 			"ai.mcbi.gametest.EnderChestGameTest",

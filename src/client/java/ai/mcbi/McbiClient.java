@@ -6,6 +6,8 @@ import ai.mcbi.account.AccountFile;
 import ai.mcbi.account.AccountLink;
 import ai.mcbi.account.AccountState;
 import ai.mcbi.account.StartupAccount;
+import ai.mcbi.answers.DeathLine;
+import ai.mcbi.answers.DroppedItems;
 import ai.mcbi.answers.WorldAnswers;
 import ai.mcbi.ask.AskCommand;
 import ai.mcbi.ask.OracleClient;
@@ -64,7 +66,12 @@ public final class McbiClient implements ClientModInitializer {
     final var account = new AccountLink(accountClient, accountState, config);
     account.register();
     final var history = new WorldHistory(accountState, config);
-    new JournalRecorder(journal, items, gameFolder().resolve("journal"), config).register();
+    final var recorder =
+        new JournalRecorder(journal, items, gameFolder().resolve("journal"), config);
+    recorder.register();
+    final var droppedItems = new DroppedItems();
+    droppedItems.register();
+    recorder.onRespawn(new DeathLine(config, access, droppedItems)::show);
     final var sync = new WorldSync(journal, new SyncClient(site, headers, account::tokenRefused));
     sync.register();
     history.register(sync::allow);
@@ -81,7 +88,16 @@ public final class McbiClient implements ClientModInitializer {
             new PlaceNaming.Services(journal, history, sync, accountClient, account, names));
     final var worldAnswers =
         new WorldAnswers(
-            new WorldAnswers.Sources(journal, config, names, access, journalCommand, placeNaming));
+            new WorldAnswers.Sources(
+                journal,
+                recorder,
+                config,
+                names,
+                access,
+                journalCommand,
+                placeNaming,
+                account,
+                droppedItems));
     final var settings = new Settings(new Settings.Sources(config, journal, account, sync), keys);
     settings.register();
     new McbiCommand(

@@ -2,17 +2,21 @@ package ai.mcbi.answers;
 
 import ai.mcbi.IdNames;
 import ai.mcbi.journal.Death;
+import ai.mcbi.journal.Place;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 public final class DeathAnswer {
   private DeathAnswer() {}
 
-  public static List<ChatText> describeLastDeath(List<Death> deaths, Instant now) {
+  // dropped is empty when the game does not tell what became of the items.
+  public static List<ChatText> describeLastDeath(
+      List<Death> deaths, Instant now, Optional<DroppedAt> dropped) {
     if (deaths.isEmpty()) {
       return List.of(new ChatText.Translated("mcbi.answers.death.none"));
     }
@@ -32,14 +36,33 @@ public final class DeathAnswer {
     }
     if (death.killer().isPresent()) {
       lines.add(
-          new ChatText.Translated("mcbi.answers.death.killer", entityName(death.killer().get())));
+          new ChatText.Translated(
+              "mcbi.answers.death.killer", GameNames.entity(death.killer().get())));
     }
+    items(dropped, death.place()).ifPresent(lines::add);
     return lines;
   }
 
-  // The game's own name for an entity type, keyed as EntityType.getDescriptionId builds it.
-  private static ChatText entityName(String entityTypeId) {
-    final String key = "entity." + entityTypeId.replace(':', '.').replace('/', '.');
-    return new ChatText.GameName(key, IdNames.toTitleWords(entityTypeId));
+  // One line for a player who has just respawned.
+  public static ChatText describeRespawn(Place death, Place player, Optional<DroppedAt> dropped) {
+    final ChatText position = Position.describe(death.x(), death.y(), death.z());
+    final ChatText dimension = DimensionNames.name(death.dimension());
+    final ChatText died =
+        death.dimension().equals(player.dimension())
+            ? new ChatText.Translated(
+                "mcbi.answers.died.here",
+                position,
+                dimension,
+                GroundDistance.describeBlocks(
+                    GroundDistance.measureBetween(player.x(), player.z(), death.x(), death.z())))
+            : new ChatText.Translated("mcbi.answers.died.elsewhere", position, dimension);
+    return items(dropped, death)
+        .<ChatText>map(items -> new ChatText.Translated("mcbi.answers.sentences", died, items))
+        .orElse(died);
+  }
+
+  // Empty when the items are those of another death.
+  private static Optional<ChatText> items(Optional<DroppedAt> dropped, Place death) {
+    return dropped.filter(at -> at.place().equals(death)).map(at -> at.items().describe());
   }
 }

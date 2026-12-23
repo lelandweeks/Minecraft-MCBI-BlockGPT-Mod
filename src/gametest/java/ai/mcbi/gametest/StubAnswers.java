@@ -25,7 +25,8 @@ final class StubAnswers {
 
   private StubAnswers() {}
 
-  private static StubReply worldAction(String action, String args) {
+  // args is the JSON object mcbi.ai sends with the action.
+  static StubReply worldAction(String action, String args) {
     return StubReply.ok(
         "{\"type\":\"world_action\",\"action\":\"" + action + "\",\"args\":" + args + "}\n" + DONE);
   }

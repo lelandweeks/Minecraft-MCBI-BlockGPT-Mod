@@ -2,16 +2,21 @@ package ai.mcbi.answers;
 
 import ai.mcbi.Mcbi;
 import ai.mcbi.access.FeatureAccess;
+import ai.mcbi.account.AccountLink;
 import ai.mcbi.ask.WorldAction;
 import ai.mcbi.config.ConfigState;
 import ai.mcbi.journal.Death;
 import ai.mcbi.journal.Journal;
 import ai.mcbi.journal.JournalCommand;
+import ai.mcbi.journal.JournalRecorder;
 import ai.mcbi.journal.JournalStore;
 import ai.mcbi.journal.OpenJournal;
 import ai.mcbi.journal.Place;
+import ai.mcbi.journal.PlayedSessions;
 import ai.mcbi.places.PlaceNaming;
 import ai.mcbi.port.ClientGameCalls;
+import ai.mcbi.portals.PortalLinks;
+import ai.mcbi.portals.PortalLinksAnswer;
 import ai.mcbi.structures.StructureKind;
 import ai.mcbi.structures.StructureNames;
 import java.time.Instant;
@@ -27,35 +32,44 @@ import net.minecraft.network.chat.Component;
 // Every method runs on the client thread.
 public final class WorldAnswers {
   private final JournalStore store;
+  private final JournalRecorder recorder;
   private final ConfigState config;
   private final StructureNames names;
   private final FeatureAccess access;
   private final JournalCommand journalCommand;
   private final PlaceNaming placeNaming;
+  private final AccountLink account;
+  private final DroppedItems droppedItems;
 
   public WorldAnswers(Sources sources) {
     this.store = sources.store();
+    this.recorder = sources.recorder();
     this.config = sources.config();
     this.names = sources.names();
     this.access = sources.access();
     this.journalCommand = sources.journalCommand();
     this.placeNaming = sources.placeNaming();
+    this.account = sources.account();
+    this.droppedItems = sources.droppedItems();
   }
 
   public record Sources(
       JournalStore store,
+      JournalRecorder recorder,
       ConfigState config,
       StructureNames names,
       FeatureAccess access,
       JournalCommand journalCommand,
-      PlaceNaming placeNaming) {}
+      PlaceNaming placeNaming,
+      AccountLink account,
+      DroppedItems droppedItems) {}
 
   // The answer arrives after the request, when the player may have left the world.
   public void run(WorldAction action) {
     if (Minecraft.getInstance().player == null) {
       return;
     }
-    if (!(action instanceof WorldAction.JournalSummary) && !access.isAllowed()) {
+    if (isGated(action) && !access.isAllowed()) {
       say(notAllowed());
       return;
     }
@@ -65,8 +79,23 @@ public final class WorldAnswers {
       case WorldAction.LastDeath death -> showDeath();
       case WorldAction.JournalSummary summary -> journalCommand.show();
       case WorldAction.FavoritePlaces places -> showPlaces();
+      case WorldAction.LeastExplored least -> showLeastExplored();
+      case WorldAction.NearestBiome nearest -> showNearestBiome(nearest.biome());
+      case WorldAction.FindTrade find -> showTrades(find.wanted());
+      case WorldAction.CurrentSession current -> showCurrentSession();
+      case WorldAction.LastSession last -> showLastSession();
+      case WorldAction.ListPortals portals -> showPortals();
+      case WorldAction.SignIn signIn -> account.signIn();
+      case WorldAction.SignOut signOut -> account.signOut();
       case WorldAction.Unsupported unsupported -> say(updateTheMod());
     }
+  }
+
+  // Signing in is how a player gets access, so it never needs any.
+  private static boolean isGated(WorldAction action) {
+    return !(action instanceof WorldAction.JournalSummary
+        || action instanceof WorldAction.SignIn
+        || action instanceof WorldAction.SignOut);
   }
 
   public void showStructures() {
@@ -84,7 +113,14 @@ public final class WorldAnswers {
       say(notAllowed());
       return;
     }
-    answer(open -> DeathAnswer.describeLastDeath(shownDeaths(open.journal()), Instant.now()));
+    droppedItems
+        .latest()
+        .thenAccept(dropped -> Minecraft.getInstance().execute(() -> showDeath(dropped)));
+  }
+
+  private void showDeath(Optional<DroppedAt> dropped) {
+    answer(
+        open -> DeathAnswer.describeLastDeath(shownDeaths(open.journal()), Instant.now(), dropped));
   }
 
   // On a server the recorded cause can be that of an earlier hit, so it is not shown.
@@ -102,6 +138,56 @@ public final class WorldAnswers {
     }
     final Place player = playerPlace();
     answer(placeNaming.answer(player));
+  }
+
+  private void showLeastExplored() {
+    final Place player = playerPlace();
+    answer(open -> ExploredDirections.describe(open.journal()::hasChunk, player));
+  }
+
+  private void showNearestBiome(String biome) {
+    if (!GameIds.hasBiome(biome)) {
+      say(Component.translatable("mcbi.answers.no_biome", biome));
+      return;
+    }
+    final Place player = playerPlace();
+    answer(open -> List.of(BiomeAnswer.describeNearest(open.journal().chunks(), biome, player)));
+  }
+
+  private void showTrades(WantedTrade wanted) {
+    final Optional<Component> unknown = GameIds.describeUnknown(wanted);
+    if (unknown.isPresent()) {
+      say(unknown.get());
+      return;
+    }
+    final Place player = playerPlace();
+    answer(
+        open -> TradesAnswer.describe(open.journal().villagers(), wanted, player, Instant.now()));
+  }
+
+  private void showCurrentSession() {
+    final int pausedSeconds = recorder.pausedSeconds();
+    answerSessions(sessions ->
+        SessionAnswer.describeCurrent(
+            sessions.current().until(Instant.now(), pausedSeconds), names));
+  }
+
+  private void showLastSession() {
+    answerSessions(sessions -> SessionAnswer.describeLast(sessions.last(), names, Instant.now()));
+  }
+
+  private void answerSessions(Function<PlayedSessions, List<ChatText>> lines) {
+    answer(open ->
+        store
+            .sessions()
+            .map(lines)
+            .orElseGet(() -> List.of(new ChatText.Translated("mcbi.answers.session.unreadable"))));
+  }
+
+  private void showPortals() {
+    final Place player = playerPlace();
+    answer(
+        open -> PortalLinksAnswer.describe(PortalLinks.from(open.journal().portalTrips()), player));
   }
 
   private void showNearest(String groupKey) {

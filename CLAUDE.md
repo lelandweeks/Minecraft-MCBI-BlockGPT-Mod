@@ -10,6 +10,9 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 
 ## Features
 - `/mcbi <question>` sends the question to mcbi.ai's BlockGPT with what the player carries, where they are and what their ender chest held when they last opened it. A player who is not linked sees the first paragraph in chat and a link to the full answer on mcbi.ai. A linked player sees the whole answer, and the link only when mcbi.ai draws pictures or tables with it.
+- A question about the player's own world is answered on their computer from world memory: the least and most explored directions, the nearest recorded biome, villager trades, a recap of a session, and where portals lead. mcbi.ai answers the question with a world action, and the mod looks it up.
+- World memory follows each villager whose trades the player opened: where it was last seen, and whether it is gone.
+- After a respawn, a line in chat says where the player died, and in single-player how long their items have left. A setting turns it off.
 - "Back up your worlds to mcbi.ai" syncs the journal's world memory to mcbi.ai and back, for a player who is signed in. It is on once they sign in, unless they turn it off.
 - A stack in the lower-left corner of the screen lists every structure whose pieces touch the player's current chunk: one line per structure, the game's icon and the structure's name, no distances. Single-player only for now. It reads the structure data from the game running on the player's computer, never from the seed. It moves up or hides while chat is open. A key turns it on or off, and its corner can be changed in the config.
 

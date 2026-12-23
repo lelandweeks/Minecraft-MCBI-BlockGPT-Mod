@@ -51,7 +51,7 @@ class SettingsListTest {
   @Test
   void cancelLeavesTheConfigFileAsItWas() throws IOException {
     final Path path = folder.resolve(ConfigFile.NAME);
-    final var inUse = new Config(false, Corner.UPPER_LEFT, true, false);
+    final var inUse = new Config(false, Corner.UPPER_LEFT, true, false, true);
     ConfigFile.save(path, inUse);
     final String before = Files.readString(path);
     final var state = new ConfigState(path, ConfigFile.load(path));
@@ -66,17 +66,17 @@ class SettingsListTest {
 
   @Test
   void unlinkingWhileTheScreenIsOpenLeavesTheHistoryOffOnDone() {
-    final var draft = new SettingsDraft(new Config(false, Corner.UPPER_LEFT, true, true));
+    final var draft = new SettingsDraft(new Config(false, Corner.UPPER_LEFT, true, true, true));
 
     draft.takeWorldHistory(false);
 
-    assertEquals(new Config(false, Corner.UPPER_LEFT, true, false), draft.current());
+    assertEquals(new Config(false, Corner.UPPER_LEFT, true, false, true), draft.current());
   }
 
   @Test
   void aFileBrokenByHandOpensWithTheSettingsInUse() throws IOException {
     final Path path = folder.resolve(ConfigFile.NAME);
-    final var inUse = new Config(false, Corner.UPPER_RIGHT, false, false);
+    final var inUse = new Config(false, Corner.UPPER_RIGHT, false, false, true);
     final var state = new ConfigState(path, inUse);
     Files.writeString(path, "{\"journal_enabled\": \"no\"}");
 

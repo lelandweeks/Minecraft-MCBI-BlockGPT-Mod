@@ -84,6 +84,7 @@ subprojects {
 		}
 		test {
 			java.srcDir rootProject.file('src/test/java')
+			resources.srcDir rootProject.file('src/test/resources')
 		}
 		gametest {
 			java.srcDir rootProject.file('src/gametest/java')

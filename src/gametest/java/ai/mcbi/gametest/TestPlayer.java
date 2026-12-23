@@ -6,6 +6,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import java.net.URI;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -15,6 +16,8 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
@@ -58,6 +61,41 @@ final class TestPlayer {
       final List<String> shown = context.computeOnClient(client -> chatText());
       throw new AssertionError("Chat shows " + shown + " and not " + expected, error);
     }
+  }
+
+  // Waits until chat holds exactly as many lines as there are patterns, each matching its own,
+  // oldest first.
+  void waitForChatMatching(List<Pattern> expected) {
+    try {
+      context.waitFor(client -> matches(chatText(), expected), CHAT_TIMEOUT_TICKS);
+    } catch (AssertionError error) {
+      final List<String> shown = context.computeOnClient(client -> chatText());
+      throw new AssertionError("Chat shows " + shown + " and not " + expected, error);
+    }
+  }
+
+  // Waits until a line in chat matches, whatever else is there.
+  void waitForLineMatching(Pattern expected) {
+    try {
+      context.waitFor(
+          client -> chatText().stream().anyMatch(line -> expected.matcher(line).matches()),
+          CHAT_TIMEOUT_TICKS);
+    } catch (AssertionError error) {
+      final List<String> shown = context.computeOnClient(client -> chatText());
+      throw new AssertionError("Chat shows " + shown + " and no " + expected, error);
+    }
+  }
+
+  private static boolean matches(List<String> lines, List<Pattern> expected) {
+    if (lines.size() != expected.size()) {
+      return false;
+    }
+    for (int i = 0; i < lines.size(); i++) {
+      if (!expected.get(i).matcher(lines.get(i)).matches()) {
+        return false;
+      }
+    }
+    return true;
   }
 
   // The address the chat line with this text opens when clicked.
@@ -119,6 +157,17 @@ final class TestPlayer {
             .getCommands()
             .performPrefixedCommand(
                 running.createCommandSourceStack().withSuppressedOutput(), command));
+  }
+
+  // As when the player picks an item up in their open inventory.
+  void holdOnCursor(Item item) {
+    server.runOnServer(running ->
+        running
+            .getPlayerList()
+            .getPlayers()
+            .getFirst()
+            .containerMenu
+            .setCarried(new ItemStack(item)));
   }
 
   void takeScreenshot(String name) {

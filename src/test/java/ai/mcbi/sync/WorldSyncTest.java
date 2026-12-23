@@ -32,6 +32,8 @@ import ai.mcbi.journal.SessionStart;
 import ai.mcbi.journal.StoredItem;
 import ai.mcbi.journal.TradeEnchantment;
 import ai.mcbi.journal.TrailPoint;
+import ai.mcbi.journal.VillagerGone;
+import ai.mcbi.journal.VillagerSeen;
 import ai.mcbi.journal.VillagerTrades;
 import ai.mcbi.journal.WorldIds;
 import ai.mcbi.journal.WorldInfo;
@@ -143,10 +145,18 @@ class WorldSyncTest {
             death(),
             new TrailPoint(TIME, HOME),
             new SessionStart(TIME),
-            new VillagerTrades(TIME, "villager-1", "minecraft:cleric", 1, HOME, List.of()),
+            new VillagerTrades(
+                TIME,
+                "5c1f8f0e-9a1c-4f55-8f0b-8f1f5a3f7c11",
+                "minecraft:cleric",
+                1,
+                HOME,
+                List.of()),
+            new VillagerSeen(TIME, "5c1f8f0e-9a1c-4f55-8f0b-8f1f5a3f7c11", HOME),
+            new VillagerGone(TIME, "5c1f8f0e-9a1c-4f55-8f0b-8f1f5a3f7c11"),
             new SessionEnd(TIME, 5));
 
-    final List<String> requests = visit(LINKED, true, events, UNKNOWN_WORLD, confirmed(5));
+    final List<String> requests = visit(LINKED, true, events, UNKNOWN_WORLD, confirmed(7));
 
     assertEquals(2, requests.size());
     assertTrue(
@@ -154,7 +164,15 @@ class WorldSyncTest {
         requests.getFirst());
     final JsonObject body = body(requests.get(1));
     assertEquals(
-        List.of("death", "trail", "session_start", "villager_trades", "session_end"), types(body));
+        List.of(
+            "death",
+            "trail",
+            "session_start",
+            "villager_trades",
+            "villager_seen",
+            "villager_gone",
+            "session_end"),
+        types(body));
     assertEquals("play.example.com:25566", body.get("world_key").getAsString());
     assertEquals("server", body.get("kind").getAsString());
     assertEquals(0, body.get("from_event").getAsInt());

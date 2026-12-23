@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BiConsumer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -32,7 +33,6 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.GlobalPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -80,6 +80,7 @@ public final class JournalRecorder {
   private final TrailSampler trail = new TrailSampler();
   private final PauseTimer pauseTimer = new PauseTimer();
   private final VillagerScreens villagerScreens = new VillagerScreens();
+  private final VillagerFollower villagerFollower = new VillagerFollower();
   private final PlacedContainers placedContainers = new PlacedContainers();
   // Empty once the player is known to have put an item into it.
   private Optional<OpenContainer> openContainer = Optional.empty();
@@ -94,6 +95,10 @@ public final class JournalRecorder {
   private Optional<Screen> watchedScreen = Optional.empty();
   private long lastCheckNanos = System.nanoTime();
   private final LocateRequests locateRequests = new LocateRequests();
+  // Takes where the player died and where they are now.
+  private BiConsumer<Place, Place> respawnListener = (death, player) -> {};
+  // Where the player died, from the respawn until the world has loaded around them.
+  private Optional<Place> respawnedFrom = Optional.empty();
 
   public JournalRecorder(
       JournalStore store, ItemFormat items, Path gameJournalFolder, ConfigState config) {
@@ -119,6 +124,17 @@ public final class JournalRecorder {
     ServerLivingEntityEvents.AFTER_DEATH.register(this::died);
     ScreenEvents.AFTER_INIT.register(
         (minecraft, screen, width, height) -> screenOpened(minecraft, screen));
+  }
+
+  // Called on the client thread after each respawn while world memory records. Set before the first
+  // world opens.
+  public void onRespawn(BiConsumer<Place, Place> listener) {
+    respawnListener = listener;
+  }
+
+  // How long the game was paused in the session being played. Client thread only.
+  public int pausedSeconds() {
+    return pauseTimer.wholeSeconds();
   }
 
   // A proxy switching servers sends JOIN without DISCONNECT, so the session before ends here.
@@ -186,6 +202,7 @@ public final class JournalRecorder {
       if (level != null) {
         placedContainers.takeAll(level).forEach(store::record);
       }
+      villagerFollower.takeAll(store.villagerPlaces()).forEach(store::record);
       recordRemainingTime();
       store.record(new SessionEnd(Instant.now(), pauseTimer.wholeSeconds()));
     }
@@ -203,12 +220,14 @@ public final class JournalRecorder {
     trail.restart();
     pauseTimer.start();
     villagerScreens.forgetWorld();
+    villagerFollower.forgetWorld();
     placedContainers.forgetWorld();
     openContainer = Optional.empty();
     deathSource = Optional.empty();
     trackedPlayer = Optional.empty();
     newChunks.clear();
     tripStart = Optional.empty();
+    respawnedFrom = Optional.empty();
     lastClick = Optional.empty();
     watchedScreen = Optional.empty();
     locateRequests.clear();
@@ -222,6 +241,7 @@ public final class JournalRecorder {
     }
     pauseTimer.tick(minecraft.isPaused(), Instant.now());
     if (player == null || connection == null) {
+      villagerFollower.stopWaiting();
       recordDueTime(chunkTimer.skip(System.nanoTime()));
       return;
     }
@@ -237,6 +257,7 @@ public final class JournalRecorder {
     }
     // False until the player is placed in the new level and the chunks around them have arrived.
     if (!connection.hasClientLoaded()) {
+      villagerFollower.stopWaiting();
       recordDueTime(chunkTimer.skip(System.nanoTime()));
       return;
     }
@@ -255,10 +276,22 @@ public final class JournalRecorder {
               place(player.level().dimension(), player.blockPosition())));
       tripStart = Optional.empty();
     }
+    if (respawnedFrom.isPresent()) {
+      respawnListener.accept(
+          respawnedFrom.get(), place(player.level().dimension(), player.blockPosition()));
+      respawnedFrom = Optional.empty();
+    }
     lookUpStructures(minecraft);
     if (System.nanoTime() - lastCheckNanos >= CHECK_INTERVAL.toNanos()) {
       lastCheckNanos = System.nanoTime();
       checkContainers(player);
+      if (minecraft.isPaused()) {
+        villagerFollower.stopWaiting();
+      } else {
+        villagerFollower
+            .check(minecraft.level, player, store.villagerPlaces())
+            .forEach(store::record);
+      }
       recordCarriedMaps(minecraft, player);
     }
   }
@@ -294,9 +327,12 @@ public final class JournalRecorder {
 
   private void playerReplaced(LocalPlayer oldPlayer, LocalPlayer newPlayer) {
     if (oldPlayer.isDeadOrDying()) {
+      // The server sends the death's place with the respawn, as it does for the recovery compass.
+      respawnedFrom =
+          newPlayer.getLastDeathLocation().map(death -> place(death.dimension(), death.pos()));
       // In single-player, died records the death with its cause instead.
       if (Minecraft.getInstance().getSingleplayerServer() == null) {
-        respawnedAfterDeath(oldPlayer, newPlayer);
+        respawnedFrom.ifPresent(death -> recordDeath(death, oldPlayer));
       }
       deathSource = Optional.empty();
       return;
@@ -306,19 +342,15 @@ public final class JournalRecorder {
     }
   }
 
-  // The server sends the death's place with the respawn, as it does for the recovery compass.
-  private void respawnedAfterDeath(LocalPlayer oldPlayer, LocalPlayer newPlayer) {
-    final Optional<GlobalPos> deathPlace = newPlayer.getLastDeathLocation();
-    if (deathPlace.isPresent()) {
-      final Optional<DamageSource> source =
-          deathSource.or(() -> Optional.ofNullable(oldPlayer.getLastDamageSource()));
-      store.record(
-          new Death(
-              Instant.now(),
-              place(deathPlace.get().dimension(), deathPlace.get().pos()),
-              source.flatMap(JournalRecorder::cause),
-              source.flatMap(JournalRecorder::killer)));
-    }
+  private void recordDeath(Place death, LocalPlayer oldPlayer) {
+    final Optional<DamageSource> source =
+        deathSource.or(() -> Optional.ofNullable(oldPlayer.getLastDamageSource()));
+    store.record(
+        new Death(
+            Instant.now(),
+            death,
+            source.flatMap(JournalRecorder::cause),
+            source.flatMap(JournalRecorder::killer)));
   }
 
   // Integrated server thread. The owner is the player on this computer, not a LAN guest.
