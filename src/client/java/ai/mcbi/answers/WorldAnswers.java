@@ -39,6 +39,7 @@ public final class WorldAnswers {
   private final JournalCommand journalCommand;
   private final PlaceNaming placeNaming;
   private final AccountLink account;
+  private final DroppedItems droppedItems;
 
   public WorldAnswers(Sources sources) {
     this.store = sources.store();
@@ -49,6 +50,7 @@ public final class WorldAnswers {
     this.journalCommand = sources.journalCommand();
     this.placeNaming = sources.placeNaming();
     this.account = sources.account();
+    this.droppedItems = sources.droppedItems();
   }
 
   public record Sources(
@@ -59,7 +61,8 @@ public final class WorldAnswers {
       FeatureAccess access,
       JournalCommand journalCommand,
       PlaceNaming placeNaming,
-      AccountLink account) {}
+      AccountLink account,
+      DroppedItems droppedItems) {}
 
   // The answer arrives after the request, when the player may have left the world.
   public void run(WorldAction action) {
@@ -110,7 +113,14 @@ public final class WorldAnswers {
       say(notAllowed());
       return;
     }
-    answer(open -> DeathAnswer.describeLastDeath(shownDeaths(open.journal()), Instant.now()));
+    droppedItems
+        .latest()
+        .thenAccept(dropped -> Minecraft.getInstance().execute(() -> showDeath(dropped)));
+  }
+
+  private void showDeath(Optional<DroppedAt> dropped) {
+    answer(
+        open -> DeathAnswer.describeLastDeath(shownDeaths(open.journal()), Instant.now(), dropped));
   }
 
   // On a server the recorded cause can be that of an earlier hit, so it is not shown.

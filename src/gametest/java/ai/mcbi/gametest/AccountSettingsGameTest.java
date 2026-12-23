@@ -19,6 +19,7 @@ public final class AccountSettingsGameTest implements FabricClientGameTest {
       context.getInput().resizeWindow(WINDOW_WIDTH, WINDOW_HEIGHT);
       final String remember =
           SettingsPage.row("mcbi.settings.remember_your_worlds", "mcbi.settings.on");
+      final String deathLine = SettingsPage.row("mcbi.settings.death_line", "mcbi.settings.on");
       final String shown =
           SettingsPage.row("mcbi.settings.structure_stack_shown", "mcbi.settings.shown");
       final String corner =
@@ -30,6 +31,7 @@ public final class AccountSettingsGameTest implements FabricClientGameTest {
       signedOut.waitForRows(
           List.of(
               remember,
+              deathLine,
               shown,
               corner,
               keys,
@@ -42,6 +44,7 @@ public final class AccountSettingsGameTest implements FabricClientGameTest {
       signedIn.waitForRows(
           List.of(
               remember,
+              deathLine,
               SettingsPage.row("mcbi.settings.world_history", "mcbi.settings.off"),
               SettingsPage.row("mcbi.settings.stored_world", "mcbi.settings.stored_world.delete"),
               shown,

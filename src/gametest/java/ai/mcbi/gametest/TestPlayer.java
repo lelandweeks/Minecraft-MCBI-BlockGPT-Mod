@@ -16,6 +16,8 @@ import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
@@ -155,6 +157,17 @@ final class TestPlayer {
             .getCommands()
             .performPrefixedCommand(
                 running.createCommandSourceStack().withSuppressedOutput(), command));
+  }
+
+  // As when the player picks an item up in their open inventory.
+  void holdOnCursor(Item item) {
+    server.runOnServer(running ->
+        running
+            .getPlayerList()
+            .getPlayers()
+            .getFirst()
+            .containerMenu
+            .setCarried(new ItemStack(item)));
   }
 
   void takeScreenshot(String name) {

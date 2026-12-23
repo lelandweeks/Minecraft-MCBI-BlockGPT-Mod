@@ -20,4 +20,16 @@ public final class ShortDuration {
         new ChatText.Plain(duration.toHours()),
         new ChatText.Plain("%02d".formatted(duration.toMinutesPart())));
   }
+
+  // "4 min 10 s" or "10 s".
+  public static ChatText describeSeconds(Duration duration) {
+    final var seconds = new ChatText.Plain(duration.toSecondsPart());
+    if (duration.toMinutes() < 1) {
+      return new ChatText.Translated("mcbi.duration.short.seconds", seconds);
+    }
+    return new ChatText.Translated(
+        "mcbi.duration.short.minutes_and_seconds",
+        new ChatText.Plain(duration.toMinutes()),
+        seconds);
+  }
 }

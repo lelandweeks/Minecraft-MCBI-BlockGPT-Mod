@@ -13,6 +13,13 @@ public final class SettingsList {
           config -> onOrOff(config.isJournalEnabled()),
           config -> config.withJournalEnabled(!config.isJournalEnabled()));
 
+  private static final SettingRow SHOW_WHERE_YOU_DIED =
+      new SettingRow.Value(
+          "mcbi.settings.death_line",
+          Optional.of("mcbi.settings.death_line.description"),
+          config -> onOrOff(config.isDeathLineShown()),
+          config -> config.withDeathLineShown(!config.isDeathLineShown()));
+
   private static final SettingRow BACK_UP_YOUR_WORLDS =
       new SettingRow.Value(
           "mcbi.settings.world_history",
@@ -64,6 +71,7 @@ public final class SettingsList {
           yourWorld(
               List.of(
                   REMEMBER_YOUR_WORLDS,
+                  SHOW_WHERE_YOU_DIED,
                   BACK_UP_YOUR_WORLDS,
                   new SettingRow.StoredWorld("mcbi.settings.stored_world"))),
           STRUCTURE_STACK,
@@ -71,7 +79,11 @@ public final class SettingsList {
           ACCOUNT);
 
   public static final List<SettingSection> NOT_LINKED =
-      List.of(yourWorld(List.of(REMEMBER_YOUR_WORLDS)), STRUCTURE_STACK, CONTROLS, ACCOUNT);
+      List.of(
+          yourWorld(List.of(REMEMBER_YOUR_WORLDS, SHOW_WHERE_YOU_DIED)),
+          STRUCTURE_STACK,
+          CONTROLS,
+          ACCOUNT);
 
   private SettingsList() {}
 
