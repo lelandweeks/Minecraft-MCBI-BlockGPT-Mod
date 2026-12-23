@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -52,6 +53,8 @@ public final class JournalStore {
   private final ScheduledThreadPoolExecutor thread;
   // Written on the journal thread, read on the client thread.
   private volatile List<List<Place>> containerPlaces = List.of();
+  // Written on the journal thread, read on the client thread.
+  private volatile Map<String, LastPlace> villagerPlaces = Map.of();
   // Written on the journal thread, read on any.
   private volatile Optional<String> knownDeviceId = Optional.empty();
 
@@ -169,6 +172,7 @@ public final class JournalStore {
       Mcbi.LOGGER.warn("Could not read the journal {}: {}", folder, exception.toString());
       return Optional.empty();
     }
+    villagerPlaces = open.get().journal().lastPlaces();
     write();
     scheduleWrite();
     return unwritten.isEmpty() ? Optional.of(ownLines) : Optional.empty();
@@ -177,6 +181,11 @@ public final class JournalStore {
   // As Journal.containerPlaces for the open journal, empty while none is open.
   public List<List<Place>> containerPlaces() {
     return containerPlaces;
+  }
+
+  // As Journal.lastPlaces for the open journal, empty while none is open.
+  public Map<String, LastPlace> villagerPlaces() {
+    return villagerPlaces;
   }
 
   // The open journal's record of the ender chest. Empty when there is none, or when the journal
@@ -250,6 +259,9 @@ public final class JournalStore {
         || event instanceof ContainerPlaced
         || event instanceof ContainerFilled) {
       containerPlaces = open.get().journal().containerPlaces();
+    }
+    if (event instanceof VillagerTrades || event instanceof VillagerSighting) {
+      villagerPlaces = open.get().journal().lastPlaces();
     }
     scheduleWrite();
   }
@@ -343,6 +355,7 @@ public final class JournalStore {
       case JournalRead.Loaded loaded -> {
         open = Optional.of(new OpenJournal(folder, loaded.journal()));
         containerPlaces = loaded.journal().containerPlaces();
+        villagerPlaces = loaded.journal().lastPlaces();
         eventCount = lines.size();
         stateEventCount = loaded.eventCount();
         if (stateEventCount != eventCount) {
@@ -401,6 +414,7 @@ public final class JournalStore {
     }
     open = Optional.empty();
     containerPlaces = List.of();
+    villagerPlaces = Map.of();
     closedStatus = new JournalStatus.NotOpen();
   }
 

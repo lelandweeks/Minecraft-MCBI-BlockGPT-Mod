@@ -80,6 +80,7 @@ public final class JournalRecorder {
   private final TrailSampler trail = new TrailSampler();
   private final PauseTimer pauseTimer = new PauseTimer();
   private final VillagerScreens villagerScreens = new VillagerScreens();
+  private final VillagerFollower villagerFollower = new VillagerFollower();
   private final PlacedContainers placedContainers = new PlacedContainers();
   // Empty once the player is known to have put an item into it.
   private Optional<OpenContainer> openContainer = Optional.empty();
@@ -186,6 +187,7 @@ public final class JournalRecorder {
       if (level != null) {
         placedContainers.takeAll(level).forEach(store::record);
       }
+      villagerFollower.takeAll(store.villagerPlaces()).forEach(store::record);
       recordRemainingTime();
       store.record(new SessionEnd(Instant.now(), pauseTimer.wholeSeconds()));
     }
@@ -203,6 +205,7 @@ public final class JournalRecorder {
     trail.restart();
     pauseTimer.start();
     villagerScreens.forgetWorld();
+    villagerFollower.forgetWorld();
     placedContainers.forgetWorld();
     openContainer = Optional.empty();
     deathSource = Optional.empty();
@@ -222,6 +225,7 @@ public final class JournalRecorder {
     }
     pauseTimer.tick(minecraft.isPaused(), Instant.now());
     if (player == null || connection == null) {
+      villagerFollower.stopWaiting();
       recordDueTime(chunkTimer.skip(System.nanoTime()));
       return;
     }
@@ -237,6 +241,7 @@ public final class JournalRecorder {
     }
     // False until the player is placed in the new level and the chunks around them have arrived.
     if (!connection.hasClientLoaded()) {
+      villagerFollower.stopWaiting();
       recordDueTime(chunkTimer.skip(System.nanoTime()));
       return;
     }
@@ -259,6 +264,13 @@ public final class JournalRecorder {
     if (System.nanoTime() - lastCheckNanos >= CHECK_INTERVAL.toNanos()) {
       lastCheckNanos = System.nanoTime();
       checkContainers(player);
+      if (minecraft.isPaused()) {
+        villagerFollower.stopWaiting();
+      } else {
+        villagerFollower
+            .check(minecraft.level, player, store.villagerPlaces())
+            .forEach(store::record);
+      }
       recordCarriedMaps(minecraft, player);
     }
   }

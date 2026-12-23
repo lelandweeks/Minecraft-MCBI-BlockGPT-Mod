@@ -143,7 +143,9 @@ public final class WorldAnswers {
       say(unknown.get());
       return;
     }
-    say(updateTheMod());
+    final Place player = playerPlace();
+    answer(
+        open -> TradesAnswer.describe(open.journal().villagers(), wanted, player, Instant.now()));
   }
 
   private void showNearest(String groupKey) {

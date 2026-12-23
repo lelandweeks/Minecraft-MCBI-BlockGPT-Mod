@@ -19,6 +19,7 @@ public sealed interface JournalEvent
         SessionStart,
         SessionEnd,
         VillagerTrades,
+        VillagerSighting,
         ContainerPlaced,
         ContainerFilled {
   Instant time();

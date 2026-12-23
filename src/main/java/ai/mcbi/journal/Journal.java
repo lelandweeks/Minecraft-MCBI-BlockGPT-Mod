@@ -25,6 +25,7 @@ public final class Journal {
   private final Map<ChunkPosition, Integer> secondsByChunk = new LinkedHashMap<>();
   private final Map<ChunkPosition, NamedPlace> namedPlaces = new LinkedHashMap<>();
   private final Map<String, VillagerTrades> tradesByVillager = new LinkedHashMap<>();
+  private final Map<String, VillagerSighting> sightingByVillager = new LinkedHashMap<>();
   // Latest last.
   private final Map<Place, ContainerPlaced> placedContainers = new LinkedHashMap<>();
   // The blocks of containers the player put an item into.
@@ -59,6 +60,7 @@ public final class Journal {
       case SessionStart start -> true;
       case SessionEnd end -> true;
       case VillagerTrades trades -> putTrades(trades);
+      case VillagerSighting sighting -> putSighting(sighting);
       case NamedPlace place -> putNamedPlace(place);
     };
   }
@@ -153,6 +155,30 @@ public final class Journal {
   // The latest trades of each villager.
   public List<VillagerTrades> villagerTrades() {
     return List.copyOf(tradesByVillager.values());
+  }
+
+  // Each villager not known to be gone, where it was last seen.
+  public List<KnownVillager> villagers() {
+    final List<KnownVillager> villagers = new ArrayList<>();
+    lastPlaces()
+        .forEach((villagerId, last) -> {
+          if (!last.isGone()) {
+            villagers.add(new KnownVillager(tradesByVillager.get(villagerId), last.place()));
+          }
+        });
+    return villagers;
+  }
+
+  // By villager id, for every villager with recorded trades.
+  public Map<String, LastPlace> lastPlaces() {
+    final Map<String, LastPlace> places = new LinkedHashMap<>();
+    tradesByVillager.forEach((villagerId, trades) -> places.put(villagerId, lastPlace(trades)));
+    return places;
+  }
+
+  // The newest line for each villager, whether its trades are recorded or not.
+  public List<VillagerSighting> villagerSightings() {
+    return List.copyOf(sightingByVillager.values());
   }
 
   public Optional<EnderChestContents> enderChest() {
@@ -286,6 +312,27 @@ public final class Journal {
       tradesByVillager.put(trades.villagerId(), trades);
     }
     return true;
+  }
+
+  // Always logged, as trades are. A line from another computer can be older than the one held.
+  private boolean putSighting(VillagerSighting sighting) {
+    final VillagerSighting recorded = sightingByVillager.get(sighting.villagerId());
+    if (recorded == null || !sighting.time().isBefore(recorded.time())) {
+      sightingByVillager.put(sighting.villagerId(), sighting);
+    }
+    return true;
+  }
+
+  // Trades opened after the newest sighting say where the villager is themselves.
+  private LastPlace lastPlace(VillagerTrades trades) {
+    final VillagerSighting sighting = sightingByVillager.get(trades.villagerId());
+    if (sighting == null || sighting.time().isBefore(trades.time())) {
+      return new LastPlace(trades.place(), false, trades.time());
+    }
+    return switch (sighting) {
+      case VillagerSeen seen -> new LastPlace(seen.place(), false, seen.time());
+      case VillagerGone gone -> new LastPlace(trades.place(), true, gone.time());
+    };
   }
 
   private boolean putWorld(WorldRecord changed) {

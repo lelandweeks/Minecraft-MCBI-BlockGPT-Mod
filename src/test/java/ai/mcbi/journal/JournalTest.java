@@ -119,6 +119,34 @@ class JournalTest {
     assertEquals(List.of(newer), journal.villagerTrades());
   }
 
+  @Test
+  void theNewestLineOfAVillagerSaysWhereItIs() {
+    final var seen = new VillagerSeen(EARLIER, "villager-1", RIGHT_HALF);
+    final var gone = new VillagerGone(EARLIER, "villager-1");
+
+    final var journal = new Journal();
+    journal.apply(trades(EARLIER, 1));
+    journal.apply(seen);
+    assertEquals(List.of(new KnownVillager(trades(EARLIER, 1), RIGHT_HALF)), journal.villagers());
+
+    journal.apply(gone);
+    assertEquals(List.of(), journal.villagers());
+
+    journal.apply(trades(LATER, 2));
+    assertEquals(List.of(new KnownVillager(trades(LATER, 2), LEFT_HALF)), journal.villagers());
+  }
+
+  @Test
+  void anOlderLineFromAnotherComputerDoesNotReplaceANewerOne() {
+    final var journal = new Journal();
+    journal.apply(trades(EARLIER, 1));
+    journal.apply(new VillagerGone(LATER, "villager-1"));
+
+    journal.apply(new VillagerSeen(EARLIER, "villager-1", RIGHT_HALF));
+
+    assertEquals(List.of(), journal.villagers());
+  }
+
   private static VillagerTrades trades(Instant time, int level) {
     return new VillagerTrades(time, "villager-1", "minecraft:cleric", level, LEFT_HALF, List.of());
   }
