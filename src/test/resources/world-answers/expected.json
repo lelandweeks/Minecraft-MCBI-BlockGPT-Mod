@@ -1,0 +1,1380 @@
+{
+  "about": "The facts each answer must give for events.jsonl, asked at the time and place in player.json. A case with lines uses only that many lines of events.jsonl, and its time, player and paused_seconds replace those in player.json.",
+  "rules": {
+    "directions": "The center of a chunk is block x * 16 + 8, z * 16 + 8. A chunk counts when its center is at most 1024 blocks from the player's block along the ground, and belongs to the direction its center is in, each 45 degrees wide around north, northeast and so on. A center at the player's own block is left out. Percent is rounded down. Of directions with the same share, the first clockwise from north is named.",
+    "distance": "Along the ground from the player's block, rounded to the nearest block. A biome's position is the center of its chunk. Results at the same distance can come in any order.",
+    "only_in": "Every dimension the biome was recorded in, in the order of their ids.",
+    "trades": "A villager buys an item when it takes the item and gives emeralds. It sells what it gives. Every matching trade is one result, so one villager can give several, and more counts results. Trades in other dimensions come last, by when the trades were opened, newest first.",
+    "villagers": "The newest line of a villager says whether and where it is listed. When a villager_seen or villager_gone line has the time of the newest villager_trades line, it counts as newer. Trades come from the newest villager_trades line.",
+    "sessions": "This computer is the one the last world line names. The session being played is its newest one, it ends now, and paused_seconds is how long it was paused so far. The last session is the one that started last of all others, from any computer. A session that ended in a crash has no paused time recorded, so none is taken off. new_chunks, deaths and portal_trips count the lines of that computer in the session. A structure is found in the session of its first line in the file, and structure_ids has one id for each structure, in the order of the ids. The mod names them by the groups in its structures.json, so village_plains is a Village.",
+    "portals": "Only trips between the Overworld and the Nether count, and without any the answer is no_trips. Two positions are the same portal when they are at most 3 blocks apart in a straight line, or when other positions connect them in steps that short. A portal's position is the one in its newest trip. times_used counts the trips between the two portals either way, and last_used is the newest of them. travelled is to_here for a portal the player only arrived at. Its other_side is where the newest trip into it started, and its link is not_known.",
+    "build_at": "The game's own rules, the same in 1.21.11 and 26.1 to 26.4. Going to the other dimension converts the middle of the block: x and z divided by 8 to the Nether, times 8 to the Overworld, rounded down, and y unchanged. The game takes the nearest portal in a straight line, the lowest first, no more than 16 blocks away in x and in z in the Nether and 128 in the Overworld. build_at is this portal's converted position with y kept to 1 to 123 in the Nether and -63 to 315 in the Overworld, where the lowest portal block can be. It is there only when, among every recorded portal and the new one, this portal leads to the new one and the new one back to this portal."
+  },
+  "cases": [
+    {
+      "name": "directions around the player",
+      "action": "least_explored",
+      "args": {},
+      "facts": {
+        "least": {
+          "direction": "northwest",
+          "seen_percent": 2,
+          "chunks_seen": 37,
+          "chunks": 1608
+        },
+        "most": {
+          "direction": "south",
+          "seen_percent": 48,
+          "chunks_seen": 779,
+          "chunks": 1605
+        }
+      }
+    },
+    {
+      "name": "directions in a dimension with nothing recorded",
+      "lines": 858,
+      "player": {
+        "dimension": "minecraft:the_nether",
+        "x": 14,
+        "y": 70,
+        "z": -26
+      },
+      "action": "least_explored",
+      "args": {},
+      "facts": {
+        "nothing_recorded": true
+      }
+    },
+    {
+      "name": "nearest cherry grove",
+      "action": "nearest_biome",
+      "args": {
+        "biome": "minecraft:cherry_grove"
+      },
+      "facts": {
+        "found": {
+          "x": 1208,
+          "z": -248,
+          "distance": 1109
+        }
+      }
+    },
+    {
+      "name": "a biome recorded only in another dimension",
+      "action": "nearest_biome",
+      "args": {
+        "biome": "minecraft:warped_forest"
+      },
+      "facts": {
+        "only_in": [
+          "minecraft:the_nether"
+        ]
+      }
+    },
+    {
+      "name": "a biome never recorded",
+      "action": "nearest_biome",
+      "args": {
+        "biome": "minecraft:mushroom_fields"
+      },
+      "facts": {
+        "never_seen": true
+      }
+    },
+    {
+      "name": "who sells mending: one died, one came back, one moved, one has a record from each computer, one is in the Nether",
+      "action": "find_trade",
+      "args": {
+        "enchantment": "minecraft:mending"
+      },
+      "facts": {
+        "trades": [
+          {
+            "villager_id": "00000000-0000-4000-8000-000000000001",
+            "profession": "minecraft:librarian",
+            "place": {
+              "dimension": "minecraft:overworld",
+              "x": 130,
+              "y": 64,
+              "z": -228
+            },
+            "costs": [
+              {
+                "id": "minecraft:emerald",
+                "count": 12
+              },
+              {
+                "id": "minecraft:book",
+                "count": 1
+              }
+            ],
+            "gives": {
+              "id": "minecraft:enchanted_book",
+              "count": 1
+            },
+            "enchantments": [
+              {
+                "id": "minecraft:mending",
+                "level": 1
+              }
+            ],
+            "sold_out": false,
+            "trades_seen": "2026-12-22T20:02:00Z",
+            "distance": 41
+          },
+          {
+            "villager_id": "00000000-0000-4000-8000-000000000003",
+            "profession": "minecraft:librarian",
+            "place": {
+              "dimension": "minecraft:overworld",
+              "x": 66,
+              "y": 64,
+              "z": -176
+            },
+            "costs": [
+              {
+                "id": "minecraft:emerald",
+                "count": 22
+              },
+              {
+                "id": "minecraft:book",
+                "count": 1
+              }
+            ],
+            "gives": {
+              "id": "minecraft:enchanted_book",
+              "count": 1
+            },
+            "enchantments": [
+              {
+                "id": "minecraft:mending",
+                "level": 1
+              }
+            ],
+            "sold_out": false,
+            "trades_seen": "2026-12-12T18:04:42Z",
+            "distance": 42
+          },
+          {
+            "villager_id": "00000000-0000-4000-8000-000000000005",
+            "profession": "minecraft:librarian",
+            "place": {
+              "dimension": "minecraft:overworld",
+              "x": 152,
+              "y": 64,
+              "z": -258
+            },
+            "costs": [
+              {
+                "id": "minecraft:emerald",
+                "count": 14
+              },
+              {
+                "id": "minecraft:book",
+                "count": 1
+              }
+            ],
+            "gives": {
+              "id": "minecraft:enchanted_book",
+              "count": 1
+            },
+            "enchantments": [
+              {
+                "id": "minecraft:mending",
+                "level": 1
+              }
+            ],
+            "sold_out": true,
+            "trades_seen": "2026-12-22T16:02:38Z",
+            "distance": 78
+          },
+          {
+            "villager_id": "00000000-0000-4000-8000-000000000006",
+            "profession": "minecraft:librarian",
+            "place": {
+              "dimension": "minecraft:the_nether",
+              "x": 16,
+              "y": 70,
+              "z": -30
+            },
+            "costs": [
+              {
+                "id": "minecraft:emerald",
+                "count": 30
+              },
+              {
+                "id": "minecraft:book",
+                "count": 1
+              }
+            ],
+            "gives": {
+              "id": "minecraft:enchanted_book",
+              "count": 1
+            },
+            "enchantments": [
+              {
+                "id": "minecraft:mending",
+                "level": 1
+              }
+            ],
+            "sold_out": false,
+            "trades_seen": "2026-12-18T17:05:51Z"
+          }
+        ],
+        "more": 0
+      }
+    },
+    {
+      "name": "who sells glass",
+      "action": "find_trade",
+      "args": {
+        "item": "minecraft:glass",
+        "side": "sells"
+      },
+      "facts": {
+        "trades": [
+          {
+            "villager_id": "00000000-0000-4000-8000-000000000001",
+            "profession": "minecraft:librarian",
+            "place": {
+              "dimension": "minecraft:overworld",
+              "x": 130,
+              "y": 64,
+              "z": -228
+            },
+            "costs": [
+              {
+                "id": "minecraft:emerald",
+                "count": 1
+              }
+            ],
+            "gives": {
+              "id": "minecraft:glass",
+              "count": 4
+            },
+            "enchantments": [],
+            "sold_out": false,
+            "trades_seen": "2026-12-22T20:02:00Z",
+            "distance": 41
+          },
+          {
+            "villager_id": "00000000-0000-4000-8000-000000000005",
+            "profession": "minecraft:librarian",
+            "place": {
+              "dimension": "minecraft:overworld",
+              "x": 152,
+              "y": 64,
+              "z": -258
+            },
+            "costs": [
+              {
+                "id": "minecraft:emerald",
+                "count": 1
+              }
+            ],
+            "gives": {
+              "id": "minecraft:glass",
+              "count": 4
+            },
+            "enchantments": [],
+            "sold_out": false,
+            "trades_seen": "2026-12-22T16:02:38Z",
+            "distance": 78
+          }
+        ],
+        "more": 0
+      }
+    },
+    {
+      "name": "who buys sticks: more than five",
+      "action": "find_trade",
+      "args": {
+        "item": "minecraft:stick",
+        "side": "buys"
+      },
+      "facts": {
+        "trades": [
+          {
+            "villager_id": "00000000-0000-4000-8000-000000000024",
+            "profession": "minecraft:fletcher",
+            "place": {
+              "dimension": "minecraft:overworld",
+              "x": 95,
+              "y": 65,
+              "z": -170
+            },
+            "costs": [
+              {
+                "id": "minecraft:stick",
+                "count": 32
+              }
+            ],
+            "gives": {
+              "id": "minecraft:emerald",
+              "count": 1
+            },
+            "enchantments": [],
+            "sold_out": false,
+            "trades_seen": "2026-12-12T18:08:02Z",
+            "distance": 30
+          },
+          {
+            "villager_id": "00000000-0000-4000-8000-000000000023",
+            "profession": "minecraft:fletcher",
+            "place": {
+              "dimension": "minecraft:overworld",
+              "x": 90,
+              "y": 65,
+              "z": -165
+            },
+            "costs": [
+              {
+                "id": "minecraft:stick",
+                "count": 32
+              }
+            ],
+            "gives": {
+              "id": "minecraft:emerald",
+              "count": 1
+            },
+            "enchantments": [],
+            "sold_out": false,
+            "trades_seen": "2026-12-12T18:07:22Z",
+            "distance": 36
+          },
+          {
+            "villager_id": "00000000-0000-4000-8000-000000000022",
+            "profession": "minecraft:fletcher",
+            "place": {
+              "dimension": "minecraft:overworld",
+              "x": 80,
+              "y": 65,
+              "z": -160
+            },
+            "costs": [
+              {
+                "id": "minecraft:stick",
+                "count": 32
+              }
+            ],
+            "gives": {
+              "id": "minecraft:emerald",
+              "count": 1
+            },
+            "enchantments": [],
+            "sold_out": false,
+            "trades_seen": "2026-12-12T18:06:42Z",
+            "distance": 45
+          },
+          {
+            "villager_id": "00000000-0000-4000-8000-000000000021",
+            "profession": "minecraft:fletcher",
+            "place": {
+              "dimension": "minecraft:overworld",
+              "x": 75,
+              "y": 65,
+              "z": -150
+            },
+            "costs": [
+              {
+                "id": "minecraft:stick",
+                "count": 32
+              }
+            ],
+            "gives": {
+              "id": "minecraft:emerald",
+              "count": 1
+            },
+            "enchantments": [],
+            "sold_out": false,
+            "trades_seen": "2026-12-12T18:06:02Z",
+            "distance": 56
+          },
+          {
+            "villager_id": "00000000-0000-4000-8000-000000000020",
+            "profession": "minecraft:fletcher",
+            "place": {
+              "dimension": "minecraft:overworld",
+              "x": 70,
+              "y": 65,
+              "z": -150
+            },
+            "costs": [
+              {
+                "id": "minecraft:stick",
+                "count": 32
+              }
+            ],
+            "gives": {
+              "id": "minecraft:emerald",
+              "count": 1
+            },
+            "enchantments": [],
+            "sold_out": false,
+            "trades_seen": "2026-12-12T18:05:22Z",
+            "distance": 58
+          }
+        ],
+        "more": 2
+      }
+    },
+    {
+      "name": "a villager last seen away from where it traded",
+      "action": "find_trade",
+      "args": {
+        "item": "minecraft:bread",
+        "side": "sells"
+      },
+      "facts": {
+        "trades": [
+          {
+            "villager_id": "00000000-0000-4000-8000-000000000004",
+            "profession": "minecraft:farmer",
+            "place": {
+              "dimension": "minecraft:overworld",
+              "x": 120,
+              "y": 66,
+              "z": -240
+            },
+            "costs": [
+              {
+                "id": "minecraft:emerald",
+                "count": 1
+              }
+            ],
+            "gives": {
+              "id": "minecraft:bread",
+              "count": 6
+            },
+            "enchantments": [],
+            "sold_out": false,
+            "trades_seen": "2026-12-12T18:10:02Z",
+            "distance": 45
+          }
+        ],
+        "more": 0
+      }
+    },
+    {
+      "name": "a villager the other computer saw was gone",
+      "action": "find_trade",
+      "args": {
+        "item": "minecraft:rotten_flesh",
+        "side": "buys"
+      },
+      "facts": {
+        "trades": [],
+        "more": 0
+      }
+    },
+    {
+      "name": "a villager that was gone and traded again, and one gone at the time of its trades",
+      "action": "find_trade",
+      "args": {
+        "item": "minecraft:bookshelf",
+        "side": "sells"
+      },
+      "facts": {
+        "trades": [
+          {
+            "villager_id": "00000000-0000-4000-8000-000000000008",
+            "profession": "minecraft:librarian",
+            "place": {
+              "dimension": "minecraft:overworld",
+              "x": 92,
+              "y": 64,
+              "z": -204
+            },
+            "costs": [
+              {
+                "id": "minecraft:emerald",
+                "count": 8
+              }
+            ],
+            "gives": {
+              "id": "minecraft:bookshelf",
+              "count": 1
+            },
+            "enchantments": [],
+            "sold_out": false,
+            "trades_seen": "2026-12-18T17:08:01Z",
+            "distance": 9
+          }
+        ],
+        "more": 0
+      }
+    },
+    {
+      "name": "an enchantment nobody sells",
+      "action": "find_trade",
+      "args": {
+        "enchantment": "minecraft:silk_touch"
+      },
+      "facts": {
+        "trades": [],
+        "more": 0
+      }
+    },
+    {
+      "name": "a book given up for an enchanted book is not bought",
+      "action": "find_trade",
+      "args": {
+        "item": "minecraft:book",
+        "side": "buys"
+      },
+      "facts": {
+        "trades": [],
+        "more": 0
+      }
+    },
+    {
+      "name": "the session being played",
+      "action": "session_summary",
+      "args": {
+        "session": "current"
+      },
+      "facts": {
+        "started": "2026-12-22T19:40:00Z",
+        "played_seconds": 1800,
+        "new_chunks": 72,
+        "structures_found": 1,
+        "structure_ids": [
+          "minecraft:mineshaft"
+        ],
+        "deaths": 0,
+        "portal_trips": 2
+      }
+    },
+    {
+      "name": "the last session, played on the other computer",
+      "action": "session_summary",
+      "args": {
+        "session": "last"
+      },
+      "facts": {
+        "started": "2026-12-22T16:00:00Z",
+        "played_seconds": 4320,
+        "new_chunks": 360,
+        "structures_found": 2,
+        "structure_ids": [
+          "minecraft:mineshaft",
+          "minecraft:village_plains"
+        ],
+        "deaths": 1,
+        "portal_trips": 4,
+        "ended": "2026-12-22T17:15:00Z"
+      }
+    },
+    {
+      "name": "the last session ended in a crash",
+      "lines": 1307,
+      "time": "2026-12-18T17:00:30Z",
+      "paused_seconds": 0,
+      "action": "session_summary",
+      "args": {
+        "session": "last"
+      },
+      "facts": {
+        "started": "2026-12-15T20:00:01Z",
+        "played_seconds": 3929,
+        "new_chunks": 324,
+        "structures_found": 1,
+        "structure_ids": [
+          "minecraft:ancient_city"
+        ],
+        "deaths": 1,
+        "portal_trips": 6,
+        "ended": "2026-12-15T21:05:30Z"
+      }
+    },
+    {
+      "name": "no earlier session",
+      "lines": 858,
+      "time": "2026-12-12T18:10:00Z",
+      "paused_seconds": 0,
+      "action": "session_summary",
+      "args": {
+        "session": "last"
+      },
+      "facts": {
+        "first_session": true
+      }
+    },
+    {
+      "name": "nothing recorded in the session yet",
+      "lines": 73,
+      "time": "2026-12-12T18:00:30Z",
+      "paused_seconds": 0,
+      "action": "session_summary",
+      "args": {
+        "session": "current"
+      },
+      "facts": {
+        "started": "2026-12-12T18:00:02Z",
+        "played_seconds": 28,
+        "new_chunks": 0,
+        "structures_found": 0,
+        "structure_ids": [],
+        "deaths": 0,
+        "portal_trips": 0
+      }
+    },
+    {
+      "name": "portals in the Overworld",
+      "action": "list_portals",
+      "args": {},
+      "facts": {
+        "portals": [
+          {
+            "portal": {
+              "dimension": "minecraft:overworld",
+              "x": 104,
+              "y": 64,
+              "z": -212
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:the_nether",
+              "x": 13,
+              "y": 70,
+              "z": -27
+            },
+            "link": "both_ways",
+            "times_used": 12,
+            "last_used": "2026-12-22T20:03:00Z"
+          },
+          {
+            "portal": {
+              "dimension": "minecraft:overworld",
+              "x": 140,
+              "y": 12,
+              "z": -120
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:the_nether",
+              "x": 13,
+              "y": 70,
+              "z": -27
+            },
+            "link": "comes_back_elsewhere",
+            "times_used": 2,
+            "last_used": "2026-12-15T20:02:46Z",
+            "comes_back_at": {
+              "dimension": "minecraft:overworld",
+              "x": 104,
+              "y": 64,
+              "z": -212
+            },
+            "build_at": {
+              "dimension": "minecraft:the_nether",
+              "x": 17,
+              "y": 12,
+              "z": -15
+            }
+          },
+          {
+            "portal": {
+              "dimension": "minecraft:overworld",
+              "x": 620,
+              "y": 71,
+              "z": 410
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:the_nether",
+              "x": 78,
+              "y": 54,
+              "z": 51
+            },
+            "link": "both_ways",
+            "times_used": 4,
+            "last_used": "2026-12-18T17:11:21Z"
+          },
+          {
+            "portal": {
+              "dimension": "minecraft:overworld",
+              "x": -600,
+              "y": 64,
+              "z": -600
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:the_nether",
+              "x": -90,
+              "y": 60,
+              "z": -70
+            },
+            "link": "both_ways",
+            "times_used": 2,
+            "last_used": "2026-12-18T17:12:51Z"
+          },
+          {
+            "portal": {
+              "dimension": "minecraft:overworld",
+              "x": 1000,
+              "y": 64,
+              "z": 1000
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:the_nether",
+              "x": 125,
+              "y": 64,
+              "z": 125
+            },
+            "link": "comes_back_elsewhere",
+            "times_used": 1,
+            "last_used": "2026-12-18T17:15:21Z",
+            "comes_back_at": {
+              "dimension": "minecraft:overworld",
+              "x": 1005,
+              "y": 64,
+              "z": 1003
+            }
+          }
+        ],
+        "more": 5
+      }
+    },
+    {
+      "name": "two portals that share one, where a new one would not link back, so there is no advice",
+      "player": {
+        "dimension": "minecraft:overworld",
+        "x": 1100,
+        "y": 64,
+        "z": 1100
+      },
+      "action": "list_portals",
+      "args": {},
+      "facts": {
+        "portals": [
+          {
+            "portal": {
+              "dimension": "minecraft:overworld",
+              "x": 1005,
+              "y": 64,
+              "z": 1003
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:the_nether",
+              "x": 125,
+              "y": 64,
+              "z": 125
+            },
+            "link": "both_ways",
+            "times_used": 3,
+            "last_used": "2026-12-18T17:15:51Z"
+          },
+          {
+            "portal": {
+              "dimension": "minecraft:overworld",
+              "x": 1000,
+              "y": 64,
+              "z": 1000
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:the_nether",
+              "x": 125,
+              "y": 64,
+              "z": 125
+            },
+            "link": "comes_back_elsewhere",
+            "times_used": 1,
+            "last_used": "2026-12-18T17:15:21Z",
+            "comes_back_at": {
+              "dimension": "minecraft:overworld",
+              "x": 1005,
+              "y": 64,
+              "z": 1003
+            }
+          },
+          {
+            "portal": {
+              "dimension": "minecraft:overworld",
+              "x": 620,
+              "y": 71,
+              "z": 410
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:the_nether",
+              "x": 78,
+              "y": 54,
+              "z": 51
+            },
+            "link": "both_ways",
+            "times_used": 4,
+            "last_used": "2026-12-18T17:11:21Z"
+          },
+          {
+            "portal": {
+              "dimension": "minecraft:overworld",
+              "x": 140,
+              "y": 12,
+              "z": -120
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:the_nether",
+              "x": 13,
+              "y": 70,
+              "z": -27
+            },
+            "link": "comes_back_elsewhere",
+            "times_used": 2,
+            "last_used": "2026-12-15T20:02:46Z",
+            "comes_back_at": {
+              "dimension": "minecraft:overworld",
+              "x": 104,
+              "y": 64,
+              "z": -212
+            },
+            "build_at": {
+              "dimension": "minecraft:the_nether",
+              "x": 17,
+              "y": 12,
+              "z": -15
+            }
+          },
+          {
+            "portal": {
+              "dimension": "minecraft:overworld",
+              "x": 104,
+              "y": 64,
+              "z": -212
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:the_nether",
+              "x": 13,
+              "y": 70,
+              "z": -27
+            },
+            "link": "both_ways",
+            "times_used": 12,
+            "last_used": "2026-12-22T20:03:00Z"
+          }
+        ],
+        "more": 5
+      }
+    },
+    {
+      "name": "a portal the player only arrived at",
+      "player": {
+        "dimension": "minecraft:overworld",
+        "x": 2410,
+        "y": 70,
+        "z": 2390
+      },
+      "action": "list_portals",
+      "args": {},
+      "facts": {
+        "portals": [
+          {
+            "portal": {
+              "dimension": "minecraft:overworld",
+              "x": 2404,
+              "y": 70,
+              "z": 2400
+            },
+            "travelled": "to_here",
+            "other_side": {
+              "dimension": "minecraft:the_nether",
+              "x": 300,
+              "y": 40,
+              "z": 300
+            },
+            "link": "not_known",
+            "times_used": 1,
+            "last_used": "2026-12-18T17:13:51Z"
+          },
+          {
+            "portal": {
+              "dimension": "minecraft:overworld",
+              "x": 1005,
+              "y": 64,
+              "z": 1003
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:the_nether",
+              "x": 125,
+              "y": 64,
+              "z": 125
+            },
+            "link": "both_ways",
+            "times_used": 3,
+            "last_used": "2026-12-18T17:15:51Z"
+          },
+          {
+            "portal": {
+              "dimension": "minecraft:overworld",
+              "x": 1000,
+              "y": 64,
+              "z": 1000
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:the_nether",
+              "x": 125,
+              "y": 64,
+              "z": 125
+            },
+            "link": "comes_back_elsewhere",
+            "times_used": 1,
+            "last_used": "2026-12-18T17:15:21Z",
+            "comes_back_at": {
+              "dimension": "minecraft:overworld",
+              "x": 1005,
+              "y": 64,
+              "z": 1003
+            }
+          },
+          {
+            "portal": {
+              "dimension": "minecraft:overworld",
+              "x": 620,
+              "y": 71,
+              "z": 410
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:the_nether",
+              "x": 78,
+              "y": 54,
+              "z": 51
+            },
+            "link": "both_ways",
+            "times_used": 4,
+            "last_used": "2026-12-18T17:11:21Z"
+          },
+          {
+            "portal": {
+              "dimension": "minecraft:overworld",
+              "x": 140,
+              "y": 12,
+              "z": -120
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:the_nether",
+              "x": 13,
+              "y": 70,
+              "z": -27
+            },
+            "link": "comes_back_elsewhere",
+            "times_used": 2,
+            "last_used": "2026-12-15T20:02:46Z",
+            "comes_back_at": {
+              "dimension": "minecraft:overworld",
+              "x": 104,
+              "y": 64,
+              "z": -212
+            },
+            "build_at": {
+              "dimension": "minecraft:the_nether",
+              "x": 17,
+              "y": 12,
+              "z": -15
+            }
+          }
+        ],
+        "more": 5
+      }
+    },
+    {
+      "name": "advice kept to the heights a Nether portal can have",
+      "player": {
+        "dimension": "minecraft:overworld",
+        "x": 1400,
+        "y": 64,
+        "z": -1400
+      },
+      "action": "list_portals",
+      "args": {},
+      "facts": {
+        "portals": [
+          {
+            "portal": {
+              "dimension": "minecraft:overworld",
+              "x": 1400,
+              "y": 200,
+              "z": -1400
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:the_nether",
+              "x": 175,
+              "y": 90,
+              "z": -175
+            },
+            "link": "comes_back_elsewhere",
+            "times_used": 1,
+            "last_used": "2026-12-18T17:17:21Z",
+            "comes_back_at": {
+              "dimension": "minecraft:overworld",
+              "x": 1430,
+              "y": -20,
+              "z": -1400
+            },
+            "build_at": {
+              "dimension": "minecraft:the_nether",
+              "x": 175,
+              "y": 123,
+              "z": -175
+            }
+          },
+          {
+            "portal": {
+              "dimension": "minecraft:overworld",
+              "x": 1430,
+              "y": -20,
+              "z": -1400
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:the_nether",
+              "x": 175,
+              "y": 90,
+              "z": -175
+            },
+            "link": "both_ways",
+            "times_used": 3,
+            "last_used": "2026-12-18T17:17:51Z"
+          },
+          {
+            "portal": {
+              "dimension": "minecraft:overworld",
+              "x": 104,
+              "y": 64,
+              "z": -212
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:the_nether",
+              "x": 13,
+              "y": 70,
+              "z": -27
+            },
+            "link": "both_ways",
+            "times_used": 12,
+            "last_used": "2026-12-22T20:03:00Z"
+          },
+          {
+            "portal": {
+              "dimension": "minecraft:overworld",
+              "x": 140,
+              "y": 12,
+              "z": -120
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:the_nether",
+              "x": 13,
+              "y": 70,
+              "z": -27
+            },
+            "link": "comes_back_elsewhere",
+            "times_used": 2,
+            "last_used": "2026-12-15T20:02:46Z",
+            "comes_back_at": {
+              "dimension": "minecraft:overworld",
+              "x": 104,
+              "y": 64,
+              "z": -212
+            },
+            "build_at": {
+              "dimension": "minecraft:the_nether",
+              "x": 17,
+              "y": 12,
+              "z": -15
+            }
+          },
+          {
+            "portal": {
+              "dimension": "minecraft:overworld",
+              "x": 620,
+              "y": 71,
+              "z": 410
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:the_nether",
+              "x": 78,
+              "y": 54,
+              "z": 51
+            },
+            "link": "both_ways",
+            "times_used": 4,
+            "last_used": "2026-12-18T17:11:21Z"
+          }
+        ],
+        "more": 5
+      }
+    },
+    {
+      "name": "a rebuilt portal",
+      "player": {
+        "dimension": "minecraft:overworld",
+        "x": -610,
+        "y": 64,
+        "z": -610
+      },
+      "action": "list_portals",
+      "args": {},
+      "facts": {
+        "portals": [
+          {
+            "portal": {
+              "dimension": "minecraft:overworld",
+              "x": -600,
+              "y": 64,
+              "z": -600
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:the_nether",
+              "x": -90,
+              "y": 60,
+              "z": -70
+            },
+            "link": "both_ways",
+            "times_used": 2,
+            "last_used": "2026-12-18T17:12:51Z"
+          },
+          {
+            "portal": {
+              "dimension": "minecraft:overworld",
+              "x": 104,
+              "y": 64,
+              "z": -212
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:the_nether",
+              "x": 13,
+              "y": 70,
+              "z": -27
+            },
+            "link": "both_ways",
+            "times_used": 12,
+            "last_used": "2026-12-22T20:03:00Z"
+          },
+          {
+            "portal": {
+              "dimension": "minecraft:overworld",
+              "x": 140,
+              "y": 12,
+              "z": -120
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:the_nether",
+              "x": 13,
+              "y": 70,
+              "z": -27
+            },
+            "link": "comes_back_elsewhere",
+            "times_used": 2,
+            "last_used": "2026-12-15T20:02:46Z",
+            "comes_back_at": {
+              "dimension": "minecraft:overworld",
+              "x": 104,
+              "y": 64,
+              "z": -212
+            },
+            "build_at": {
+              "dimension": "minecraft:the_nether",
+              "x": 17,
+              "y": 12,
+              "z": -15
+            }
+          },
+          {
+            "portal": {
+              "dimension": "minecraft:overworld",
+              "x": 620,
+              "y": 71,
+              "z": 410
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:the_nether",
+              "x": 78,
+              "y": 54,
+              "z": 51
+            },
+            "link": "both_ways",
+            "times_used": 4,
+            "last_used": "2026-12-18T17:11:21Z"
+          },
+          {
+            "portal": {
+              "dimension": "minecraft:overworld",
+              "x": -1312,
+              "y": 68,
+              "z": 944
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:the_nether",
+              "x": -164,
+              "y": 61,
+              "z": 118
+            },
+            "link": "not_known",
+            "times_used": 1,
+            "last_used": "2026-12-18T17:11:51Z"
+          }
+        ],
+        "more": 5
+      }
+    },
+    {
+      "name": "portals in the Nether",
+      "player": {
+        "dimension": "minecraft:the_nether",
+        "x": 14,
+        "y": 70,
+        "z": -26
+      },
+      "action": "list_portals",
+      "args": {},
+      "facts": {
+        "portals": [
+          {
+            "portal": {
+              "dimension": "minecraft:the_nether",
+              "x": 13,
+              "y": 70,
+              "z": -27
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:overworld",
+              "x": 104,
+              "y": 64,
+              "z": -212
+            },
+            "link": "both_ways",
+            "times_used": 12,
+            "last_used": "2026-12-22T20:03:00Z"
+          },
+          {
+            "portal": {
+              "dimension": "minecraft:the_nether",
+              "x": 78,
+              "y": 54,
+              "z": 51
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:overworld",
+              "x": 620,
+              "y": 71,
+              "z": 410
+            },
+            "link": "both_ways",
+            "times_used": 4,
+            "last_used": "2026-12-18T17:11:21Z"
+          },
+          {
+            "portal": {
+              "dimension": "minecraft:the_nether",
+              "x": -75,
+              "y": 60,
+              "z": -75
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:overworld",
+              "x": -600,
+              "y": 64,
+              "z": -600
+            },
+            "link": "comes_back_elsewhere",
+            "times_used": 2,
+            "last_used": "2026-12-15T20:04:17Z",
+            "comes_back_at": {
+              "dimension": "minecraft:the_nether",
+              "x": -90,
+              "y": 60,
+              "z": -70
+            },
+            "build_at": {
+              "dimension": "minecraft:overworld",
+              "x": -596,
+              "y": 60,
+              "z": -596
+            }
+          },
+          {
+            "portal": {
+              "dimension": "minecraft:the_nether",
+              "x": -90,
+              "y": 60,
+              "z": -70
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:overworld",
+              "x": -600,
+              "y": 64,
+              "z": -600
+            },
+            "link": "both_ways",
+            "times_used": 2,
+            "last_used": "2026-12-18T17:12:51Z"
+          },
+          {
+            "portal": {
+              "dimension": "minecraft:the_nether",
+              "x": 125,
+              "y": 64,
+              "z": 125
+            },
+            "travelled": "from_here",
+            "other_side": {
+              "dimension": "minecraft:overworld",
+              "x": 1005,
+              "y": 64,
+              "z": 1003
+            },
+            "link": "both_ways",
+            "times_used": 3,
+            "last_used": "2026-12-18T17:15:51Z"
+          }
+        ],
+        "more": 3
+      }
+    },
+    {
+      "name": "no portals in the End",
+      "player": {
+        "dimension": "minecraft:the_end",
+        "x": 100,
+        "y": 50,
+        "z": 0
+      },
+      "action": "list_portals",
+      "args": {},
+      "facts": {
+        "portals": [],
+        "more": 0
+      }
+    },
+    {
+      "name": "no trips recorded",
+      "lines": 73,
+      "time": "2026-12-12T18:00:30Z",
+      "action": "list_portals",
+      "args": {},
+      "facts": {
+        "no_trips": true
+      }
+    }
+  ]
+}
