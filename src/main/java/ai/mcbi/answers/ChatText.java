@@ -1,12 +1,18 @@
 package ai.mcbi.answers;
 
 import java.util.List;
+import java.util.Locale;
 
 // Chat text built without Minecraft classes, turned into the game's components on the client.
 public sealed interface ChatText {
   // oneKey takes no argument; manyKey takes the count.
   static ChatText counted(long count, String oneKey, String manyKey) {
     return count == 1 ? new Translated(oneKey) : new Translated(manyKey, new Plain(count));
+  }
+
+  // 1,024 for 1024.
+  static ChatText grouped(long number) {
+    return new Plain(String.format(Locale.ROOT, "%,d", number));
   }
 
   // key is in assets/mcbi/lang/en_us.json.

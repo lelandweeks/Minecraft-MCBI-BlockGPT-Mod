@@ -67,6 +67,10 @@ public final class Journal {
     return List.copyOf(chunks.values());
   }
 
+  public boolean hasChunk(ChunkPosition position) {
+    return chunks.containsKey(position);
+  }
+
   public List<StructureSighting> structures() {
     return List.copyOf(structures.values());
   }

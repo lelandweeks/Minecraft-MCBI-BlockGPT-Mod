@@ -69,7 +69,7 @@ public final class WorldAnswers {
       case WorldAction.LastDeath death -> showDeath();
       case WorldAction.JournalSummary summary -> journalCommand.show();
       case WorldAction.FavoritePlaces places -> showPlaces();
-      case WorldAction.LeastExplored least -> say(updateTheMod());
+      case WorldAction.LeastExplored least -> showLeastExplored();
       case WorldAction.NearestBiome nearest -> showNearestBiome(nearest.biome());
       case WorldAction.FindTrade find -> showTrades(find.wanted());
       case WorldAction.CurrentSession current -> say(updateTheMod());
@@ -121,6 +121,11 @@ public final class WorldAnswers {
     }
     final Place player = playerPlace();
     answer(placeNaming.answer(player));
+  }
+
+  private void showLeastExplored() {
+    final Place player = playerPlace();
+    answer(open -> ExploredDirections.describe(open.journal()::hasChunk, player));
   }
 
   private void showNearestBiome(String biome) {
