@@ -169,7 +169,7 @@ public final class WorldAnswers {
     final int pausedSeconds = recorder.pausedSeconds();
     answerSessions(sessions ->
         SessionAnswer.describeCurrent(
-            sessions.current().until(Instant.now(), pausedSeconds), names));
+            sessions.until(Instant.now(), pausedSeconds).current(), names));
   }
 
   private void showLastSession() {

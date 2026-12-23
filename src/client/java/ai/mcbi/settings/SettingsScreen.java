@@ -1,9 +1,11 @@
 package ai.mcbi.settings;
 
+import ai.mcbi.answers.ChatComponents;
 import ai.mcbi.config.Config;
 import ai.mcbi.port.ClientGameCalls;
 import ai.mcbi.port.TabBar;
 import ai.mcbi.port.TabPage;
+import ai.mcbi.yourworld.WorldPage;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -33,6 +35,9 @@ public final class SettingsScreen extends Screen {
   private static final int PAGE_WIDTH = 400;
   private static final int MESSAGE_WIDTH = 280;
   private static final int MESSAGE_BUTTON_WIDTH = 130;
+
+  // Chosen: below it, a label and its value no longer fit side by side in half the width.
+  private static final int TWO_COLUMNS_MIN_WIDTH = 300;
 
   // The height of the game's tab bar, until the bar itself gives it.
   private static final int TAB_BAR_HEIGHT = 24;
@@ -263,6 +268,7 @@ public final class SettingsScreen extends Screen {
     final TabState state = states.getOrDefault(tab, new TabState.Loading());
     final SettingsColumn column =
         switch (state) {
+          case TabState.World world -> new PageColumn(minecraft, size, PageText.of(world.page()));
           default -> new SettingsColumn(minecraft, size);
         };
     if (tab == ScreenTab.SETTINGS) {
@@ -274,8 +280,28 @@ public final class SettingsScreen extends Screen {
           addMessage(column, Component.translatable("mcbi.tab.loading"));
       case TabState.Message message -> addMessage(column, message.text());
       case TabState.MemoryOff off -> addMemoryOff(column, off);
+      case TabState.World world -> addWorld(column, world.page(), columnWidth);
     }
     return column;
+  }
+
+  private void addWorld(SettingsColumn column, WorldPage page, int columnWidth) {
+    addAbout(column, ChatComponents.toComponent(page.about()), columnWidth);
+    final var stats =
+        new StatsLine(
+            font,
+            columnWidth < TWO_COLUMNS_MIN_WIDTH
+                ? List.of(page.oneColumn())
+                : List.of(page.leftColumn(), page.rightColumn()),
+            columnWidth);
+    column.addLine(stats, stats.height());
+  }
+
+  // The narrator reads it with the tab's name.
+  private void addAbout(SettingsColumn column, Component about, int columnWidth) {
+    column.setMessage(about);
+    final var line = new AboutLine(WrappedText.of(font, about, columnWidth));
+    column.addLine(line, line.height());
   }
 
   private void addMemoryOff(SettingsColumn column, TabState.MemoryOff off) {

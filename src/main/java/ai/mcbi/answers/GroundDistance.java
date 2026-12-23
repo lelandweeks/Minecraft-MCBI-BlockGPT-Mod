@@ -15,6 +15,11 @@ public final class GroundDistance {
     return Math.hypot(toX - fromX, toZ - fromZ);
   }
 
+  // "2,410 blocks".
+  public static ChatText describeGroupedBlocks(double distance) {
+    return new ChatText.Translated("mcbi.answers.blocks", ChatText.grouped(Math.round(distance)));
+  }
+
   public static ChatText describeBlocks(double distance) {
     final long rounded = Math.round(distance);
     return rounded == 1

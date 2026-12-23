@@ -16,8 +16,14 @@ final class SessionReader {
   private final Map<Recorder, Session> latestByRecorder = new HashMap<>();
   private final Map<StructureKey, StructureSighting> seenStructures = new HashMap<>();
 
+  private Instant earliest = Instant.MAX;
+
   void accept(LoggedLine logged) {
     final JsonObject line = logged.json();
+    final Instant time = JournalFile.instant(line, "time");
+    if (time.isBefore(earliest)) {
+      earliest = time;
+    }
     final String type = JournalFile.string(line, "type");
     // Both can be written between a crash and the next session_start.
     if (type.equals(JournalFile.WORLD) || type.equals(JournalFile.ENDER_CHEST_SEEN)) {
@@ -25,7 +31,7 @@ final class SessionReader {
     }
     final var recorder = new Recorder(logged.deviceId(), logged.isMerged());
     if (type.equals(JournalFile.SESSION_START)) {
-      final var started = new Session(logged.deviceId(), JournalFile.instant(line, "time"));
+      final var started = new Session(logged.deviceId(), time);
       sessions.add(started);
       latestByRecorder.put(recorder, started);
     }
@@ -36,7 +42,7 @@ final class SessionReader {
     if (session == null || session.isOver) {
       return;
     }
-    session.end = JournalFile.instant(line, "time");
+    session.end = time;
     firstSeen
         .filter(
             structure -> locatedBefore(session).noneMatch(located -> located.isSameAs(structure)))
@@ -68,7 +74,7 @@ final class SessionReader {
     }
     final List<PlayedSession> others =
         sessions.stream().filter(session -> session != current).map(Session::toRecord).toList();
-    return Optional.of(new PlayedSessions(current.toRecord(), others));
+    return Optional.of(new PlayedSessions(current.toRecord(), others, earliest));
   }
 
   // An End City is written again once it is known whether it has a ship.

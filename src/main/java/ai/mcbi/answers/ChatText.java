@@ -38,6 +38,13 @@ public sealed interface ChatText {
   // Shown in gray, below the lines it is about.
   record Note(ChatText text) implements ChatText {}
 
+  // One after the other. items is not empty.
+  static ChatText sentences(List<ChatText> items) {
+    return items.stream()
+        .reduce((first, second) -> new Translated("mcbi.answers.sentences", first, second))
+        .orElseThrow();
+  }
+
   // "A", "A and B", "A, B and C". items is not empty.
   static ChatText joined(List<ChatText> items) {
     ChatText joined = items.getLast();
