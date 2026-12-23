@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import ai.mcbi.places.PlaceKind;
 import ai.mcbi.places.PlaceName;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -196,7 +197,7 @@ class JournalFileTest {
   @Test
   void itemsFromAnOlderGameAreUpgradedOnRead() {
     final var event =
-        new EnderChestContents(TIME, List.of(new StoredItem("{\"id\":\"minecraft:stone\"}")));
+        EnderChestContents.recorded(TIME, List.of(new StoredItem("{\"id\":\"minecraft:stone\"}")));
 
     final Journal read =
         loaded(
@@ -206,8 +207,57 @@ class JournalFileTest {
                 ITEMS));
 
     assertEquals(
-        List.of(new StoredItem("{\"id\":\"minecraft:stone\",\"upgraded_from\":100}")),
-        read.enderChest().orElseThrow().items());
+        Optional.of(List.of(new StoredItem("{\"id\":\"minecraft:stone\",\"upgraded_from\":100}"))),
+        read.enderChest().orElseThrow().gameItems());
+  }
+
+  @Test
+  void anEnderChestFromAnotherComputerIsNeverReadAsGameItems() {
+    final var sword =
+        new SentItem(
+            "minecraft:diamond_sword",
+            1,
+            List.of(new TradeEnchantment("minecraft:sharpness", 5)),
+            Optional.empty(),
+            List.of());
+    final var box =
+        new SentItem("minecraft:shulker_box", 1, List.of(), Optional.empty(), List.of(sword));
+    final var received = EnderChestContents.received(TIME, List.of(box));
+    final String line =
+        JournalFile.mergedLine(new DeviceEvent("computer-2", received), OLDER_DATA_VERSION);
+
+    final Journal fromLog = loaded(JournalFile.read(Optional.empty(), List.of(line), ITEMS));
+    final String state = JournalFile.state(fromLog, 1, OLDER_DATA_VERSION);
+    final Journal fromState = loaded(JournalFile.read(Optional.of(state), List.of(line), ITEMS));
+
+    assertTrue(line.contains("\"schema_version\":6"), line);
+    assertEquals(Optional.of(received), fromLog.enderChest());
+    assertEquals(Optional.of(received), fromState.enderChest());
+  }
+
+  // 0.2.0 leaves the fields it does not know out of the state, and the log keeps them. It never
+  // read the lines its state reflects again, so a broken one among them must not matter.
+  @Test
+  void anEnderChestInAStateFrom020IsReadFromTheLogAgain() {
+    final var potion =
+        new SentItem("minecraft:potion", 1, List.of(), Optional.of("minecraft:healing"), List.of());
+    final var received = EnderChestContents.received(LATER, List.of(potion));
+    final var recorded =
+        EnderChestContents.recorded(TIME, List.of(new StoredItem("{\"id\":\"minecraft:stone\"}")));
+    final List<String> lines =
+        List.of(
+            "",
+            JournalFile.eventLine(recorded, DATA_VERSION),
+            JournalFile.mergedLine(new DeviceEvent("computer-2", received), DATA_VERSION));
+    final JsonObject state =
+        JsonParser.parseString(
+                JournalFile.state(applied(List.of(received)), lines.size(), DATA_VERSION))
+            .getAsJsonObject();
+    state.getAsJsonObject("ender_chest").remove("complete");
+
+    final Journal read = loaded(JournalFile.read(Optional.of(state.toString()), lines, ITEMS));
+
+    assertEquals(Optional.of(received), read.enderChest());
   }
 
   @Test
@@ -467,7 +517,7 @@ class JournalFileTest {
         new ContainerContents(
             TIME, List.of(new Place(NETHER, 5, 40, 5)), "minecraft:barrel", List.of(book)),
         new ContainerGone(TIME, List.of(new Place(NETHER, 5, 40, 5))),
-        new EnderChestContents(TIME, List.of(book)),
+        EnderChestContents.recorded(TIME, List.of(book)),
         new ChunkTime(
             TIME,
             List.of(

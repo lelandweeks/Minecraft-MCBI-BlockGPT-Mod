@@ -16,6 +16,7 @@
 			"ai.mcbi.gametest.LastDeathGameTest",
 			"ai.mcbi.gametest.MemoryGameTest",
 			"ai.mcbi.gametest.MemoryOffGameTest",
+			"ai.mcbi.gametest.EnderChestGameTest",
 			"ai.mcbi.gametest.SettingsGameTest",
 			"ai.mcbi.gametest.SignInGameTest",
 			"ai.mcbi.gametest.WholeAnswerGameTest",

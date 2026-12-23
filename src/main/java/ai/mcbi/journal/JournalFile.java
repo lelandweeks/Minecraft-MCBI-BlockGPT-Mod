@@ -63,8 +63,13 @@ public final class JournalFile {
   private static final String CONTAINER_PLACED = "container_placed";
   private static final String CONTAINER_FILLED = "container_filled";
 
-  // The lines that may leave this computer, once the player lets them. Never containers, whose
-  // they are, items or the ender chest.
+  // The items of an ender chest line in the form mcbi.ai is sent.
+  private static final String SENT_ITEMS = "sent_items";
+  // False on an ender chest line from another computer, whose items are in that form themselves.
+  private static final String COMPLETE = "complete";
+
+  // The lines that may leave this computer, once the player lets them. Never a container, whose it
+  // is or its items.
   private static final Set<String> SYNCED_TYPES =
       Set.of(
           CHUNK_LOADED,
@@ -77,21 +82,43 @@ public final class JournalFile {
           FAVORITE_PLACE,
           SESSION_START,
           SESSION_END,
-          VILLAGER_TRADES);
+          VILLAGER_TRADES,
+          ENDER_CHEST_SEEN);
 
   private JournalFile() {}
 
-  public static boolean isSynced(JsonObject line) {
-    return SYNCED_TYPES.contains(string(line, "type"));
+  // A line of the log as mcbi.ai is sent it. Empty for a line that is never sent. The sync numbers
+  // the lines this returns, so it must never answer differently for a line already in a log.
+  public static Optional<JsonObject> syncedLine(JsonObject line) {
+    final String type = string(line, "type");
+    if (!SYNCED_TYPES.contains(type)) {
+      return Optional.empty();
+    }
+    return ENDER_CHEST_SEEN.equals(type) ? syncedEnderChest(line) : Optional.of(line);
   }
 
-  // Throws JsonParseException when the line is not of a synced type or not one this version reads.
+  // Version 0.2.0 wrote ender chest lines without sent_items and never sent them.
+  private static Optional<JsonObject> syncedEnderChest(JsonObject line) {
+    final JsonObject synced = line.deepCopy();
+    if (line.has(COMPLETE)) {
+      synced.remove(COMPLETE);
+      return Optional.of(synced);
+    }
+    if (!line.has(SENT_ITEMS)) {
+      return Optional.empty();
+    }
+    synced.add("items", synced.remove(SENT_ITEMS));
+    return Optional.of(synced);
+  }
+
+  // Reads a line as mcbi.ai sends it. Throws JsonParseException when the line is not of a synced
+  // type or not one this version reads.
   public static JournalEvent readSynced(JsonObject line) {
     final int version = integer(line, "schema_version");
     if (version < OLDEST_SCHEMA_VERSION || version > SCHEMA_VERSION) {
       throw new JsonParseException("unknown schema_version " + version);
     }
-    if (!isSynced(line)) {
+    if (!SYNCED_TYPES.contains(string(line, "type"))) {
       throw new JsonParseException("a line of a type that is not synced");
     }
     return syncedEvent(line, version);
@@ -161,7 +188,11 @@ public final class JournalFile {
       }
     }
     final Journal journal = start.journal();
-    for (int i = Math.min(start.eventCount(), eventLines.size()); i < eventLines.size(); i++) {
+    final int reflected = Math.min(start.eventCount(), eventLines.size());
+    if (journal.enderChest().stream().anyMatch(contents -> contents.sentItems().isEmpty())) {
+      restoreEnderChest(journal, eventLines.subList(0, reflected), items);
+    }
+    for (int i = reflected; i < eventLines.size(); i++) {
       try {
         final JsonObject line = asObject(JsonParser.parseString(eventLines.get(i)), "the line");
         final int version = integer(line, "schema_version");
@@ -178,6 +209,23 @@ public final class JournalFile {
       }
     }
     return new JournalRead.Loaded(journal, start.eventCount());
+  }
+
+  // Version 0.2.0 leaves sent_items and complete out of a state it writes, and the lines the state
+  // reflects still have them. The journal opens without a line that cannot be read here.
+  private static void restoreEnderChest(
+      Journal journal, List<String> reflectedLines, ItemVersions items) {
+    for (String text : reflectedLines) {
+      try {
+        final JsonObject line = asObject(JsonParser.parseString(text), "the line");
+        if (ENDER_CHEST_SEEN.equals(string(line, "type"))) {
+          journal.apply(readEnderChest(line, integer(line, "data_version"), items));
+        }
+      } catch (JsonParseException exception) {
+        Mcbi.LOGGER.warn(
+            "Skipping a line of events.jsonl that cannot be read: {}", exception.getMessage());
+      }
+    }
   }
 
   private static String type(JournalEvent event) {
@@ -261,6 +309,7 @@ public final class JournalFile {
       case SESSION_START -> new SessionStart(instant(line, "time"));
       case SESSION_END -> new SessionEnd(instant(line, "time"), countField(line, "paused_seconds"));
       case VILLAGER_TRADES -> readVillagerTrades(line);
+      case ENDER_CHEST_SEEN -> readReceivedEnderChest(line);
       default -> throw new JsonParseException("unknown event type " + type);
     };
   }
@@ -397,7 +446,15 @@ public final class JournalFile {
 
   private static JsonObject enderChest(EnderChestContents contents) {
     final var object = timed(contents);
-    object.add("items", items(contents.items()));
+    final Optional<JsonArray> sentItems =
+        contents.sentItems().map(items -> arrayOf(items, SentItem::toJson));
+    if (contents.gameItems().isEmpty()) {
+      object.add("items", sentItems.orElseThrow());
+      object.addProperty(COMPLETE, false);
+      return object;
+    }
+    object.add("items", items(contents.gameItems().get()));
+    sentItems.ifPresent(items -> object.add(SENT_ITEMS, items));
     return object;
   }
 
@@ -464,7 +521,7 @@ public final class JournalFile {
     final JsonObject object = new JsonObject();
     object.add("costs", arrayOf(offer.costs(), JournalFile::tradeItem));
     object.add("gives", tradeItem(offer.gives()));
-    object.add("enchantments", arrayOf(offer.enchantments(), JournalFile::tradeEnchantment));
+    object.add("enchantments", arrayOf(offer.enchantments(), TradeEnchantment::toJson));
     object.addProperty("uses", offer.uses());
     object.addProperty("max_uses", offer.maxUses());
     object.addProperty("sold_out", offer.isSoldOut());
@@ -475,13 +532,6 @@ public final class JournalFile {
     final JsonObject object = new JsonObject();
     object.addProperty("id", item.id());
     object.addProperty("count", item.count());
-    return object;
-  }
-
-  private static JsonObject tradeEnchantment(TradeEnchantment enchantment) {
-    final JsonObject object = new JsonObject();
-    object.addProperty("id", enchantment.id());
-    object.addProperty("level", enchantment.level());
     return object;
   }
 
@@ -607,7 +657,35 @@ public final class JournalFile {
 
   private static EnderChestContents readEnderChest(
       JsonObject object, int dataVersion, ItemVersions items) {
-    return new EnderChestContents(instant(object, "time"), readItems(object, dataVersion, items));
+    if (!optionalBoolean(object, COMPLETE).orElse(true)) {
+      return readReceivedEnderChest(object);
+    }
+    return new EnderChestContents(
+        instant(object, "time"),
+        Optional.of(readItems(object, dataVersion, items)),
+        object.has(SENT_ITEMS)
+            ? Optional.of(list(object, SENT_ITEMS, JournalFile::readSentItem))
+            : Optional.empty());
+  }
+
+  private static EnderChestContents readReceivedEnderChest(JsonObject object) {
+    return EnderChestContents.received(
+        instant(object, "time"), list(object, "items", JournalFile::readSentItem));
+  }
+
+  private static SentItem readSentItem(JsonObject object) {
+    return readHeldItem(object)
+        .withContents(optionalList(object, "contents", JournalFile::readHeldItem));
+  }
+
+  // An item in a shulker box or bundle, which has no contents.
+  private static SentItem readHeldItem(JsonObject object) {
+    return new SentItem(
+        string(object, "id"),
+        countField(object, "count"),
+        optionalList(object, "enchantments", JournalFile::readEnchantment),
+        optionalString(object, "potion"),
+        List.of());
   }
 
   private static ChunkTime readChunkTime(JsonObject object) {
@@ -679,11 +757,7 @@ public final class JournalFile {
     return new TradeOffer(
         list(object, "costs", JournalFile::readTradeItem),
         readTradeItem(object(object, "gives")),
-        list(
-            object,
-            "enchantments",
-            enchantment ->
-                new TradeEnchantment(string(enchantment, "id"), countField(enchantment, "level"))),
+        list(object, "enchantments", JournalFile::readEnchantment),
         countField(object, "uses"),
         countField(object, "max_uses"),
         optionalBoolean(object, "sold_out")
@@ -692,6 +766,10 @@ public final class JournalFile {
 
   private static TradeItem readTradeItem(JsonObject object) {
     return new TradeItem(string(object, "id"), countField(object, "count"));
+  }
+
+  private static TradeEnchantment readEnchantment(JsonObject object) {
+    return new TradeEnchantment(string(object, "id"), countField(object, "level"));
   }
 
   private static int countField(JsonObject object, String name) {
@@ -738,6 +816,11 @@ public final class JournalFile {
       values.add(reader.apply(asObject(element, name)));
     }
     return values;
+  }
+
+  private static <T> List<T> optionalList(
+      JsonObject object, String name, Function<JsonObject, T> reader) {
+    return object.has(name) ? list(object, name, reader) : List.of();
   }
 
   private static JsonArray array(JsonObject object, String name) {

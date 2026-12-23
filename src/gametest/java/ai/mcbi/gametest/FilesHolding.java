@@ -13,9 +13,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 final class FilesHolding {
+  // The open world's lock. Windows lets no one else read it while the game holds it.
+  private static final Path WORLD_LOCK = Path.of("session.lock");
+
   private FilesHolding() {}
 
-  // Every file in folder and the folders in it whose bytes hold text.
+  // Every file in folder and the folders in it whose bytes hold text, but for WORLD_LOCK.
   static List<Path> text(Path folder, String text) {
     final List<Path> holders = new ArrayList<>();
     try {
@@ -25,6 +28,9 @@ final class FilesHolding {
             @Override
             public FileVisitResult visitFile(Path file, BasicFileAttributes attributes)
                 throws IOException {
+              if (file.getFileName().equals(WORLD_LOCK)) {
+                return FileVisitResult.CONTINUE;
+              }
               try {
                 // One character for each byte, so any file can be searched as text.
                 if (Files.readString(file, StandardCharsets.ISO_8859_1).contains(text)) {

@@ -238,7 +238,7 @@ public final class Journal {
   }
 
   private boolean putEnderChest(EnderChestContents contents) {
-    if (enderChest.isPresent() && enderChest.get().items().equals(contents.items())) {
+    if (enderChest.isPresent() && !contents.replaces(enderChest.get())) {
       return false;
     }
     enderChest = Optional.of(contents);

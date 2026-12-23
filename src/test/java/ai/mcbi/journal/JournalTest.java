@@ -229,12 +229,28 @@ class JournalTest {
   @Test
   void theEnderChestIsOneRecordAndNotCountedAsAContainer() {
     final var journal = new Journal();
-    journal.apply(new EnderChestContents(EARLIER, List.of(item("stone"))));
+    journal.apply(EnderChestContents.recorded(EARLIER, List.of(item("stone"))));
 
-    assertTrue(journal.apply(new EnderChestContents(LATER, List.of())));
+    assertTrue(journal.apply(EnderChestContents.recorded(LATER, List.of())));
 
-    assertEquals(Optional.of(new EnderChestContents(LATER, List.of())), journal.enderChest());
+    assertEquals(Optional.of(EnderChestContents.recorded(LATER, List.of())), journal.enderChest());
     assertEquals(0, journal.counts().containers());
+    // Naming favorite places reads these.
+    assertEquals(List.of(), journal.playersContainers());
+  }
+
+  @Test
+  void anUnchangedEnderChestIsRecordedAgainOnALaterDay() {
+    final Instant evening = Instant.parse("2026-12-13T23:59:00Z");
+    final Instant midnight = Instant.parse("2026-12-14T00:00:00Z");
+    final List<StoredItem> items = List.of(item("stone"));
+    final var journal = new Journal();
+    journal.apply(EnderChestContents.recorded(Instant.parse("2026-12-13T00:00:00Z"), items));
+
+    assertFalse(journal.apply(EnderChestContents.recorded(evening, items)));
+    assertTrue(journal.apply(EnderChestContents.recorded(midnight, items)));
+
+    assertEquals(Optional.of(EnderChestContents.recorded(midnight, items)), journal.enderChest());
   }
 
   private static ChunkLoaded chunk(Instant time) {
