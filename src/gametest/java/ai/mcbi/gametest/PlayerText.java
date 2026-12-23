@@ -1,10 +1,14 @@
 package ai.mcbi.gametest;
 
+import java.util.regex.Pattern;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 
 // Text as the player reads it.
 final class PlayerText {
+  // In no text of the mod or the game.
+  private static final String VALUE_MARK = "\u0001";
+
   private PlayerText() {}
 
   // The text of a lang file key with its values filled in. The game shows a missing key as the key
@@ -14,6 +18,24 @@ final class PlayerText {
       throw new AssertionError("No text for " + key);
     }
     return Component.translatable(key, values).getString();
+  }
+
+  // Matches the text of a key whose values the test cannot know, each a pattern of its own.
+  static Pattern matching(String key, String... valuePatterns) {
+    final Object[] marks = new Object[valuePatterns.length];
+    for (int i = 0; i < marks.length; i++) {
+      marks[i] = VALUE_MARK + i + VALUE_MARK;
+    }
+    String pattern = Pattern.quote(of(key, marks));
+    for (int i = 0; i < marks.length; i++) {
+      // Ends the quoted text before the value and starts it again after.
+      pattern = pattern.replace((String) marks[i], "\\E" + valuePatterns[i] + "\\Q");
+    }
+    return Pattern.compile(pattern);
+  }
+
+  static Pattern exactly(String key, Object... values) {
+    return Pattern.compile(Pattern.quote(of(key, values)));
   }
 
   // A structure's position as /locate writes it.

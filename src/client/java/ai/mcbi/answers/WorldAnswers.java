@@ -15,6 +15,8 @@ import ai.mcbi.journal.Place;
 import ai.mcbi.journal.PlayedSessions;
 import ai.mcbi.places.PlaceNaming;
 import ai.mcbi.port.ClientGameCalls;
+import ai.mcbi.portals.PortalLinks;
+import ai.mcbi.portals.PortalLinksAnswer;
 import ai.mcbi.structures.StructureKind;
 import ai.mcbi.structures.StructureNames;
 import java.time.Instant;
@@ -79,7 +81,7 @@ public final class WorldAnswers {
       case WorldAction.FindTrade find -> showTrades(find.wanted());
       case WorldAction.CurrentSession current -> showCurrentSession();
       case WorldAction.LastSession last -> showLastSession();
-      case WorldAction.ListPortals portals -> say(updateTheMod());
+      case WorldAction.ListPortals portals -> showPortals();
       case WorldAction.SignIn signIn -> account.signIn();
       case WorldAction.SignOut signOut -> account.signOut();
       case WorldAction.Unsupported unsupported -> say(updateTheMod());
@@ -170,6 +172,12 @@ public final class WorldAnswers {
             .sessions()
             .map(lines)
             .orElseGet(() -> List.of(new ChatText.Translated("mcbi.answers.session.unreadable"))));
+  }
+
+  private void showPortals() {
+    final Place player = playerPlace();
+    answer(
+        open -> PortalLinksAnswer.describe(PortalLinks.from(open.journal().portalTrips()), player));
   }
 
   private void showNearest(String groupKey) {
