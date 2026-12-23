@@ -132,6 +132,11 @@ public final class JournalRecorder {
     respawnListener = listener;
   }
 
+  // Where world memory of the open world is kept, whether it is on or not. Client thread only.
+  public Optional<Path> memoryFolder() {
+    return worldFinder.find(Minecraft.getInstance()).map(WorldToOpen::journalFolder);
+  }
+
   // How long the game was paused in the session being played. Client thread only.
   public int pausedSeconds() {
     return pauseTimer.wholeSeconds();

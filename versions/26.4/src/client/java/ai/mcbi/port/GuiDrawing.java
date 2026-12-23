@@ -24,6 +24,11 @@ public final class GuiDrawing implements Drawing {
   }
 
   @Override
+  public void fill(int left, int top, int right, int bottom, int color) {
+    graphics.fill(left, top, right, bottom, color);
+  }
+
+  @Override
   public void item(ItemStack item, int left, int top) {
     graphics.item(item, left, top);
   }

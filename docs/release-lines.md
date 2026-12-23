@@ -16,6 +16,7 @@ and `settings.gradle` includes every folder there.
     HUD.
   - `GuiDrawing` and `ListEntry` (client): the line's graphics type behind the shared `Drawing`
     interface.
+  - `TabBar` and `TabPage` (client): the game's tab bar and one tab of it.
   - `NarratedTitle` and `ChatMessagesAccessor` (gametest, in `ai.mcbi.gametest`): how the game tests
     read a button and chat.
   - `TestRegistries` (test): the game's registries for unit tests.

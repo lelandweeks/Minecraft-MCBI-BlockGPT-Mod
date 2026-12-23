@@ -1,11 +1,13 @@
 package ai.mcbi.settings;
 
+import ai.mcbi.access.FeatureAccess;
 import ai.mcbi.account.AccountLink;
 import ai.mcbi.config.Config;
 import ai.mcbi.config.ConfigState;
-import ai.mcbi.journal.JournalStatus;
+import ai.mcbi.journal.JournalRecorder;
 import ai.mcbi.journal.JournalStore;
 import ai.mcbi.port.ClientGameCalls;
+import ai.mcbi.structures.StructureNames;
 import ai.mcbi.sync.WorldSync;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.time.Duration;
@@ -28,15 +30,16 @@ public final class Settings {
   // registered at startup.
   private static Optional<Settings> registered = Optional.empty();
 
+  private final Sources sources;
   private final ConfigState config;
-  private final JournalStore store;
   private final AccountLink account;
   private final WorldSync sync;
   private final KeyMapping openKey;
+  private Optional<ScreenTab> waitingTab = Optional.empty();
 
   public Settings(Sources sources, KeyMapping.Category keys) {
+    this.sources = sources;
     this.config = sources.config();
-    this.store = sources.store();
     this.account = sources.account();
     this.sync = sources.sync();
     this.openKey =
@@ -51,51 +54,46 @@ public final class Settings {
     registered = Optional.of(this);
   }
 
-  // The chat screen closes after the command runs, so the settings open on a later task.
   public void openFromCommand() {
-    final Minecraft minecraft = Minecraft.getInstance();
-    minecraft.schedule(() -> ClientGameCalls.setScreen(Optional.of(create(Optional.empty()))));
+    openAfterChat(ScreenTab.SETTINGS);
+  }
+
+  // From a command, whose chat closes after it runs, or an answer, which can arrive while another
+  // screen is open.
+  public void openAfterChat(ScreenTab tab) {
+    waitingTab = Optional.of(tab);
   }
 
   // For Mod Menu's Configure button, which Mod Menu shows only after the mod has started.
-  static Screen createForModMenu(Screen parent) {
-    return registered.orElseThrow().create(Optional.of(parent));
+  public static Screen createForModMenu(Screen parent) {
+    return registered.orElseThrow().create(Optional.of(parent), ScreenTab.SETTINGS);
   }
 
   private void tick(Minecraft minecraft) {
     while (openKey.consumeClick()) {
-      ClientGameCalls.setScreen(Optional.of(create(Optional.empty())));
+      ClientGameCalls.setScreen(Optional.of(create(Optional.empty(), ScreenTab.SETTINGS)));
+    }
+    waitingTab.ifPresent(tab -> openWhenFree(minecraft, tab));
+  }
+
+  // Waits until the player closes any other screen, so nothing they have open there is lost.
+  private void openWhenFree(Minecraft minecraft, ScreenTab tab) {
+    final Optional<Screen> screen = ClientGameCalls.screen();
+    if (minecraft.level == null) {
+      // The player left the world they asked in.
+      waitingTab = Optional.empty();
+    } else if (screen.orElse(null) instanceof SettingsScreen settings) {
+      waitingTab = Optional.empty();
+      settings.openTab(tab);
+    } else if (screen.isEmpty()) {
+      waitingTab = Optional.empty();
+      ClientGameCalls.setScreen(Optional.of(create(Optional.empty(), tab)));
     }
   }
 
-  private SettingsScreen create(Optional<Screen> parent) {
-    final var screen =
-        new SettingsScreen(
-            parent,
-            config.readFile(),
-            this::save,
-            new SettingsScreen.Sources(config, account, sync));
-    if (config.current().isJournalEnabled()) {
-      showWorldCountsWhenKnown(screen);
-    }
-    return screen;
-  }
-
-  // The counts arrive from the journal thread, on a later client task.
-  private void showWorldCountsWhenKnown(SettingsScreen screen) {
-    final Minecraft minecraft = Minecraft.getInstance();
-    store.status(status -> minecraft.execute(() -> showWorldCounts(screen, status)));
-  }
-
-  private static void showWorldCounts(SettingsScreen screen, JournalStatus status) {
-    if (!(status instanceof JournalStatus.Recording recording)) {
-      return;
-    }
-    final boolean isSinglePlayer = Minecraft.getInstance().getSingleplayerServer() != null;
-    screen.showWorldCounts(
-        isSinglePlayer
-            ? WorldCountsLine.describe(recording.counts())
-            : WorldCountsLine.describeOnServer(recording.counts()));
+  private SettingsScreen create(Optional<Screen> parent, ScreenTab tab) {
+    return new SettingsScreen(
+        new SettingsScreen.Opening(parent, config.readFile(), tab), this::save, sources);
   }
 
   // On a later task, since the change may come from a press of the screen's own button.
@@ -103,7 +101,7 @@ public final class Settings {
     final Minecraft minecraft = Minecraft.getInstance();
     minecraft.schedule(() -> {
       if (ClientGameCalls.screen().orElse(null) instanceof SettingsScreen screen) {
-        screen.showAccountChange();
+        screen.reload();
       }
     });
   }
@@ -113,7 +111,7 @@ public final class Settings {
     Minecraft.getInstance()
         .execute(() -> {
           if (ClientGameCalls.screen().orElse(null) instanceof SettingsScreen screen) {
-            screen.showSyncChange();
+            screen.refresh();
           }
         });
   }
@@ -130,5 +128,11 @@ public final class Settings {
   }
 
   public record Sources(
-      ConfigState config, JournalStore store, AccountLink account, WorldSync sync) {}
+      ConfigState config,
+      JournalStore store,
+      JournalRecorder recorder,
+      AccountLink account,
+      WorldSync sync,
+      FeatureAccess access,
+      StructureNames names) {}
 }

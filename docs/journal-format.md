@@ -368,8 +368,8 @@ other number the mod's own sends do not explain starts the sync over.
 
 `config/mcbi.json` in the game's config folder holds the mod's settings. The mod reads it when the
 game starts and when the settings screen opens. Done on that screen writes it and applies the
-settings. The structure stack's toggle key, signing in and signing out also write it, replacing edits
-made by hand while the game runs.
+settings. The structure stack's toggle key, "Turn on world memory", signing in and signing out also
+write it, replacing edits made by hand while the game runs.
 
 | Setting | Type | Default | Meaning |
 | --- | --- | --- | --- |

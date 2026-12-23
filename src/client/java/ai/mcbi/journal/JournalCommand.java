@@ -27,19 +27,26 @@ public final class JournalCommand {
 
   // Client thread only.
   public static void showStatus(Minecraft minecraft, JournalStatus status) {
-    switch (status) {
-      case JournalStatus.NotOpen notOpen ->
-          ClientGameCalls.showInChat(Component.translatable("mcbi.journal.not_recording"));
-      case JournalStatus.Recording recording -> showCounts(minecraft, recording);
-      case JournalStatus.Unreadable unreadable ->
-          ClientGameCalls.showInChat(
-              Component.translatable("mcbi.journal.unreadable", unreadable.folder().toString())
-                  .withStyle(ChatFormatting.RED));
-      case JournalStatus.TooNew tooNew ->
-          ClientGameCalls.showInChat(
-              Component.translatable("mcbi.journal.too_new", tooNew.folder().toString())
-                  .withStyle(ChatFormatting.RED));
+    if (status instanceof JournalStatus.Recording recording) {
+      showCounts(minecraft, recording);
+    } else {
+      ClientGameCalls.showInChat(describeClosed(status));
     }
+  }
+
+  // Why no world memory is open.
+  public static Component describeClosed(JournalStatus status) {
+    return switch (status) {
+      case JournalStatus.Unreadable unreadable ->
+          Component.translatable("mcbi.journal.unreadable", unreadable.folder().toString())
+              .withStyle(ChatFormatting.RED);
+      case JournalStatus.TooNew tooNew ->
+          Component.translatable("mcbi.journal.too_new", tooNew.folder().toString())
+              .withStyle(ChatFormatting.RED);
+      case JournalStatus.NotOpen notOpen -> Component.translatable("mcbi.journal.not_recording");
+      case JournalStatus.Recording recording ->
+          Component.translatable("mcbi.journal.not_recording");
+    };
   }
 
   private static void showCounts(Minecraft minecraft, JournalStatus.Recording recording) {

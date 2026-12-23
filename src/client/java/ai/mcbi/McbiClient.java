@@ -98,7 +98,9 @@ public final class McbiClient implements ClientModInitializer {
                 placeNaming,
                 account,
                 droppedItems));
-    final var settings = new Settings(new Settings.Sources(config, journal, account, sync), keys);
+    final var settings =
+        new Settings(
+            new Settings.Sources(config, journal, recorder, account, sync, access, names), keys);
     settings.register();
     new McbiCommand(
             new McbiCommand.Targets(

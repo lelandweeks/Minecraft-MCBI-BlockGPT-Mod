@@ -11,6 +11,9 @@ public interface Drawing {
 
   int height();
 
+  // right and bottom are just past the filled part. color is 0xAARRGGBB.
+  void fill(int left, int top, int right, int bottom, int color);
+
   void item(ItemStack item, int left, int top);
 
   void text(Font font, String text, int left, int top, int color, boolean hasShadow);

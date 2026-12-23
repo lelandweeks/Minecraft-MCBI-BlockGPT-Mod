@@ -1,46 +1,41 @@
 package ai.mcbi.settings;
 
-import ai.mcbi.account.AccountLink;
-import ai.mcbi.answers.ChatComponents;
-import ai.mcbi.answers.ChatText;
 import ai.mcbi.config.Config;
-import ai.mcbi.config.ConfigState;
 import ai.mcbi.port.ClientGameCalls;
-import ai.mcbi.sync.WorldSync;
+import ai.mcbi.port.TabBar;
+import ai.mcbi.port.TabPage;
+import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 import net.minecraft.client.gui.components.AbstractScrollArea;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.tabs.TabManager;
+import net.minecraft.client.gui.components.tabs.TabNavigationBar;
 import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
-import net.minecraft.client.gui.layouts.LinearLayout;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.FormattedCharSequence;
 
-// Lays out SettingsList. Sizes are in GUI units, the game's scaled pixels.
+// The mod's screen: the Settings, Your world and Portals tabs. Sizes are in GUI units, the game's
+// scaled pixels.
 public final class SettingsScreen extends Screen {
-  // The sizes, spaces and colors below are the settings screen design's.
-  private static final int HEADER_HEIGHT = 28;
+  // The sizes and spaces below are the designs'.
   private static final int FOOTER_HEIGHT = 28;
-  private static final int COLUMN_WIDTH = 340;
-  private static final int ROW_MIN_HEIGHT = 24;
-  private static final int VALUE_BUTTON_WIDTH = 85;
-  private static final int VALUE_BUTTON_HEIGHT = 20;
   private static final int FOOTER_BUTTON_WIDTH = 100;
+  private static final int FOOTER_BUTTON_HEIGHT = 20;
   private static final int FOOTER_BUTTON_GAP = 5;
-  // With the list's own 4 units of top padding, the design's 7.
-  private static final int SPACE_ABOVE_COLUMN = 3;
-  private static final int SPACE_ABOVE_HEADING = 3;
-  private static final int SPACE_BETWEEN_ROWS = 3;
-  private static final int TEXT_TO_BUTTON_GAP = 8;
-  private static final int NAME_TO_DESCRIPTION_GAP = 1;
-  private static final int HEADING_COLOR = 0xFFFFFFA0;
-  private static final int COUNTS_COLOR = 0xFFD8D8D8;
-  private static final int NAME_COLOR = 0xFFFFFFFF;
-  private static final int DESCRIPTION_COLOR = 0xFFB4B4B4;
+  private static final int PAGE_WIDTH = 400;
+  private static final int MESSAGE_WIDTH = 280;
+  private static final int MESSAGE_BUTTON_WIDTH = 130;
+
+  // The height of the game's tab bar, until the bar itself gives it.
+  private static final int TAB_BAR_HEIGHT = 24;
 
   // The game's gap between a row and the scrollbar.
   private static final int SCROLLBAR_GAP = 2;
@@ -56,47 +51,60 @@ public final class SettingsScreen extends Screen {
   private final Optional<Screen> parent;
   private final SettingsDraft draft;
   private final Consumer<Config> save;
-  private final ConfigState config;
-  private final AccountLink account;
-  private final StoredWorldRow storedWorld;
+  private final Settings.Sources sources;
+  private final SettingsTab settingsTab;
+  private final TabLoader loader;
   // When the draft last took the switch. True at first, so an unlinked player's starts off.
   private boolean wasLinked = true;
-  private Optional<ChatText> worldCounts = Optional.empty();
+  private ScreenTab shownTab;
+  private final Map<ScreenTab, TabState> states = new EnumMap<>(ScreenTab.class);
+  private final Map<ScreenTab, SettingsColumn> columns = new EnumMap<>(ScreenTab.class);
   private HeaderAndFooterLayout layout =
-      new HeaderAndFooterLayout(this, HEADER_HEIGHT, FOOTER_HEIGHT);
-  private Optional<SettingsColumn> column = Optional.empty();
+      new HeaderAndFooterLayout(this, TAB_BAR_HEIGHT, FOOTER_HEIGHT);
+  private Optional<TabBar> tabBar = Optional.empty();
+  private Optional<Button> cancel = Optional.empty();
+  private Optional<Button> done = Optional.empty();
 
   // save runs on Done with the changed settings; Cancel and Escape run nothing.
-  public SettingsScreen(
-      Optional<Screen> parent, Config start, Consumer<Config> save, Sources sources) {
+  SettingsScreen(Opening opening, Consumer<Config> save, Settings.Sources sources) {
     super(Component.translatable("mcbi.settings.title"));
-    this.parent = parent;
-    this.draft = new SettingsDraft(start);
+    this.parent = opening.parent();
+    this.draft = new SettingsDraft(opening.start());
+    this.shownTab = opening.tab();
     this.save = save;
-    this.config = sources.config();
-    this.account = sources.account();
-    this.storedWorld = new StoredWorldRow(sources.sync(), sources.account());
+    this.sources = sources;
+    this.settingsTab = new SettingsTab(this, draft, sources);
+    this.loader = new TabLoader(sources);
+    load(shownTab);
   }
 
-  // Rebuilds only while shown; otherwise init picks the counts up.
-  public void showWorldCounts(ChatText counts) {
-    worldCounts = Optional.of(counts);
-    if (ClientGameCalls.screen().equals(Optional.of(this))) {
-      rebuildKeepingScroll();
-    }
+  // start holds the saved settings.
+  record Opening(Optional<Screen> parent, Config start, ScreenTab tab) {}
+
+  void openTab(ScreenTab tab) {
+    tabBar.orElseThrow().widget().selectTab(tab.ordinal(), false);
   }
 
-  public void showAccountChange() {
-    rebuildKeepingScroll();
+  // After the player signed in or out, which can change what the tabs may show.
+  void reload() {
+    states.clear();
+    load(shownTab);
+    refresh();
   }
 
-  public void showSyncChange() {
-    rebuildKeepingScroll();
+  // After the sync's status changed.
+  public void refresh() {
+    rebuildInPlace();
   }
 
   @Override
   public void onClose() {
     ClientGameCalls.setScreen(parent);
+  }
+
+  @Override
+  public boolean keyPressed(KeyEvent event) {
+    return tabBar.orElseThrow().widget().keyPressed(event) || super.keyPressed(event);
   }
 
   // Runs again on every rebuild, so the layout starts empty each time.
@@ -105,36 +113,132 @@ public final class SettingsScreen extends Screen {
     // Linking and unlinking set the switch; Done would save the draft's earlier value over that.
     if (isLinked() != wasLinked) {
       wasLinked = isLinked();
-      draft.takeWorldHistory(config.current().isWorldHistoryOn());
+      draft.takeWorldHistory(sources.config().current().isWorldHistoryOn());
     }
-    layout = new HeaderAndFooterLayout(this, HEADER_HEIGHT, FOOTER_HEIGHT);
-    layout.addTitleHeader(title, font);
-    column = Optional.of(layout.addToContents(buildColumn()));
-    final LinearLayout footer =
-        layout.addToFooter(LinearLayout.horizontal().spacing(FOOTER_BUTTON_GAP));
-    footer.addChild(
-        Button.builder(CommonComponents.GUI_CANCEL, button -> onClose())
-            .width(FOOTER_BUTTON_WIDTH)
-            .build());
-    footer.addChild(
-        Button.builder(CommonComponents.GUI_DONE, button -> saveAndClose())
-            .width(FOOTER_BUTTON_WIDTH)
-            .build());
-    layout.visitWidgets(this::addRenderableWidget);
-    layout.arrangeElements();
-    column.get().updateSize(width, layout);
+    layout = new HeaderAndFooterLayout(this, TAB_BAR_HEIGHT, FOOTER_HEIGHT);
+    final List<TabPage> pages = new ArrayList<>();
+    for (ScreenTab tab : ScreenTab.values()) {
+      final SettingsColumn column = buildColumn(tab);
+      columns.put(tab, column);
+      pages.add(
+          new TabPage(
+              Component.translatable(tab.nameKey()),
+              column,
+              () -> column.updateSize(width, layout)));
+    }
+    final var manager =
+        new TabManager(
+            widget -> addRenderableWidget(widget),
+            widget -> removeWidget(widget),
+            selected -> show(ScreenTab.values()[pages.indexOf(selected)]),
+            left -> {});
+    final TabBar bar = TabBar.create(manager, width, pages);
+    tabBar = Optional.of(bar);
+    addRenderableWidget(bar.widget());
+    layout.setHeaderHeight(bar.bottom());
+    cancel = Optional.of(footerButton(CommonComponents.GUI_CANCEL, this::onClose));
+    done = Optional.of(footerButton(CommonComponents.GUI_DONE, this::saveAndClose));
+    bar.widget().selectTab(shownTab.ordinal(), false);
+    manager.setTabArea(
+        new ScreenRectangle(0, bar.bottom(), width, height - FOOTER_HEIGHT - bar.bottom()));
+    placeFooterButtons();
   }
 
-  // Rebuilt on a resize and on the return from Key Binds; the scroll position is kept.
+  // Rebuilt on a resize and on the return from Key Binds.
   @Override
   protected void repositionElements() {
-    rebuildKeepingScroll();
+    rebuildInPlace();
   }
 
-  private void rebuildKeepingScroll() {
-    final double scroll = column.map(SettingsColumn::scrollAmount).orElse(0.0);
+  // Keeps the scroll position, and the focus on the tab bar, a page or a footer button.
+  private void rebuildInPlace() {
+    final Map<ScreenTab, Double> scrolls = new EnumMap<>(ScreenTab.class);
+    columns.forEach((tab, column) -> scrolls.put(tab, column.scrollAmount()));
+    final boolean isOnTabBar = tabBar.filter(bar -> getFocused() == bar.widget()).isPresent();
+    final boolean isOnPage = getFocused() instanceof PageColumn;
+    final boolean isOnCancel = cancel.filter(button -> getFocused() == button).isPresent();
+    final boolean isOnDone = done.filter(button -> getFocused() == button).isPresent();
     rebuildWidgets();
-    column.ifPresent(shown -> shown.setScrollAmount(scroll));
+    scrolls.forEach((tab, scroll) -> columns.get(tab).setScrollAmount(scroll));
+    if (isOnTabBar) {
+      final TabNavigationBar bar = tabBar.orElseThrow().widget();
+      setFocused(bar);
+      // After the line above, which leaves none of the bar's tabs with the focus.
+      bar.setFocused(bar.children().get(shownTab.ordinal()));
+    } else if (isOnPage) {
+      setFocused(columns.get(shownTab));
+    } else if (isOnCancel) {
+      setFocused(cancel.orElseThrow());
+    } else if (isOnDone) {
+      setFocused(done.orElseThrow());
+    }
+  }
+
+  private void show(ScreenTab tab) {
+    if (tab != shownTab) {
+      shownTab = tab;
+      load(tab);
+    }
+    placeFooterButtons();
+  }
+
+  // Shows what was loaded before until the new state arrives.
+  private void load(ScreenTab tab) {
+    switch (tab) {
+      case SETTINGS -> {}
+      case WORLD -> loader.loadWorld(state -> showState(tab, state));
+      case PORTALS -> loader.loadPortals(state -> showState(tab, state));
+    }
+  }
+
+  // Can come before the screen is shown, whose init then builds the state's widgets. A tab the
+  // player has left loads again when they return to it.
+  private void showState(ScreenTab tab, TabState state) {
+    if (tab != shownTab) {
+      return;
+    }
+    final boolean wasLoading = states.put(tab, state) == null;
+    if (ClientGameCalls.screen().equals(Optional.of(this))) {
+      rebuildInPlace();
+      if (wasLoading) {
+        // The narrator may have read "Loading…" by now, and reads on its own only after an input.
+        triggerImmediateNarration(true);
+      }
+    }
+  }
+
+  private static Button footerButton(Component name, Runnable press) {
+    return Button.builder(name, button -> press.run())
+        .size(FOOTER_BUTTON_WIDTH, FOOTER_BUTTON_HEIGHT)
+        .build();
+  }
+
+  // Only the Settings tab has something to cancel.
+  private void placeFooterButtons() {
+    if (cancel.isEmpty() || done.isEmpty()) {
+      return;
+    }
+    final boolean hasCancel = shownTab == ScreenTab.SETTINGS;
+    // Removing a button takes the focus from it.
+    final boolean isOnDone = getFocused() == done.get();
+    removeWidget(cancel.get());
+    removeWidget(done.get());
+    if (hasCancel) {
+      addRenderableWidget(cancel.get());
+    }
+    addRenderableWidget(done.get());
+    if (isOnDone) {
+      setFocused(done.get());
+    }
+    final int top = height - FOOTER_HEIGHT + (FOOTER_HEIGHT - FOOTER_BUTTON_HEIGHT) / 2;
+    final int bothWidth = 2 * FOOTER_BUTTON_WIDTH + FOOTER_BUTTON_GAP;
+    cancel.get().setPosition((width - bothWidth) / 2, top);
+    done.get()
+        .setPosition(
+            hasCancel
+                ? (width + bothWidth) / 2 - FOOTER_BUTTON_WIDTH
+                : (width - FOOTER_BUTTON_WIDTH) / 2,
+            top);
   }
 
   private void saveAndClose() {
@@ -142,135 +246,88 @@ public final class SettingsScreen extends Screen {
     onClose();
   }
 
-  private SettingsColumn buildColumn() {
-    final int columnWidth = Math.min(COLUMN_WIDTH, width - 2 * COLUMN_SIDE_MARGIN);
-    final var built =
-        new SettingsColumn(
-            minecraft,
-            new SettingsColumn.ColumnSize(
-                width,
-                layout.getContentHeight(),
-                layout.getHeaderHeight(),
-                columnWidth,
-                ROW_MIN_HEIGHT + SPACE_BETWEEN_ROWS));
-    int spaceAboveHeading = SPACE_ABOVE_COLUMN + SPACE_ABOVE_HEADING;
-    for (SettingSection section : isLinked() ? SettingsList.LINKED : SettingsList.NOT_LINKED) {
-      addSection(built, section, columnWidth, spaceAboveHeading);
-      spaceAboveHeading = SPACE_ABOVE_HEADING;
-    }
-    return built;
-  }
-
-  private void addSection(
-      SettingsColumn built, SettingSection section, int columnWidth, int spaceAboveHeading) {
-    addHeading(built, section, columnWidth, spaceAboveHeading);
-    for (SettingRow row : section.rows()) {
-      if (!(row instanceof SettingRow.StoredWorld) || storedWorld.isShown()) {
-        addRow(built, row, columnWidth);
-      }
-    }
-  }
-
   private boolean isLinked() {
-    return account.handle().isPresent();
+    return sources.account().handle().isPresent();
   }
 
-  private void addHeading(
-      SettingsColumn built, SettingSection section, int columnWidth, int spaceAbove) {
-    final List<FormattedCharSequence> heading =
-        font.split(Component.translatable(section.headingKey()), columnWidth);
-    built.addLine(
-        new SettingsColumn.TextLine(
-            font, heading, new SettingsColumn.TextStyle(HEADING_COLOR, true), spaceAbove),
-        spaceAbove + heading.size() * font.lineHeight + SPACE_BETWEEN_ROWS);
-    if (!section.showsWorldCounts() || worldCounts.isEmpty()) {
-      return;
-    }
-    final List<FormattedCharSequence> counts =
-        font.split(ChatComponents.toComponent(worldCounts.get()), columnWidth);
-    built.addLine(
-        new SettingsColumn.TextLine(
-            font, counts, new SettingsColumn.TextStyle(COUNTS_COLOR, false), 0),
-        counts.size() * font.lineHeight + SPACE_BETWEEN_ROWS);
-  }
-
-  private void addRow(SettingsColumn built, SettingRow row, int columnWidth) {
-    final Component name = Component.translatable(row.nameKey());
-    final int textWidth = columnWidth - VALUE_BUTTON_WIDTH - TEXT_TO_BUTTON_GAP;
-    final var text =
-        new SettingsColumn.RowText(
-            font.split(name, textWidth), font.split(description(row), textWidth));
-    final int textHeight =
-        (text.name().size() + text.description().size()) * font.lineHeight
-            + NAME_TO_DESCRIPTION_GAP;
-    final int bodyHeight = Math.max(ROW_MIN_HEIGHT, textHeight);
-    final var style =
-        new SettingsColumn.RowStyle(
-            NAME_COLOR, DESCRIPTION_COLOR, NAME_TO_DESCRIPTION_GAP, bodyHeight);
-    built.addLine(
-        new SettingsColumn.RowLine(font, text, button(row, name), style),
-        bodyHeight + SPACE_BETWEEN_ROWS);
-  }
-
-  private Component description(SettingRow row) {
-    return switch (row) {
-      case SettingRow.Value value ->
-          value.descriptionKey().map(Component::translatable).orElseGet(Component::empty);
-      case SettingRow.Keys keys -> Component.translatable(keys.descriptionKey());
-      case SettingRow.StoredWorld world ->
-          storedWorld.description(config.current().isWorldHistoryOn());
-      case SettingRow.Account accountRow ->
-          account
-              .handle()
-              .map(handle -> Component.translatable(accountRow.signedInDescriptionKey(), handle))
-              .orElseGet(() -> Component.translatable(accountRow.descriptionKey()));
-    };
-  }
-
-  // Narrated with the row's name, since the button shows only the value.
-  private Button button(SettingRow row, Component name) {
-    final ButtonAction action =
-        switch (row) {
-          case SettingRow.Value value -> valueAction(value);
-          case SettingRow.Keys keys ->
-              new ButtonAction(
-                  Component.translatable(keys.buttonKey()),
-                  button ->
-                      ClientGameCalls.setScreen(
-                          Optional.of(new KeyBindsScreen(this, minecraft.options))));
-          case SettingRow.StoredWorld world ->
-              new ButtonAction(storedWorld.buttonText(), button -> storedWorld.press(this));
-          case SettingRow.Account accountRow -> accountAction(accountRow);
+  private SettingsColumn buildColumn(ScreenTab tab) {
+    final int designWidth = tab == ScreenTab.SETTINGS ? SettingsTab.COLUMN_WIDTH : PAGE_WIDTH;
+    final int columnWidth = Math.min(designWidth, width - 2 * COLUMN_SIDE_MARGIN);
+    final var size =
+        new SettingsColumn.ColumnSize(
+            width,
+            layout.getContentHeight(),
+            layout.getHeaderHeight(),
+            columnWidth,
+            SettingsTab.SCROLL_STEP_HEIGHT);
+    final TabState state = states.getOrDefault(tab, new TabState.Loading());
+    final SettingsColumn column =
+        switch (state) {
+          default -> new SettingsColumn(minecraft, size);
         };
-    return Button.builder(action.message(), action.onPress())
-        .size(VALUE_BUTTON_WIDTH, VALUE_BUTTON_HEIGHT)
-        .createNarration(message -> CommonComponents.optionNameValue(name, message.get()))
-        .build();
-  }
-
-  private record ButtonAction(Component message, Button.OnPress onPress) {}
-
-  private ButtonAction accountAction(SettingRow.Account row) {
-    if (isLinked()) {
-      return new ButtonAction(
-          Component.translatable(row.signedInButtonKey()), button -> account.signOut());
+    if (tab == ScreenTab.SETTINGS) {
+      settingsTab.fill(column, font, columnWidth);
+      return column;
     }
-    return new ButtonAction(
-        Component.translatable(row.buttonKey()), button -> account.signInFromSettings());
+    switch (state) {
+      case TabState.Loading loading ->
+          addMessage(column, Component.translatable("mcbi.tab.loading"));
+      case TabState.Message message -> addMessage(column, message.text());
+      case TabState.MemoryOff off -> addMemoryOff(column, off);
+    }
+    return column;
   }
 
-  private ButtonAction valueAction(SettingRow.Value row) {
-    return new ButtonAction(
-        valueText(row),
-        button -> {
-          draft.press(row);
-          button.setMessage(valueText(row));
-        });
+  private void addMemoryOff(SettingsColumn column, TabState.MemoryOff off) {
+    final Component title = Component.translatable("mcbi.tab.memory_off.title");
+    final Component text = Component.translatable("mcbi.tab.memory_off");
+    final Optional<Component> note =
+        off.hasMemory()
+            ? Optional.empty()
+            : Optional.of(Component.translatable("mcbi.tab.memory_off.note"));
+    column.setMessage(PageText.join(Stream.concat(Stream.of(title, text), note.stream()).toList()));
+    final Button turnOn =
+        Button.builder(
+                Component.translatable("mcbi.tab.memory_off.turn_on"), button -> turnOnMemory())
+            .width(MESSAGE_BUTTON_WIDTH)
+            .build();
+    addLine(
+        column,
+        new MessageLine.Message(
+            Optional.of(message(title)),
+            message(text),
+            Optional.of(turnOn),
+            note.map(this::message)));
   }
 
-  private Component valueText(SettingRow.Value row) {
-    return Component.translatable(row.valueKey().apply(draft.current()));
+  // Saved at once. Every other changed setting stays unsaved.
+  private void turnOnMemory() {
+    save.accept(sources.config().current().withJournalEnabled(true));
+    draft.takeJournalEnabled();
+    states.clear();
+    load(shownTab);
+    // On a later task, since the press comes from a button of the column this replaces.
+    minecraft.schedule(this::rebuildInPlace);
   }
 
-  public record Sources(ConfigState config, AccountLink account, WorldSync sync) {}
+  private void addMessage(SettingsColumn column, Component text) {
+    addMessage(column, Optional.empty(), text);
+  }
+
+  private void addMessage(SettingsColumn column, Optional<Component> title, Component text) {
+    column.setMessage(PageText.join(Stream.concat(title.stream(), Stream.of(text)).toList()));
+    addLine(
+        column,
+        new MessageLine.Message(
+            title.map(this::message), message(text), Optional.empty(), Optional.empty()));
+  }
+
+  private void addLine(SettingsColumn column, MessageLine.Message message) {
+    final var line = new MessageLine(message, layout.getContentHeight());
+    column.addLine(line, line.height());
+  }
+
+  private WrappedText message(Component text) {
+    return WrappedText.of(font, text, Math.min(MESSAGE_WIDTH, width - 2 * COLUMN_SIDE_MARGIN));
+  }
 }

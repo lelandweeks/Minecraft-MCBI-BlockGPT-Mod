@@ -19,6 +19,11 @@ public final class SettingsDraft {
     current = row.press().apply(current);
   }
 
+  // World memory was turned on outside the draft, and saved.
+  public void takeJournalEnabled() {
+    current = current.withJournalEnabled(true);
+  }
+
   // The switch changes outside the screen when the player links or unlinks while it is open.
   public void takeWorldHistory(boolean isOn) {
     current = current.withWorldHistoryOn(isOn);
