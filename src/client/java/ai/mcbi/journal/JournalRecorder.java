@@ -122,6 +122,11 @@ public final class JournalRecorder {
         (minecraft, screen, width, height) -> screenOpened(minecraft, screen));
   }
 
+  // How long the game was paused in the session being played. Client thread only.
+  public int pausedSeconds() {
+    return pauseTimer.wholeSeconds();
+  }
+
   // A proxy switching servers sends JOIN without DISCONNECT, so the session before ends here.
   private void join(Minecraft minecraft) {
     endSession();

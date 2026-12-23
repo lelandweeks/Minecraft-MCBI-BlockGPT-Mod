@@ -49,20 +49,20 @@ public final class JournalFile {
           "villager_seen",
           "villager_gone");
 
-  private static final String CHUNK_LOADED = "chunk_loaded";
-  private static final String STRUCTURE_SEEN = "structure_seen";
-  private static final String STRUCTURE_LOCATED = "structure_located";
-  private static final String DEATH = "death";
-  private static final String PORTAL_TRIP = "portal_trip";
+  static final String CHUNK_LOADED = "chunk_loaded";
+  static final String STRUCTURE_SEEN = "structure_seen";
+  static final String STRUCTURE_LOCATED = "structure_located";
+  static final String DEATH = "death";
+  static final String PORTAL_TRIP = "portal_trip";
   private static final String CONTAINER_SEEN = "container_seen";
   private static final String CONTAINER_GONE = "container_gone";
-  private static final String ENDER_CHEST_SEEN = "ender_chest_seen";
+  static final String ENDER_CHEST_SEEN = "ender_chest_seen";
   private static final String CHUNK_TIME = "chunk_time";
-  private static final String WORLD = "world";
+  static final String WORLD = "world";
   private static final String TRAIL = "trail";
   private static final String FAVORITE_PLACE = "favorite_place";
-  private static final String SESSION_START = "session_start";
-  private static final String SESSION_END = "session_end";
+  static final String SESSION_START = "session_start";
+  static final String SESSION_END = "session_end";
   private static final String VILLAGER_TRADES = "villager_trades";
   private static final String VILLAGER_SEEN = "villager_seen";
   private static final String VILLAGER_GONE = "villager_gone";
@@ -908,7 +908,7 @@ public final class JournalFile {
     return value.getAsJsonObject();
   }
 
-  private static String string(JsonObject object, String name) {
+  static String string(JsonObject object, String name) {
     return asString(object.get(name), name);
   }
 
@@ -949,7 +949,7 @@ public final class JournalFile {
     return (int) number;
   }
 
-  private static Instant instant(JsonObject object, String name) {
+  static Instant instant(JsonObject object, String name) {
     try {
       return Instant.parse(string(object, name));
     } catch (DateTimeParseException exception) {

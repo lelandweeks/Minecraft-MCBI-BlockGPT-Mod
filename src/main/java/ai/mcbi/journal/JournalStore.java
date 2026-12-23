@@ -2,6 +2,7 @@ package ai.mcbi.journal;
 
 import ai.mcbi.Mcbi;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
@@ -176,6 +177,24 @@ public final class JournalStore {
     write();
     scheduleWrite();
     return unwritten.isEmpty() ? Optional.of(ownLines) : Optional.empty();
+  }
+
+  // Every session in the open journal's log, which alone holds them. Empty when the log could not
+  // be read or holds no session of this computer. Journal thread only, while a journal is open.
+  public Optional<PlayedSessions> sessions() {
+    write();
+    final OpenJournal journal = open.orElseThrow();
+    final String thisDevice = journal.journal().world().map(WorldRecord::deviceId).orElse("");
+    // A copy of a world keeps the computers its lines came with, so each session stays whole.
+    final var origin = new LogOrigin(thisDevice, thisDevice, 0, "");
+    final var reader = new SessionReader();
+    try {
+      EventLog.read(journal.folder().resolve(EVENTS_FILE), 0, origin, reader::accept);
+    } catch (IOException | JsonParseException exception) {
+      Mcbi.LOGGER.warn("Could not read the journal {}: {}", journal.folder(), exception.toString());
+      return Optional.empty();
+    }
+    return reader.sessions(thisDevice);
   }
 
   // As Journal.containerPlaces for the open journal, empty while none is open.

@@ -8,9 +8,11 @@ import ai.mcbi.config.ConfigState;
 import ai.mcbi.journal.Death;
 import ai.mcbi.journal.Journal;
 import ai.mcbi.journal.JournalCommand;
+import ai.mcbi.journal.JournalRecorder;
 import ai.mcbi.journal.JournalStore;
 import ai.mcbi.journal.OpenJournal;
 import ai.mcbi.journal.Place;
+import ai.mcbi.journal.PlayedSessions;
 import ai.mcbi.places.PlaceNaming;
 import ai.mcbi.port.ClientGameCalls;
 import ai.mcbi.structures.StructureKind;
@@ -28,6 +30,7 @@ import net.minecraft.network.chat.Component;
 // Every method runs on the client thread.
 public final class WorldAnswers {
   private final JournalStore store;
+  private final JournalRecorder recorder;
   private final ConfigState config;
   private final StructureNames names;
   private final FeatureAccess access;
@@ -37,6 +40,7 @@ public final class WorldAnswers {
 
   public WorldAnswers(Sources sources) {
     this.store = sources.store();
+    this.recorder = sources.recorder();
     this.config = sources.config();
     this.names = sources.names();
     this.access = sources.access();
@@ -47,6 +51,7 @@ public final class WorldAnswers {
 
   public record Sources(
       JournalStore store,
+      JournalRecorder recorder,
       ConfigState config,
       StructureNames names,
       FeatureAccess access,
@@ -72,8 +77,8 @@ public final class WorldAnswers {
       case WorldAction.LeastExplored least -> showLeastExplored();
       case WorldAction.NearestBiome nearest -> showNearestBiome(nearest.biome());
       case WorldAction.FindTrade find -> showTrades(find.wanted());
-      case WorldAction.CurrentSession current -> say(updateTheMod());
-      case WorldAction.LastSession last -> say(updateTheMod());
+      case WorldAction.CurrentSession current -> showCurrentSession();
+      case WorldAction.LastSession last -> showLastSession();
       case WorldAction.ListPortals portals -> say(updateTheMod());
       case WorldAction.SignIn signIn -> account.signIn();
       case WorldAction.SignOut signOut -> account.signOut();
@@ -146,6 +151,25 @@ public final class WorldAnswers {
     final Place player = playerPlace();
     answer(
         open -> TradesAnswer.describe(open.journal().villagers(), wanted, player, Instant.now()));
+  }
+
+  private void showCurrentSession() {
+    final int pausedSeconds = recorder.pausedSeconds();
+    answerSessions(sessions ->
+        SessionAnswer.describeCurrent(
+            sessions.current().until(Instant.now(), pausedSeconds), names));
+  }
+
+  private void showLastSession() {
+    answerSessions(sessions -> SessionAnswer.describeLast(sessions.last(), names, Instant.now()));
+  }
+
+  private void answerSessions(Function<PlayedSessions, List<ChatText>> lines) {
+    answer(open ->
+        store
+            .sessions()
+            .map(lines)
+            .orElseGet(() -> List.of(new ChatText.Translated("mcbi.answers.session.unreadable"))));
   }
 
   private void showNearest(String groupKey) {

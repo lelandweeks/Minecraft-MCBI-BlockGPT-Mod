@@ -64,7 +64,9 @@ public final class McbiClient implements ClientModInitializer {
     final var account = new AccountLink(accountClient, accountState, config);
     account.register();
     final var history = new WorldHistory(accountState, config);
-    new JournalRecorder(journal, items, gameFolder().resolve("journal"), config).register();
+    final var recorder =
+        new JournalRecorder(journal, items, gameFolder().resolve("journal"), config);
+    recorder.register();
     final var sync = new WorldSync(journal, new SyncClient(site, headers, account::tokenRefused));
     sync.register();
     history.register(sync::allow);
@@ -82,7 +84,7 @@ public final class McbiClient implements ClientModInitializer {
     final var worldAnswers =
         new WorldAnswers(
             new WorldAnswers.Sources(
-                journal, config, names, access, journalCommand, placeNaming, account));
+                journal, recorder, config, names, access, journalCommand, placeNaming, account));
     final var settings = new Settings(new Settings.Sources(config, journal, account, sync), keys);
     settings.register();
     new McbiCommand(

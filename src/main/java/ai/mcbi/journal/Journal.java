@@ -54,8 +54,8 @@ public final class Journal {
       case EnderChestContents contents -> putEnderChest(contents);
       case ChunkTime time -> addSeconds(time.chunkSeconds());
       case WorldRecord changed -> putWorld(changed);
-      // Kept only in the log: no answer reads the trail or the sessions, and they grow for as long
-      // as the world is played.
+      // Kept only in the log, since they grow for as long as the world is played. SessionReader
+      // reads the sessions there, and no answer reads the trail.
       case TrailPoint point -> true;
       case SessionStart start -> true;
       case SessionEnd end -> true;
@@ -226,9 +226,7 @@ public final class Journal {
   // A structure keeps the time it was first seen. An End City recorded without ship information
   // takes it from the next sighting that has it.
   private boolean addStructure(StructureSighting sighting) {
-    final var key =
-        new StructureKey(
-            sighting.id(), sighting.dimension(), sighting.startChunkX(), sighting.startChunkZ());
+    final StructureKey key = StructureKey.of(sighting);
     final StructureSighting recorded = structures.get(key);
     if (recorded == null) {
       structures.put(key, sighting);
@@ -356,8 +354,6 @@ public final class Journal {
     namedPlaces.put(place.chunk(), place);
     return true;
   }
-
-  private record StructureKey(String id, String dimension, int startChunkX, int startChunkZ) {}
 
   private record LocatedKey(String id, String dimension, int x, int z) {}
 }
