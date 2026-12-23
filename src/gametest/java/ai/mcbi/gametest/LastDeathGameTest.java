@@ -19,6 +19,9 @@ public final class LastDeathGameTest implements FabricClientGameTest {
   // while the player was dead.
   private static final int BLOCKS_FROM_SPAWN = 40;
 
+  // An item lasts 5 minutes, and each death here is asked about within the first.
+  private static final String ITEM_TIME = "(5 min 0|4 min \\d+) s";
+
   // Chosen: one second for the server's changes to take hold.
   private static final int SETTLE_TICKS = 20;
 
@@ -41,9 +44,8 @@ public final class LastDeathGameTest implements FabricClientGameTest {
       respawn(context);
       final String place = PlayerText.position(died.getX(), died.getY(), died.getZ());
       final String overworld = PlayerText.of("mcbi.dimension.overworld");
-      final Pattern itemsLeft =
-          PlayerText.matching("mcbi.answers.items.disappearing", "4 min \\d+ s");
-      player.waitForLineMatching(
+      final Pattern itemsLeft = PlayerText.matching("mcbi.answers.items.disappearing", ITEM_TIME);
+      final Pattern deathLine =
           Pattern.compile(
               PlayerText.matching(
                       "mcbi.answers.died.here",
@@ -51,7 +53,8 @@ public final class LastDeathGameTest implements FabricClientGameTest {
                       Pattern.quote(overworld),
                       "\\d+ blocks?")
                   + " "
-                  + itemsLeft));
+                  + itemsLeft);
+      player.waitForLineMatching(deathLine);
       player.takeScreenshot("death-line");
 
       final Pattern where =
@@ -74,6 +77,7 @@ public final class LastDeathGameTest implements FabricClientGameTest {
       player.holdOnCursor(Items.DIAMOND);
       player.runAsServer("kill @a");
       respawn(context);
+      player.waitForLineMatching(deathLine);
       player.type("/mcbi where did I last die");
       player.waitForChatMatching(List.of(asking, where, cause, itemsLeft));
     }
