@@ -66,7 +66,7 @@ Every line has these fields, followed by the fields of its type:
 | `container_placed` | `place`, `other_half` and `block` | The player places a container's block. `other_half` only when it is a chest that joined another. |
 | `container_filled` | `places` | The player puts an item into a container that has a place not recorded as filled. |
 | `container_gone` | `places` | A recorded container's block is seen to be gone. `places` are its record's places, or the one place of a `container_placed` or `container_filled` line. |
-| `ender_chest_seen` | `items` | The player closes their ender chest and its contents differ from its record, or its record is from an earlier day in UTC. |
+| `ender_chest_seen` | `items`, and `sent_items` or `complete` | The player closes their ender chest and its contents differ from its record, or its record is from an earlier day in UTC or from another computer. Also when the world is opened and its record has neither `sent_items` nor `complete`: the same `time` and `items` again, with `sent_items`. See [Items](#items). |
 | `world` | `world_id`, `name`, `kind`, `game_version`, `seed` in single-player, and `device_id` | The world is opened and one of these differs from the last `world` line. |
 | `trail` | `place` | The player joins the world, is 8 blocks or more in a straight line from the last `trail` line's place, changes dimension, or is moved by the server, as in a teleport. |
 | `favorite_place` | `dimension`, `x`, `z`, `name`, `kind` | BlockGPT names a favorite place. `x` and `z` are the chunk the place had the most time in. |
@@ -90,7 +90,7 @@ Every line has these fields, followed by the fields of its type:
 | `deaths` | list | Every `death`. |
 | `portal_trips` | list | Every `portal_trip`. |
 | `containers` | list | The current `container_seen` record of each container. |
-| `ender_chest` | object | The latest `ender_chest_seen` record. Missing until the player opens one. |
+| `ender_chest` | object | The `ender_chest_seen` record with the newest `time`, from any computer. Missing until the player opens one. |
 | `chunk_seconds` | list | The total `seconds` spent in each chunk, one chunk time object per chunk. |
 | `favorite_places` | list | The latest `favorite_place` of each chunk. |
 | `villager_trades` | list | The latest `villager_trades` of each `villager_id`. |
@@ -122,6 +122,8 @@ Fields, and `filled_containers`, a list of places.
 | `place` on a `container_placed` line | place | Where the placed block stands. |
 | `other_half` | place | The chest the placed one joined into a double chest. |
 | `items` | list of item | What the container held when the player closed it. |
+| `sent_items` | list of sent item | On an `ender_chest_seen` line this computer recorded, its `items` in the form mcbi.ai is sent. Missing on a line from version 0.2.0 of the mod. |
+| `complete` | boolean | Always `false`, on an `ender_chest_seen` line another computer recorded: its `items` are sent items, not items in the game's format. |
 | `paused_seconds` | integer | How long the game was paused in the session, in whole seconds. Always 0 on a server, and in a world while it is open to LAN. |
 | `villager_id` | string | The villager's UUID. |
 | `profession` | string | The villager's profession id, such as `minecraft:librarian`. |
@@ -175,8 +177,8 @@ nether portal, moves into or out of the Nether alive.
 
 A session runs from a `session_start` line to the next `session_end` line of the same computer. A
 session that ended in a crash has no `session_end`. Read as its end the time of the last line that
-computer recorded before its next `session_start`, other than a `world` line, which can be written
-just before the `session_start` of the next session.
+computer recorded before its next `session_start`, other than a `world` or `ender_chest_seen` line,
+which can be written just before the `session_start` of the next session.
 
 Time counts as paused while the game itself stops: in single-player, not open to LAN, with a screen
 that pauses it, such as the pause menu.
@@ -278,6 +280,23 @@ The format changes between game versions, and `data_version` says which one wrot
 upgrades items from an older data version through the game's data fixer, and keeps items from a
 newer one as they are.
 
+A sent item is everything mcbi.ai is sent about an item in the ender chest, in the backup and with a
+question:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | string | The item id. An item whose id is not in the game's `namespace:path` form is left out. |
+| `count` | integer | How many. |
+| `enchantments` | list | The `id` and `level` of each enchantment on the item or stored in an enchanted book, in id order. Missing when there are none. |
+| `potion` | string | The potion's id. Missing on an item without one. |
+| `contents` | list of sent item | What a shulker box or bundle holds, added up by kind, with what the boxes and bundles inside it hold in the same list. Its items have no `contents`. Missing when it holds nothing. |
+
+```json
+{ "id": "minecraft:shulker_box", "count": 1, "contents": [{ "id": "minecraft:gold_ingot", "count": 640 }] }
+```
+
+Sent items are never upgraded or read as items in the game's format.
+
 ## Place names
 
 A `favorite_place` line holds a name BlockGPT suggested. `place_names.json` holds `schema_version`,
@@ -317,12 +336,16 @@ the ones already sent. A world marked deleted stays so until the player lets it 
 
 The mod sends lines of the types `chunk_loaded`, `structure_seen`, `structure_located`, `death`,
 `portal_trip`, `chunk_time`, `trail`, `favorite_place`, `session_start`, `session_end` and
-`villager_trades`, as they are in the log, and only those this computer recorded. It never sends
-`container_seen`, `container_placed`, `container_filled`, `container_gone` or `ender_chest_seen`.
+`villager_trades`, as they are in the log, and only those this computer recorded. It also sends its
+`ender_chest_seen` lines that have `sent_items`, which go as the line's `items`, and in a copied
+world those with `complete` from before the copy, which go without it. It never sends
+`container_seen`, `container_placed`, `container_filled` or `container_gone`.
 Lines from other computers are added to the log with the `device_id` of the computer that recorded
-them. A line the log already holds from that computer is not added again.
+them. A line the log already holds from that computer is not added again, nor is an
+`ender_chest_seen` line older than the record.
 
-A line sent is numbered by how many this computer sent before it. mcbi.ai answers with the number it
+A line sent is numbered by how many this computer sent before it. An `ender_chest_seen` line without
+`sent_items` or `complete` was never sent, so it has no number. mcbi.ai answers with the number it
 holds, and the mod goes on from there. A 0 where there were some means the world was deleted. Any
 other number the mod's own sends do not explain starts the sync over.
 
