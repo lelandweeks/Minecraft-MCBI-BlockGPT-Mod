@@ -39,6 +39,10 @@ public final class JournalStore {
   // Chosen: longer than reading a small file takes, and short enough not to hold up a sign-in.
   private static final Duration DEVICE_ID_WAIT = Duration.ofSeconds(5);
 
+  // Chosen: longer than reading a large journal takes as a world opens, and short enough not to
+  // hold up a question.
+  private static final Duration ENDER_CHEST_WAIT = Duration.ofSeconds(5);
+
   private static final byte LINE_BREAK = '\n';
 
   private final ItemVersions items;
@@ -167,6 +171,13 @@ public final class JournalStore {
   // As Journal.containerPlaces for the open journal, empty while none is open.
   public List<List<Place>> containerPlaces() {
     return containerPlaces;
+  }
+
+  // The open journal's record of the ender chest. Empty when there is none, or when the journal
+  // thread is busy for too long.
+  public CompletableFuture<Optional<EnderChestContents>> enderChest() {
+    return ask(() -> open.flatMap(journal -> journal.journal().enderChest()))
+        .completeOnTimeout(Optional.empty(), ENDER_CHEST_WAIT.toMillis(), TimeUnit.MILLISECONDS);
   }
 
   // The reply runs on the journal thread.

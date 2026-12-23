@@ -69,6 +69,11 @@ public final class ContainerScreens {
         && BLOCKS_BY_SCREEN.values().stream().anyMatch(blocks -> blocks.contains(blockId));
   }
 
+  // Of any color. A shulker box's item has its block's id.
+  static boolean isShulkerBox(String id) {
+    return fits("minecraft:shulker_box", id);
+  }
+
   private static Set<String> ids(List<String> prefixes, String name) {
     return Set.copyOf(prefixes.stream().map(prefix -> "minecraft:" + prefix + name).toList());
   }

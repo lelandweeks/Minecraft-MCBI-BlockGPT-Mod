@@ -464,7 +464,7 @@ public final class JournalFile {
     final JsonObject object = new JsonObject();
     object.add("costs", arrayOf(offer.costs(), JournalFile::tradeItem));
     object.add("gives", tradeItem(offer.gives()));
-    object.add("enchantments", arrayOf(offer.enchantments(), JournalFile::tradeEnchantment));
+    object.add("enchantments", arrayOf(offer.enchantments(), TradeEnchantment::toJson));
     object.addProperty("uses", offer.uses());
     object.addProperty("max_uses", offer.maxUses());
     object.addProperty("sold_out", offer.isSoldOut());
@@ -475,13 +475,6 @@ public final class JournalFile {
     final JsonObject object = new JsonObject();
     object.addProperty("id", item.id());
     object.addProperty("count", item.count());
-    return object;
-  }
-
-  private static JsonObject tradeEnchantment(TradeEnchantment enchantment) {
-    final JsonObject object = new JsonObject();
-    object.addProperty("id", enchantment.id());
-    object.addProperty("level", enchantment.level());
     return object;
   }
 

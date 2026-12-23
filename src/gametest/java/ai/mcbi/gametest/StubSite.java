@@ -44,6 +44,7 @@ final class StubSite implements AutoCloseable {
 
   private final HttpServer server;
   private final List<StubQuestion> questions = new CopyOnWriteArrayList<>();
+  private final List<JsonObject> questionContexts = new CopyOnWriteArrayList<>();
   private final List<JsonObject> syncedLines = new CopyOnWriteArrayList<>();
   private final List<String> unlinkedTokens = new CopyOnWriteArrayList<>();
   private volatile StubReply answer = StubAnswers.WITHOUT_PICTURES;
@@ -77,6 +78,11 @@ final class StubSite implements AutoCloseable {
 
   List<StubQuestion> questions() {
     return List.copyOf(questions);
+  }
+
+  // The details sent with each question, oldest first.
+  List<JsonObject> questionContexts() {
+    return List.copyOf(questionContexts);
   }
 
   // The world memory lines the mod has sent, oldest first.
@@ -133,7 +139,9 @@ final class StubSite implements AutoCloseable {
   }
 
   private StubReply answerQuestion(String body, Optional<String> authorization) {
-    questions.add(new StubQuestion(parse(body).get("question").getAsString(), authorization));
+    final JsonObject request = parse(body);
+    questions.add(new StubQuestion(request.get("question").getAsString(), authorization));
+    questionContexts.add(request.getAsJsonObject("context"));
     return answer;
   }
 

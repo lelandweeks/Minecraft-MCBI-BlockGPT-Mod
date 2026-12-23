@@ -1,6 +1,8 @@
 package ai.mcbi.ask;
 
 import ai.mcbi.account.AccountLink;
+import ai.mcbi.journal.EnderChestContents;
+import ai.mcbi.journal.JournalStore;
 import ai.mcbi.net.Site;
 import ai.mcbi.port.ClientGameCalls;
 import ai.mcbi.share.PlayerDetails;
@@ -9,6 +11,7 @@ import com.mojang.brigadier.Command;
 import java.net.URI;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.ChatFormatting;
@@ -22,20 +25,12 @@ public final class AskCommand {
   private static final Duration ONE_MINUTE = Duration.ofMinutes(1);
   private static final long SECONDS_PER_MINUTE = 60;
 
-  private final OracleClient oracle;
-  private final Site site;
-  // Runs on the client thread.
-  private final Consumer<WorldAction> worldActions;
-  private final AccountLink account;
+  private final Sources sources;
   // Read and written on the client thread only.
   private boolean isAsking;
 
-  public AskCommand(
-      OracleClient oracle, Site site, Consumer<WorldAction> worldActions, AccountLink account) {
-    this.oracle = oracle;
-    this.site = site;
-    this.worldActions = worldActions;
-    this.account = account;
+  public AskCommand(Sources sources) {
+    this.sources = sources;
   }
 
   public int ask(FabricClientCommandSource source, String question) {
@@ -52,17 +47,20 @@ public final class AskCommand {
           Component.translatable(Failure.TOO_LONG.langKey(), OracleClient.QUESTION_MAX_CHARS));
       return 0;
     }
-    final WorldDetails details = PlayerDetails.read(source.getPlayer());
-    final Optional<String> token = account.token();
+    final WorldDetails playerDetails = PlayerDetails.read(source.getPlayer());
+    final CompletableFuture<Optional<EnderChestContents>> enderChest =
+        sources.journal().enderChest();
+    final Optional<String> token = sources.account().token();
     isAsking = true;
     source.sendFeedback(Component.translatable("mcbi.ask.asking").withStyle(ChatFormatting.GRAY));
     Thread.ofVirtual()
         .name("mcbi-ask")
         .start(() -> {
+          final WorldDetails details = playerDetails.withEnderChest(enderChest.join());
           final AskOutcome outcome =
               token.isPresent()
-                  ? oracle.askWhole(question, details, token.get())
-                  : oracle.askFirstParagraph(question, details);
+                  ? sources.oracle().askWhole(question, details, token.get())
+                  : sources.oracle().askFirstParagraph(question, details);
           Minecraft.getInstance().execute(() -> show(question, outcome));
         });
     return Command.SINGLE_SUCCESS;
@@ -85,14 +83,14 @@ public final class AskCommand {
           ClientGameCalls.showInChat(fullAnswerLink(answerUri(question, answered.answerId())));
         }
       }
-      case AskOutcome.Acted acted -> worldActions.accept(acted.action());
+      case AskOutcome.Acted acted -> sources.worldActions().accept(acted.action());
       case AskOutcome.Failed failed ->
           ClientGameCalls.showInChat(failureMessage(failed).withStyle(ChatFormatting.RED));
     }
   }
 
   private URI answerUri(String question, Optional<String> answerId) {
-    return answerId.map(site::answerUri).orElseGet(() -> site.askUri(question));
+    return answerId.map(sources.site()::answerUri).orElseGet(() -> sources.site().askUri(question));
   }
 
   private static Component fullAnswerLink(URI uri) {
@@ -117,4 +115,12 @@ public final class AskCommand {
     final long minutes = Math.ceilDiv(retryAfter.toSeconds(), SECONDS_PER_MINUTE);
     return Component.translatable("mcbi.ask.failure.rate_limited_minutes", minutes);
   }
+
+  // worldActions runs on the client thread.
+  public record Sources(
+      OracleClient oracle,
+      Site site,
+      Consumer<WorldAction> worldActions,
+      AccountLink account,
+      JournalStore journal) {}
 }

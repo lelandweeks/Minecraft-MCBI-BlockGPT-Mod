@@ -16,7 +16,7 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 public final class PlayerDetails {
   private PlayerDetails() {}
 
-  // Client thread only.
+  // Without the ender chest, which only the journal's thread knows. Client thread only.
   public static WorldDetails read(LocalPlayer player) {
     final Level level = player.level();
     return new WorldDetails(
@@ -25,7 +25,8 @@ public final class PlayerDetails {
         player.blockPosition(),
         biome(level, player.blockPosition()),
         ItemCounts.itemId(player.getMainHandItem()),
-        ItemCounts.addUp(stacks(player.getInventory())));
+        ItemCounts.addUp(stacks(player.getInventory())),
+        Optional.empty());
   }
 
   // Sent in place of the dimension's own id, which on some servers is the world's name.

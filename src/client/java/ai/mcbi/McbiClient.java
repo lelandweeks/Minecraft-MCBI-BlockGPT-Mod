@@ -87,10 +87,12 @@ public final class McbiClient implements ClientModInitializer {
     new McbiCommand(
             new McbiCommand.Targets(
                 new AskCommand(
-                    new OracleClient(site, headers, account::tokenRefused),
-                    site,
-                    worldAnswers::run,
-                    account),
+                    new AskCommand.Sources(
+                        new OracleClient(site, headers, account::tokenRefused),
+                        site,
+                        worldAnswers::run,
+                        account,
+                        journal)),
                 journalCommand,
                 worldAnswers,
                 settings,
