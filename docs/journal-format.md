@@ -66,7 +66,7 @@ Every line has these fields, followed by the fields of its type:
 | `container_placed` | `place`, `other_half` and `block` | The player places a container's block. `other_half` only when it is a chest that joined another. |
 | `container_filled` | `places` | The player puts an item into a container that has a place not recorded as filled. |
 | `container_gone` | `places` | A recorded container's block is seen to be gone. `places` are its record's places, or the one place of a `container_placed` or `container_filled` line. |
-| `ender_chest_seen` | `items` | The player closes their ender chest and its contents differ from its record. |
+| `ender_chest_seen` | `items` | The player closes their ender chest and its contents differ from its record, or its record is from an earlier day in UTC. |
 | `world` | `world_id`, `name`, `kind`, `game_version`, `seed` in single-player, and `device_id` | The world is opened and one of these differs from the last `world` line. |
 | `trail` | `place` | The player joins the world, is 8 blocks or more in a straight line from the last `trail` line's place, changes dimension, or is moved by the server, as in a teleport. |
 | `favorite_place` | `dimension`, `x`, `z`, `name`, `kind` | BlockGPT names a favorite place. `x` and `z` are the chunk the place had the most time in. |

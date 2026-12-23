@@ -237,6 +237,20 @@ class JournalTest {
     assertEquals(0, journal.counts().containers());
   }
 
+  @Test
+  void anUnchangedEnderChestIsRecordedAgainOnALaterDay() {
+    final Instant evening = Instant.parse("2026-12-13T23:59:00Z");
+    final Instant midnight = Instant.parse("2026-12-14T00:00:00Z");
+    final List<StoredItem> items = List.of(item("stone"));
+    final var journal = new Journal();
+    journal.apply(new EnderChestContents(Instant.parse("2026-12-13T00:00:00Z"), items));
+
+    assertFalse(journal.apply(new EnderChestContents(evening, items)));
+    assertTrue(journal.apply(new EnderChestContents(midnight, items)));
+
+    assertEquals(Optional.of(new EnderChestContents(midnight, items)), journal.enderChest());
+  }
+
   private static ChunkLoaded chunk(Instant time) {
     return new ChunkLoaded(time, "minecraft:overworld", 0, 0, List.of("minecraft:plains"));
   }

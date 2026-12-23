@@ -237,8 +237,14 @@ public final class Journal {
     return true;
   }
 
+  // Contents equal to the current record are logged again on a later day, so the record's date is
+  // always the day the chest was last opened.
   private boolean putEnderChest(EnderChestContents contents) {
-    if (enderChest.isPresent() && enderChest.get().items().equals(contents.items())) {
+    final boolean isRepeat =
+        enderChest.isPresent()
+            && enderChest.get().items().equals(contents.items())
+            && !contents.day().isAfter(enderChest.get().day());
+    if (isRepeat) {
       return false;
     }
     enderChest = Optional.of(contents);
