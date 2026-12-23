@@ -1,6 +1,7 @@
 package ai.mcbi.journal;
 
 import ai.mcbi.Mcbi;
+import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
@@ -103,7 +104,12 @@ public final class JournalStore {
       closeOpenJournal();
       load(world.journalFolder());
       if (open.isPresent()) {
-        recordWorld(world);
+        final Optional<WorldRecord> record = recordWorld(world);
+        recordUnsentEnderChest();
+        // The sync reads the log at once, and the record says whose the lines before it are.
+        write();
+        record.ifPresent(opened ->
+            listeners.forEach(listener -> listener.opened(world.journalFolder(), opened)));
       }
     });
   }
@@ -249,21 +255,31 @@ public final class JournalStore {
   }
 
   // Runs before any other event of the visit, so the world's record comes before every line this
-  // computer writes.
-  private void recordWorld(WorldToOpen world) {
+  // computer writes. Empty when the world could not be given an id.
+  private Optional<WorldRecord> recordWorld(WorldToOpen world) {
     final Optional<String> deviceId = readDeviceId();
     final Optional<String> worldId = worldIds.worldId(world.source());
     if (deviceId.isEmpty() || worldId.isEmpty()) {
-      return;
+      return Optional.empty();
     }
     final WorldInfo info =
         new WorldInfo(
             worldId.get(), kind(world.source()), world.name(), world.gameVersion(), seed(world));
     final var changed = new WorldRecord(Instant.now(), deviceId.get(), info);
     recordNow(changed);
-    // The sync reads the log at once, and the record says whose the lines before it are.
-    write();
-    listeners.forEach(listener -> listener.opened(world.journalFolder(), changed));
+    return Optional.of(changed);
+  }
+
+  // The sync does not count ender chest lines from 0.2.0, so the latest one is added to the end of
+  // the log again, where it is sent like any new line.
+  private void recordUnsentEnderChest() {
+    open.orElseThrow()
+        .journal()
+        .enderChest()
+        .filter(contents -> contents.sentItems().isEmpty())
+        .ifPresent(contents ->
+            recordNow(
+                EnderChestContents.recorded(contents.time(), contents.gameItems().orElseThrow())));
   }
 
   private static WorldKind kind(WorldSource source) {
@@ -291,10 +307,11 @@ public final class JournalStore {
         0,
         EventLog.findOrigin(log, thisDevice),
         line -> {
-          if (!JournalFile.isSynced(line.json())) {
+          final Optional<JsonObject> synced = JournalFile.syncedLine(line.json());
+          if (synced.isEmpty()) {
             return;
           }
-          final var event = new DeviceEvent(line.deviceId(), JournalFile.readSynced(line.json()));
+          final var event = new DeviceEvent(line.deviceId(), JournalFile.readSynced(synced.get()));
           if (wanted.contains(event)) {
             final boolean isOwn = line.deviceId().equals(thisDevice) && !line.isMerged();
             (isOwn ? held.own() : held.merged()).add(event);

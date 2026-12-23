@@ -581,7 +581,7 @@ public final class JournalRecorder {
       OpenContainer opened, ContainerOrigin origin, List<StoredItem> contents) {
     switch (origin) {
       case ContainerOrigin.EnderChest enderChest ->
-          store.record(new EnderChestContents(Instant.now(), contents));
+          store.record(EnderChestContents.recorded(Instant.now(), contents));
       case ContainerOrigin.Placed placed -> {
         final var recorded =
             new ContainerContents(Instant.now(), placed.places(), placed.blockId(), contents);

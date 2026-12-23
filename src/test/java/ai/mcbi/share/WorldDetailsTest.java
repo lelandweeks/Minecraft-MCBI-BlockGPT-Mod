@@ -72,7 +72,7 @@ class WorldDetailsTest {
   @Test
   void theEnderChestIsSentWithTheTimeItWasLastOpened() {
     final var enderChest =
-        new EnderChestContents(
+        EnderChestContents.recorded(
             Instant.parse("2026-12-13T10:15:30Z"),
             List.of(new StoredItem("{\"id\":\"minecraft:diamond\",\"count\":23}")));
 

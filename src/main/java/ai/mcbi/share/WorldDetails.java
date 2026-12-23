@@ -50,7 +50,7 @@ public record WorldDetails(
 
   private static JsonObject enderChestJson(EnderChestContents contents) {
     final var items = new JsonArray();
-    contents.sentItems().forEach(item -> items.add(item.toJson()));
+    contents.sentItems().orElseThrow().forEach(item -> items.add(item.toJson()));
     final var object = new JsonObject();
     object.addProperty("time", contents.time().toString());
     object.add("items", items);
