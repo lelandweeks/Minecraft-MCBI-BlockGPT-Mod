@@ -177,6 +177,8 @@ jobs:
         # Fabric's docs: the network synchronizer can fail game tests on GitHub Actions.
         env:
           JAVA_TOOL_OPTIONS: -Dfabric.client.gametest.disableNetworkSynchronizer=true
+          # Mesa otherwise picks its Direct3D 12 driver on Windows, and the game exits as it starts.
+          GALLIUM_DRIVER: llvmpipe
         run: ./gradlew -Pline=26.4 runClientGameTest
       - name: keep the screenshots and logs
         if: '!cancelled()'
