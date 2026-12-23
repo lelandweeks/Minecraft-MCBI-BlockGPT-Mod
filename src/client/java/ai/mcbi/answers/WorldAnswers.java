@@ -17,6 +17,7 @@ import ai.mcbi.places.PlaceNaming;
 import ai.mcbi.port.ClientGameCalls;
 import ai.mcbi.portals.PortalLinks;
 import ai.mcbi.portals.PortalLinksAnswer;
+import ai.mcbi.settings.Settings;
 import ai.mcbi.structures.StructureKind;
 import ai.mcbi.structures.StructureNames;
 import java.time.Instant;
@@ -40,6 +41,7 @@ public final class WorldAnswers {
   private final PlaceNaming placeNaming;
   private final AccountLink account;
   private final DroppedItems droppedItems;
+  private final Settings settings;
 
   public WorldAnswers(Sources sources) {
     this.store = sources.store();
@@ -51,6 +53,7 @@ public final class WorldAnswers {
     this.placeNaming = sources.placeNaming();
     this.account = sources.account();
     this.droppedItems = sources.droppedItems();
+    this.settings = sources.settings();
   }
 
   public record Sources(
@@ -62,7 +65,8 @@ public final class WorldAnswers {
       JournalCommand journalCommand,
       PlaceNaming placeNaming,
       AccountLink account,
-      DroppedItems droppedItems) {}
+      DroppedItems droppedItems,
+      Settings settings) {}
 
   // The answer arrives after the request, when the player may have left the world.
   public void run(WorldAction action) {
@@ -85,15 +89,17 @@ public final class WorldAnswers {
       case WorldAction.CurrentSession current -> showCurrentSession();
       case WorldAction.LastSession last -> showLastSession();
       case WorldAction.ListPortals portals -> showPortals();
+      case WorldAction.OpenScreen open -> settings.openAfterChat(open.tab());
       case WorldAction.SignIn signIn -> account.signIn();
       case WorldAction.SignOut signOut -> account.signOut();
       case WorldAction.Unsupported unsupported -> say(updateTheMod());
     }
   }
 
-  // Signing in is how a player gets access, so it never needs any.
+  // Signing in is how a player gets access, so it never needs any. The screen asks for itself.
   private static boolean isGated(WorldAction action) {
     return !(action instanceof WorldAction.JournalSummary
+        || action instanceof WorldAction.OpenScreen
         || action instanceof WorldAction.SignIn
         || action instanceof WorldAction.SignOut);
   }

@@ -86,6 +86,10 @@ public final class McbiClient implements ClientModInitializer {
     final var placeNaming =
         new PlaceNaming(
             new PlaceNaming.Services(journal, history, sync, accountClient, account, names));
+    final var settings =
+        new Settings(
+            new Settings.Sources(config, journal, recorder, account, sync, access, names), keys);
+    settings.register();
     final var worldAnswers =
         new WorldAnswers(
             new WorldAnswers.Sources(
@@ -97,11 +101,8 @@ public final class McbiClient implements ClientModInitializer {
                 journalCommand,
                 placeNaming,
                 account,
-                droppedItems));
-    final var settings =
-        new Settings(
-            new Settings.Sources(config, journal, recorder, account, sync, access, names), keys);
-    settings.register();
+                droppedItems,
+                settings));
     new McbiCommand(
             new McbiCommand.Targets(
                 new AskCommand(

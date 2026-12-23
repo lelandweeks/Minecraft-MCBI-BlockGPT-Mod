@@ -6,6 +6,7 @@ import static ai.mcbi.net.JsonFields.stringField;
 import ai.mcbi.IdFormat;
 import ai.mcbi.Mcbi;
 import ai.mcbi.answers.WantedTrade;
+import ai.mcbi.settings.ScreenTab;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.Optional;
@@ -97,6 +98,7 @@ public final class OracleJson {
       case "find_trade" -> wantedTrade(args).map(WorldAction.FindTrade::new);
       case "session_summary" -> stringField(args, "session").flatMap(OracleJson::session);
       case "list_portals" -> Optional.of(new WorldAction.ListPortals());
+      case "open_screen" -> stringField(args, "tab").flatMap(OracleJson::openScreen);
       case "sign_in" -> Optional.of(new WorldAction.SignIn());
       case "sign_out" -> Optional.of(new WorldAction.SignOut());
       default -> Optional.empty();
@@ -126,6 +128,15 @@ public final class OracleJson {
     return switch (name) {
       case "current" -> Optional.of(new WorldAction.CurrentSession());
       case "last" -> Optional.of(new WorldAction.LastSession());
+      default -> Optional.empty();
+    };
+  }
+
+  private static Optional<WorldAction> openScreen(String tab) {
+    return switch (tab) {
+      case "settings" -> Optional.of(new WorldAction.OpenScreen(ScreenTab.SETTINGS));
+      case "world" -> Optional.of(new WorldAction.OpenScreen(ScreenTab.WORLD));
+      case "portals" -> Optional.of(new WorldAction.OpenScreen(ScreenTab.PORTALS));
       default -> Optional.empty();
     };
   }

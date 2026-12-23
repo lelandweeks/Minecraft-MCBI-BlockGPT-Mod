@@ -31,7 +31,11 @@ public final class PortalLinksAnswer {
     for (PortalLink link : ShortList.first(here)) {
       lines.addAll(describe(link, player.dimension()));
     }
-    ShortList.more(here).ifPresent(lines::add);
+    ShortList.more(here)
+        .ifPresent(more -> {
+          lines.add(more);
+          lines.add(new ChatText.Translated("mcbi.answers.portals.see_all"));
+        });
     return lines;
   }
 

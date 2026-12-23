@@ -131,11 +131,15 @@ you:
 - where each nether portal leads, whether it brings you back, and where to build one when two portals
   share a way back
 
+Ask to see your stats, your portals or the settings, and the mod opens that tab of its
+[screen](#settings). If you have something else open by then, such as a chest, it waits until you
+close it.
+
 After you respawn, a line in chat says where you died. In single-player it also says how long your
 items have left. Turn it off with "Show where you died" in the settings.
 
-These short commands answer from the memory of the world you are in, in chat. They know only the parts of the world
-you have been near with the mod installed.
+These short commands answer from the memory of the world you are in, in chat. They know only the
+parts of the world you have been near with the mod installed.
 
 - `/mcbi structures` lists up to ten kinds of structure found in your dimension, nearest first: how
   many of each, and where the nearest one is and how far. The position and distance are the ones the
@@ -218,8 +222,8 @@ them are yours and what is in them are not stored on mcbi.ai.
 What the backup includes can change without notice. The current list is at https://mcbi.ai/privacy.
 
 When you open a world, the mod downloads what your other computers recorded there and adds it to the
-world memory on this computer. Answers about your world then use all
-of them.
+world memory on this computer. Answers about your world, and the
+Your world and Portals tabs, then use all of them.
 
 When you list your favorite places, at most once a day for each world, the mod also asks BlockGPT to
 name them. It sends each place's dimension, the time you spent there, how many containers of each
@@ -234,23 +238,34 @@ from mcbi.ai for every computer. "Sync again" starts sending it again.
 ## Settings
 
 Type `/mcbi settings`, or press the key you set for "Open the MCBI BlockGPT settings" in Key Binds,
-to open the settings screen. With [Mod Menu](https://modrinth.com/mod/modmenu) installed, its
-Configure button opens it too; the mod works without Mod Menu. The screen holds every setting the
-mod has:
+to open the mod's screen. With [Mod Menu](https://modrinth.com/mod/modmenu) installed, its
+Configure button opens it too; the mod works without Mod Menu. It has three tabs. Settings holds
+every setting the mod has:
 
 - Your world: "Remember your worlds" turns world memory on or off. "Show where you died" turns the
   line after you respawn on or off. While you are signed in,
   [Back up your worlds to mcbi.ai](#back-up-your-worlds-to-mcbiai) is below it. Inside a world,
-  while world memory is on, the screen also shows how many structures, deaths and portal trips it
-  holds, and while you are signed in, whether the world is synced, with "Delete this world from
-  mcbi.ai".
+  while you are signed in and world memory is on, it also says whether the world is synced, with
+  "Delete this world from mcbi.ai".
 - Structure stack: "Show the stack" and "Corner".
 - Controls: "Keys" opens the game's Key Binds screen.
 - Account: "MCBI account" signs you in or out at once, without Done.
 
-Done saves your changes and applies them at once. Cancel and Escape change nothing.
+Done saves your changes and applies them at once, on any tab. Cancel and Escape
+change nothing. "Turn on world memory", which the other tabs show while it is off, saves at once.
 
 ![The settings screen, signed in, with "Back up your worlds to mcbi.ai" on](docs/screenshots/settings.png)
+
+Your world shows what world memory holds about the world you are in: how far you explored and how
+long you played in each dimension, what your containers hold, what you found, how you died and your
+favorite places. What it doesn't know is left out. Your ender chest is not shown or counted.
+
+![The Your world tab, with chunks, time, storage, structures, deaths and favorite places](docs/screenshots/your-world.png)
+
+Portals shows where each nether portal you used leads: both ways, or one way when coming back takes
+you to a different portal, and then where to build one of its own.
+
+![The Portals tab, listing portals that link both ways and one way](docs/screenshots/portals.png)
 
 ## FAQ
 

@@ -10,6 +10,7 @@ import java.util.regex.Pattern;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.ClickEvent;
@@ -51,6 +52,13 @@ final class TestPlayer {
     context.waitForScreen(ChatScreen.class);
     context.getInput().typeChars(command);
     context.getInput().pressKey(InputConstants.KEY_RETURN);
+  }
+
+  // Opens chat and types without sending.
+  void startTyping(String text) {
+    context.getInput().pressKey(options -> options.keyChat);
+    context.waitForScreen(ChatScreen.class);
+    context.getInput().typeChars(text);
   }
 
   // Waits until chat holds exactly these lines, oldest first.
@@ -157,6 +165,11 @@ final class TestPlayer {
             .getCommands()
             .performPrefixedCommand(
                 running.createCommandSourceStack().withSuppressedOutput(), command));
+  }
+
+  void openInventory() {
+    context.getInput().pressKey(options -> options.keyInventory);
+    context.waitForScreen(InventoryScreen.class);
   }
 
   // As when the player picks an item up in their open inventory.

@@ -1,6 +1,7 @@
 package ai.mcbi.ask;
 
 import ai.mcbi.answers.WantedTrade;
+import ai.mcbi.settings.ScreenTab;
 
 // What a world_action line in the answer stream asks the mod to answer from the journal.
 public sealed interface WorldAction {
@@ -28,6 +29,8 @@ public sealed interface WorldAction {
   record LastSession() implements WorldAction {}
 
   record ListPortals() implements WorldAction {}
+
+  record OpenScreen(ScreenTab tab) implements WorldAction {}
 
   record SignIn() implements WorldAction {}
 

@@ -93,6 +93,7 @@
   "mcbi.answers.portals.not_known": "%s goes to %s in %s. You haven't come back through it yet, so where that leads is not known.",
   "mcbi.answers.portals.only_arrived": "You came out at %s from %s in %s. You haven't gone back through it yet, so where that leads is not known.",
   "mcbi.answers.portals.build": "To give it a link of its own, build a portal in %s as close as you can to %s.",
+  "mcbi.answers.portals.see_all": "To see them all, ask to see your portals.",
   "mcbi.answers.portals.used_once": "Used once.",
   "mcbi.answers.portals.used_times": "Used %s times.",
   "mcbi.answers.portals.none": "Portal links are learned as you travel. Go through a portal, then ask again.",

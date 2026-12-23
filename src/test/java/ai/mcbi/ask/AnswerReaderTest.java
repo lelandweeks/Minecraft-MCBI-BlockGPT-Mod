@@ -3,9 +3,11 @@ package ai.mcbi.ask;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import ai.mcbi.answers.WantedTrade;
+import ai.mcbi.settings.ScreenTab;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -190,27 +192,36 @@ class AnswerReaderTest {
   @Test
   void theArgsOfANewWorldActionAreRead() throws IOException {
     final Map<WorldAction, String> lines =
-        Map.of(
-            new WorldAction.LeastExplored(),
-            action("least_explored", "{}"),
-            new WorldAction.NearestBiome("minecraft:cherry_grove"),
-            action("nearest_biome", "{\"biome\":\"minecraft:cherry_grove\"}"),
-            new WorldAction.FindTrade(new WantedTrade.SellsEnchantment("minecraft:mending")),
-            action("find_trade", "{\"enchantment\":\"minecraft:mending\"}"),
-            new WorldAction.FindTrade(new WantedTrade.SellsItem("minecraft:glass")),
-            action("find_trade", "{\"item\":\"minecraft:glass\",\"side\":\"sells\"}"),
-            new WorldAction.FindTrade(new WantedTrade.BuysItem("minecraft:stick")),
-            action("find_trade", "{\"item\":\"minecraft:stick\",\"side\":\"buys\"}"),
-            new WorldAction.CurrentSession(),
-            action("session_summary", "{\"session\":\"current\"}"),
-            new WorldAction.LastSession(),
-            action("session_summary", "{\"session\":\"last\"}"),
-            new WorldAction.ListPortals(),
-            action("list_portals", "{}"),
-            new WorldAction.SignIn(),
-            action("sign_in", "{}"),
-            new WorldAction.SignOut(),
-            action("sign_out", "{}"));
+        new LinkedHashMap<>(
+            Map.of(
+                new WorldAction.LeastExplored(),
+                action("least_explored", "{}"),
+                new WorldAction.NearestBiome("minecraft:cherry_grove"),
+                action("nearest_biome", "{\"biome\":\"minecraft:cherry_grove\"}"),
+                new WorldAction.FindTrade(new WantedTrade.SellsEnchantment("minecraft:mending")),
+                action("find_trade", "{\"enchantment\":\"minecraft:mending\"}"),
+                new WorldAction.FindTrade(new WantedTrade.SellsItem("minecraft:glass")),
+                action("find_trade", "{\"item\":\"minecraft:glass\",\"side\":\"sells\"}"),
+                new WorldAction.FindTrade(new WantedTrade.BuysItem("minecraft:stick")),
+                action("find_trade", "{\"item\":\"minecraft:stick\",\"side\":\"buys\"}"),
+                new WorldAction.CurrentSession(),
+                action("session_summary", "{\"session\":\"current\"}"),
+                new WorldAction.LastSession(),
+                action("session_summary", "{\"session\":\"last\"}"),
+                new WorldAction.ListPortals(),
+                action("list_portals", "{}"),
+                new WorldAction.SignIn(),
+                action("sign_in", "{}"),
+                new WorldAction.SignOut(),
+                action("sign_out", "{}")));
+    lines.put(
+        new WorldAction.OpenScreen(ScreenTab.SETTINGS),
+        action("open_screen", "{\"tab\":\"settings\"}"));
+    lines.put(
+        new WorldAction.OpenScreen(ScreenTab.WORLD), action("open_screen", "{\"tab\":\"world\"}"));
+    lines.put(
+        new WorldAction.OpenScreen(ScreenTab.PORTALS),
+        action("open_screen", "{\"tab\":\"portals\"}"));
     for (Map.Entry<WorldAction, String> line : lines.entrySet()) {
       assertEquals(acted(line.getKey()), AnswerReader.read(stream(line.getValue())));
     }
@@ -232,7 +243,9 @@ class AnswerReaderTest {
                 "{\"item\":\"minecraft:glass\",\"side\":\"trades\"}",
                 "{\"enchantment\":\"minecraft:mending\",\"item\":\"minecraft:glass\"}"),
             "session_summary",
-            List.of("{}", "{\"session\":\"first\"}", "{\"session\":1}"));
+            List.of("{}", "{\"session\":\"first\"}", "{\"session\":1}"),
+            "open_screen",
+            List.of("{}", "{\"tab\":\"stats\"}", "{\"tab\":1}"));
     for (Map.Entry<String, List<String>> action : args.entrySet()) {
       for (String wrong : action.getValue()) {
         assertEquals(
