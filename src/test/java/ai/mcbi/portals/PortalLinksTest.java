@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 class PortalLinksTest {
@@ -65,6 +66,24 @@ class PortalLinksTest {
                 position(OVERWORLD_PORTAL),
                 new ChatText.Translated("mcbi.dimension.overworld"))),
         PortalLinksAnswer.describe(links, NETHER_PORTAL));
+  }
+
+  @Test
+  void anAnswerThatLeavesPortalsOutNamesTheTab() {
+    final List<PortalTrip> trips =
+        IntStream.range(0, 6)
+            .mapToObj(i ->
+                new PortalTrip(
+                    TIME, new Place("minecraft:overworld", 1000 * i, 64, 0), NETHER_PORTAL))
+            .toList();
+
+    final List<ChatText> lines =
+        PortalLinksAnswer.describe(PortalLinks.from(trips), OVERWORLD_PORTAL);
+
+    assertEquals(
+        List.of(
+            new ChatText.Translated("mcbi.answers.more", new ChatText.Plain(1)), text("see_all")),
+        lines.subList(lines.size() - 2, lines.size()));
   }
 
   @Test

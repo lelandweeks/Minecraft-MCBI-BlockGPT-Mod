@@ -30,7 +30,6 @@ public final class SettingsList {
   private static final SettingSection STRUCTURE_STACK =
       new SettingSection(
           "mcbi.settings.structure_stack",
-          false,
           List.of(
               new SettingRow.Value(
                   "mcbi.settings.structure_stack_shown",
@@ -47,7 +46,6 @@ public final class SettingsList {
   private static final SettingSection CONTROLS =
       new SettingSection(
           "mcbi.settings.controls",
-          false,
           List.of(
               new SettingRow.Keys(
                   "mcbi.settings.keys",
@@ -57,7 +55,6 @@ public final class SettingsList {
   private static final SettingSection ACCOUNT =
       new SettingSection(
           "mcbi.settings.account",
-          false,
           List.of(
               new SettingRow.Account(
                   "mcbi.settings.mcbi_account",
@@ -88,7 +85,7 @@ public final class SettingsList {
   private SettingsList() {}
 
   private static SettingSection yourWorld(List<SettingRow> rows) {
-    return new SettingSection("mcbi.settings.your_world", true, rows);
+    return new SettingSection("mcbi.settings.your_world", rows);
   }
 
   private static String onOrOff(boolean isOn) {

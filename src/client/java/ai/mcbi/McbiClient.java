@@ -21,6 +21,7 @@ import ai.mcbi.journal.WorldIds;
 import ai.mcbi.net.Site;
 import ai.mcbi.net.TokenHeaders;
 import ai.mcbi.net.UserAgent;
+import ai.mcbi.pictures.PortalPictures;
 import ai.mcbi.places.PlaceNaming;
 import ai.mcbi.settings.Settings;
 import ai.mcbi.structures.StructureNames;
@@ -69,6 +70,7 @@ public final class McbiClient implements ClientModInitializer {
     final var recorder =
         new JournalRecorder(journal, items, gameFolder().resolve("journal"), config);
     recorder.register();
+    new PortalPictures(journal, config).register(recorder);
     final var droppedItems = new DroppedItems();
     droppedItems.register();
     recorder.onRespawn(new DeathLine(config, access, droppedItems)::show);
@@ -86,6 +88,10 @@ public final class McbiClient implements ClientModInitializer {
     final var placeNaming =
         new PlaceNaming(
             new PlaceNaming.Services(journal, history, sync, accountClient, account, names));
+    final var settings =
+        new Settings(
+            new Settings.Sources(config, journal, recorder, account, sync, access, names), keys);
+    settings.register();
     final var worldAnswers =
         new WorldAnswers(
             new WorldAnswers.Sources(
@@ -97,9 +103,8 @@ public final class McbiClient implements ClientModInitializer {
                 journalCommand,
                 placeNaming,
                 account,
-                droppedItems));
-    final var settings = new Settings(new Settings.Sources(config, journal, account, sync), keys);
-    settings.register();
+                droppedItems,
+                settings));
     new McbiCommand(
             new McbiCommand.Targets(
                 new AskCommand(

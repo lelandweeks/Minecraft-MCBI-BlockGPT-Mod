@@ -97,6 +97,8 @@ public final class JournalRecorder {
   private final LocateRequests locateRequests = new LocateRequests();
   // Takes where the player died and where they are now.
   private BiConsumer<Place, Place> respawnListener = (death, player) -> {};
+  // Takes both ends of a trip through a nether portal.
+  private BiConsumer<Place, Place> portalTripListener = (from, to) -> {};
   // Where the player died, from the respawn until the world has loaded around them.
   private Optional<Place> respawnedFrom = Optional.empty();
 
@@ -130,6 +132,16 @@ public final class JournalRecorder {
   // world opens.
   public void onRespawn(BiConsumer<Place, Place> listener) {
     respawnListener = listener;
+  }
+
+  // Called on the client thread after each recorded trip. Set before the first world opens.
+  public void onPortalTrip(BiConsumer<Place, Place> listener) {
+    portalTripListener = listener;
+  }
+
+  // Where world memory of the open world is kept, whether it is on or not. Client thread only.
+  public Optional<Path> memoryFolder() {
+    return worldFinder.find(Minecraft.getInstance()).map(WorldToOpen::journalFolder);
   }
 
   // How long the game was paused in the session being played. Client thread only.
@@ -269,11 +281,9 @@ public final class JournalRecorder {
       recordFilled(openContainer.get());
     }
     if (tripStart.isPresent()) {
-      store.record(
-          new PortalTrip(
-              Instant.now(),
-              tripStart.get(),
-              place(player.level().dimension(), player.blockPosition())));
+      final Place tripEnd = place(player.level().dimension(), player.blockPosition());
+      store.record(new PortalTrip(Instant.now(), tripStart.get(), tripEnd));
+      portalTripListener.accept(tripStart.get(), tripEnd);
       tripStart = Optional.empty();
     }
     if (respawnedFrom.isPresent()) {

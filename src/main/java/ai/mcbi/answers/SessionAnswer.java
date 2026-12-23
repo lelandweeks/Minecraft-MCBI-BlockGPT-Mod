@@ -86,8 +86,8 @@ public final class SessionAnswer {
   }
 
   private static void addSentences(List<ChatText> lines, List<ChatText> sentences) {
-    sentences.stream()
-        .reduce((first, second) -> new ChatText.Translated("mcbi.answers.sentences", first, second))
-        .ifPresent(lines::add);
+    if (!sentences.isEmpty()) {
+      lines.add(ChatText.sentences(sentences));
+    }
   }
 }

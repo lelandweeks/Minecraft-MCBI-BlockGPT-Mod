@@ -17,6 +17,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 // Stands in for mcbi.ai on this computer, at the address the run sets in mcbi.address. Answers the
@@ -34,6 +36,9 @@ final class StubSite implements AutoCloseable {
   // Chosen: enough to show that the mod keeps asking.
   private static final int PENDING_POLLS = 3;
 
+  // OracleClient's own first paragraph timeout.
+  private static final int LONGEST_HOLD_SECONDS = 30;
+
   private static final int HTTP_BAD_REQUEST = 400;
   private static final int HTTP_NOT_FOUND = 404;
   // HttpServer's own default backlog.
@@ -43,12 +48,14 @@ final class StubSite implements AutoCloseable {
   private static final Pattern MEMORY_PATH = Pattern.compile("/api/mod/worlds/[^/]+/memory");
 
   private final HttpServer server;
+  private final List<String> requests = new CopyOnWriteArrayList<>();
   private final List<StubQuestion> questions = new CopyOnWriteArrayList<>();
   private final List<JsonObject> questionContexts = new CopyOnWriteArrayList<>();
   private final List<JsonObject> syncedLines = new CopyOnWriteArrayList<>();
   private final List<String> unlinkedTokens = new CopyOnWriteArrayList<>();
   private volatile StubReply answer = StubAnswers.WITHOUT_PICTURES;
   private volatile int pollsLeft = PENDING_POLLS;
+  private volatile CountDownLatch answerGate = new CountDownLatch(0);
 
   private StubSite(HttpServer server) {
     this.server = server;
@@ -74,6 +81,20 @@ final class StubSite implements AutoCloseable {
 
   void answerWith(StubReply reply) {
     answer = reply;
+  }
+
+  // The next questions get their answer only after sendHeldAnswer.
+  void holdAnswer() {
+    answerGate = new CountDownLatch(1);
+  }
+
+  void sendHeldAnswer() {
+    answerGate.countDown();
+  }
+
+  // The address and whole body of every request, oldest first.
+  List<String> requests() {
+    return List.copyOf(requests);
   }
 
   List<StubQuestion> questions() {
@@ -110,6 +131,7 @@ final class StubSite implements AutoCloseable {
   private void respond(HttpExchange exchange) throws IOException {
     final String body =
         new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+    requests.add(exchange.getRequestURI() + "\n" + body);
     final StubReply reply = reply(exchange, body);
     if (reply.retryAfterSeconds().isPresent()) {
       exchange.getResponseHeaders().set("Retry-After", reply.retryAfterSeconds().get().toString());
@@ -142,7 +164,18 @@ final class StubSite implements AutoCloseable {
     final JsonObject request = parse(body);
     questions.add(new StubQuestion(request.get("question").getAsString(), authorization));
     questionContexts.add(request.getAsJsonObject("context"));
+    waitWhileHeld();
     return answer;
+  }
+
+  private void waitWhileHeld() {
+    try {
+      if (!answerGate.await(LONGEST_HOLD_SECONDS, TimeUnit.SECONDS)) {
+        throw new IllegalStateException("The test never sent the held answer");
+      }
+    } catch (InterruptedException exception) {
+      throw new IllegalStateException("Stopped while an answer was held", exception);
+    }
   }
 
   private StubReply startLink() {

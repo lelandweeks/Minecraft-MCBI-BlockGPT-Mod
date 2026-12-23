@@ -7,16 +7,16 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 
 // Opens the settings signed out and signed in.
 public final class AccountSettingsGameTest implements FabricClientGameTest {
-  // Fabric's own width and twice its height, so a screenshot shows every row without scrolling.
-  private static final int WINDOW_WIDTH = 854;
-  private static final int WINDOW_HEIGHT = 960;
+  // The size of the design's picture, which shows every row without scrolling.
+  private static final int WINDOW_WIDTH = 960;
+  private static final int WINDOW_HEIGHT = 720;
 
   @Override
   public void runTest(ClientGameTestContext context) {
     try (StubSite site = StubSite.start();
         TestSingleplayerContext world = context.worldBuilder().create()) {
       final var player = new TestPlayer(context, world.getServer());
-      context.getInput().resizeWindow(WINDOW_WIDTH, WINDOW_HEIGHT);
+      SettingsPage.resizeWindow(context, WINDOW_WIDTH, WINDOW_HEIGHT);
       final String remember =
           SettingsPage.row("mcbi.settings.remember_your_worlds", "mcbi.settings.on");
       final String deathLine = SettingsPage.row("mcbi.settings.death_line", "mcbi.settings.on");

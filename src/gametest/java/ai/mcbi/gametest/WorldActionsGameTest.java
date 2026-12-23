@@ -1,5 +1,8 @@
 package ai.mcbi.gametest;
 
+import ai.mcbi.port.ClientGameCalls;
+import ai.mcbi.settings.ScreenTab;
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -12,6 +15,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 public final class WorldActionsGameTest implements FabricClientGameTest {
   private static final String DIRECTION = "(north|south)?(east|west)?";
   private static final String NUMBER = "[\\d,]+";
+  // Chosen: a second for the stub's answer to reach the mod.
+  private static final int ANSWER_TICKS = 20;
+  private static final String CORNER = "mcbi.settings.structure_stack_corner";
 
   @Override
   public void runTest(ClientGameTestContext context) {
@@ -59,6 +65,14 @@ public final class WorldActionsGameTest implements FabricClientGameTest {
           "{\"session\":\"last\"}",
           PlayerText.exactly("mcbi.answers.session.first"));
       questions.ask("list_portals", "{}", PlayerText.exactly("mcbi.answers.portals.none"));
+      site.answerWith(StubAnswers.worldAction("open_screen", "{\"tab\":\"world\"}"));
+      player.type("/mcbi show my stats");
+      final SettingsPage stats = SettingsPage.waitForOpen(context);
+      stats.waitForText(PlayerText.matching("mcbi.world.about.one_session", ".+", ".+"));
+      stats.done();
+      openAfterScreen(context, site, player, player::openInventory);
+      openAfterScreen(context, site, player, () -> player.startTyping("on my way"));
+      openOverSettings(context, site, player);
       questions.ask("sign_out", "{}", PlayerText.exactly("mcbi.account.signout.not_signed_in"));
       questions.ask(
           "sign_in",
@@ -80,5 +94,39 @@ public final class WorldActionsGameTest implements FabricClientGameTest {
       expected.addAll(List.of(answer));
       player.waitForChatMatching(expected);
     }
+  }
+
+  // The tab waits for the player to close what they opened since they asked.
+  private static void openAfterScreen(
+      ClientGameTestContext context, StubSite site, TestPlayer player, Runnable openOther) {
+    site.holdAnswer();
+    player.type("/mcbi show my stats");
+    openOther.run();
+    final Class<?> other = shownScreen(context);
+    site.sendHeldAnswer();
+    context.waitTicks(ANSWER_TICKS);
+    if (shownScreen(context) != other) {
+      throw new AssertionError("The answer closed the player's " + other.getSimpleName());
+    }
+    context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+    SettingsPage.waitForOpen(context).done();
+  }
+
+  private static Class<?> shownScreen(ClientGameTestContext context) {
+    return context.computeOnClient(client -> ClientGameCalls.screen().orElseThrow().getClass());
+  }
+
+  // The answer shows its tab in the settings that are open, whose changed corner stays changed.
+  private static void openOverSettings(
+      ClientGameTestContext context, StubSite site, TestPlayer player) {
+    site.holdAnswer();
+    player.type("/mcbi show my stats");
+    final SettingsPage page = SettingsPage.open(context, player);
+    page.press(CORNER, "mcbi.settings.corner.lower_left");
+    site.sendHeldAnswer();
+    page.waitForText(PlayerText.matching("mcbi.world.about.one_session", ".+", ".+"));
+    page.openTab(ScreenTab.SETTINGS);
+    page.waitForRow(CORNER, "mcbi.settings.corner.lower_right");
+    page.escape();
   }
 }

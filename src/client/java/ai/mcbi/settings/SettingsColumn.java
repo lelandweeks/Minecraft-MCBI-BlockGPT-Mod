@@ -11,8 +11,8 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.util.FormattedCharSequence;
 
-// Draws headings, counts lines and rows; the settings come from SettingsList.
-final class SettingsColumn extends ContainerObjectSelectionList<SettingsColumn.Line> {
+// The scrolling list each tab of the screen is made of.
+class SettingsColumn extends ContainerObjectSelectionList<SettingsColumn.Line> {
   private final int rowWidth;
 
   SettingsColumn(Minecraft minecraft, ColumnSize size) {
@@ -36,45 +36,6 @@ final class SettingsColumn extends ContainerObjectSelectionList<SettingsColumn.L
 
   // The game's list needs its entries to extend its own Entry class.
   abstract static class Line extends ListEntry<Line> {}
-
-  // A heading or a counts line, already wrapped. topSpace is blank space above the text.
-  static final class TextLine extends Line {
-    private final Font font;
-    private final List<FormattedCharSequence> text;
-    private final TextStyle style;
-    private final int topSpace;
-
-    TextLine(Font font, List<FormattedCharSequence> text, TextStyle style, int topSpace) {
-      this.font = font;
-      this.text = List.copyOf(text);
-      this.style = style;
-      this.topSpace = topSpace;
-    }
-
-    @Override
-    protected void draw(Drawing drawing) {
-      final int top = getContentY() + topSpace;
-      for (int i = 0; i < text.size(); i++) {
-        drawing.text(
-            font,
-            text.get(i),
-            getContentX(),
-            top + i * font.lineHeight,
-            style.color(),
-            style.hasShadow());
-      }
-    }
-
-    @Override
-    public List<? extends GuiEventListener> children() {
-      return List.of();
-    }
-
-    @Override
-    public List<? extends NarratableEntry> narratables() {
-      return List.of();
-    }
-  }
 
   // The text block and the button are each centered on bodyHeight.
   static final class RowLine extends Line {
@@ -133,8 +94,6 @@ final class SettingsColumn extends ContainerObjectSelectionList<SettingsColumn.L
       return List.of(button);
     }
   }
-
-  record TextStyle(int color, boolean hasShadow) {}
 
   // Both are already wrapped.
   record RowText(List<FormattedCharSequence> name, List<FormattedCharSequence> description) {
