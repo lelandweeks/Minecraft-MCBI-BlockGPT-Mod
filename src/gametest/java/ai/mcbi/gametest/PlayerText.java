@@ -1,7 +1,9 @@
 package ai.mcbi.gametest;
 
+import java.util.Arrays;
 import java.util.regex.Pattern;
 import net.minecraft.locale.Language;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
 // Text as the player reads it.
@@ -36,6 +38,13 @@ final class PlayerText {
 
   static Pattern exactly(String key, Object... values) {
     return Pattern.compile(Pattern.quote(of(key, values)));
+  }
+
+  // The texts of several keys, as the narrator reads them one after another.
+  static Pattern together(String... keys) {
+    final Component[] texts =
+        Arrays.stream(keys).map(key -> Component.literal(of(key))).toArray(Component[]::new);
+    return Pattern.compile(Pattern.quote(CommonComponents.joinForNarration(texts).getString()));
   }
 
   // A structure's position as /locate writes it.

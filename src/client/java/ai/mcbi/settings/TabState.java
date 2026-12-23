@@ -1,5 +1,6 @@
 package ai.mcbi.settings;
 
+import ai.mcbi.portals.PortalPage;
 import ai.mcbi.yourworld.WorldPage;
 import net.minecraft.network.chat.Component;
 
@@ -13,4 +14,6 @@ sealed interface TabState {
   record MemoryOff(boolean hasMemory) implements TabState {}
 
   record World(WorldPage page) implements TabState {}
+
+  record Portals(PortalPage page) implements TabState {}
 }

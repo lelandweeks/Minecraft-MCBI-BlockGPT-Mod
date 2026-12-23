@@ -5,6 +5,8 @@ import ai.mcbi.config.Config;
 import ai.mcbi.port.ClientGameCalls;
 import ai.mcbi.port.TabBar;
 import ai.mcbi.port.TabPage;
+import ai.mcbi.portals.PortalPage;
+import ai.mcbi.portals.PortalRow;
 import ai.mcbi.yourworld.WorldPage;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -35,6 +37,7 @@ public final class SettingsScreen extends Screen {
   private static final int PAGE_WIDTH = 400;
   private static final int MESSAGE_WIDTH = 280;
   private static final int MESSAGE_BUTTON_WIDTH = 130;
+  private static final int SPACE_BELOW_LINE = 5;
 
   // Chosen: below it, a label and its value no longer fit side by side in half the width.
   private static final int TWO_COLUMNS_MIN_WIDTH = 300;
@@ -269,6 +272,8 @@ public final class SettingsScreen extends Screen {
     final SettingsColumn column =
         switch (state) {
           case TabState.World world -> new PageColumn(minecraft, size, PageText.of(world.page()));
+          case TabState.Portals portals when !portals.page().rows().isEmpty() ->
+              new PageColumn(minecraft, size, PageText.of(portals.page()));
           default -> new SettingsColumn(minecraft, size);
         };
     if (tab == ScreenTab.SETTINGS) {
@@ -281,6 +286,7 @@ public final class SettingsScreen extends Screen {
       case TabState.Message message -> addMessage(column, message.text());
       case TabState.MemoryOff off -> addMemoryOff(column, off);
       case TabState.World world -> addWorld(column, world.page(), columnWidth);
+      case TabState.Portals portals -> addPortals(column, portals.page(), columnWidth);
     }
     return column;
   }
@@ -295,6 +301,24 @@ public final class SettingsScreen extends Screen {
                 : List.of(page.leftColumn(), page.rightColumn()),
             columnWidth);
     column.addLine(stats, stats.height());
+  }
+
+  private void addPortals(SettingsColumn column, PortalPage page, int columnWidth) {
+    if (page.rows().isEmpty()) {
+      addMessage(
+          column,
+          Optional.of(Component.translatable("mcbi.portals.none.title")),
+          Component.translatable("mcbi.portals.none"));
+      return;
+    }
+    addAbout(column, ChatComponents.toComponent(page.about()), columnWidth);
+    final PortalGrid grid = PortalGrid.across(columnWidth);
+    final var heading = new PortalHeadingLine(font, grid);
+    column.addLine(heading, heading.height() + SPACE_BELOW_LINE);
+    for (PortalRow row : page.rows()) {
+      final var line = new PortalRowLine(font, row, grid, columnWidth);
+      column.addLine(line, line.height() + SPACE_BELOW_LINE);
+    }
   }
 
   // The narrator reads it with the tab's name.

@@ -59,6 +59,17 @@ public final class PortalLinks {
     return trips.isEmpty();
   }
 
+  // One link for each portal a trip started from, and one for the two portals of a link that goes
+  // both ways.
+  public List<PortalLink> pairs() {
+    return newestFrom.values().stream()
+        .map(this::link)
+        .filter(link ->
+            !(link.back() instanceof PortalLink.Return.BothWays)
+                || !PortalRules.isNether(link.from()))
+        .toList();
+  }
+
   // The link of each portal in the dimension. A portal the player only arrived at has the link of
   // the newest trip into it.
   public List<PortalLink> touching(String dimension) {

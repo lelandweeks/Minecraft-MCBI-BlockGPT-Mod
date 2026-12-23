@@ -1,6 +1,7 @@
 package ai.mcbi.settings;
 
 import ai.mcbi.access.FeatureAccess;
+import ai.mcbi.answers.FavoritePlaces;
 import ai.mcbi.config.ConfigState;
 import ai.mcbi.journal.Journal;
 import ai.mcbi.journal.JournalCommand;
@@ -8,6 +9,9 @@ import ai.mcbi.journal.JournalRecorder;
 import ai.mcbi.journal.JournalStore;
 import ai.mcbi.journal.OpenJournal;
 import ai.mcbi.journal.Place;
+import ai.mcbi.portals.PlaceNames;
+import ai.mcbi.portals.PortalLinks;
+import ai.mcbi.portals.PortalPage;
 import ai.mcbi.structures.StructureNames;
 import ai.mcbi.yourworld.GameFacts;
 import ai.mcbi.yourworld.YourWorld;
@@ -62,7 +66,7 @@ final class TabLoader {
       replyLater(reply, noWorld());
       return;
     }
-    load(reply, open -> new TabState.Loading());
+    load(reply, open -> describePortals(open.journal()));
   }
 
   // page runs on the journal thread, where it may read the journal.
@@ -103,6 +107,16 @@ final class TabLoader {
                 YourWorld.describe(
                     journal, sessions.until(Instant.now(), pausedSeconds), names, game)))
         .orElseGet(() -> message("mcbi.tab.unreadable"));
+  }
+
+  private static TabState describePortals(Journal journal) {
+    final var placeNames =
+        new PlaceNames(
+            FavoritePlaces.findFavorites(journal.chunkSeconds(), journal.playersContainers()),
+            journal.placeNames());
+    return new TabState.Portals(
+        PortalPage.describe(
+            PortalLinks.from(journal.portalTrips()), placeNames::at, Instant.now()));
   }
 
   private static GameFacts gameFacts(ClientLevel level) {

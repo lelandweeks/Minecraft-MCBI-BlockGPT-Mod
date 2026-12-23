@@ -4,6 +4,7 @@ import ai.mcbi.journal.JournalStore;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,6 +17,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 record MemoryLog(Path folder) {
   // Chosen: four times the 5 s after which JournalStore writes what it has recorded.
   private static final int WRITE_TIMEOUT_TICKS = 4 * 5 * 20;
+
+  // The one the sample's world lines name. With another, the log would be a copy of a world.
+  private static final String SAMPLE_WORLD_ID = "5a3b1f0e-7c2d-4e86-9b1a-0d2c4f6e8a10";
 
   static MemoryLog in(Path save) {
     return new MemoryLog(save.resolve("mcbi").resolve("journal"));
@@ -43,6 +47,40 @@ record MemoryLog(Path folder) {
           .toList();
     } catch (IOException exception) {
       throw new UncheckedIOException("Could not read the world memory", exception);
+    }
+  }
+
+  // Waits until the mod has written everything about a world that was closed.
+  void waitForClosed(ClientGameTestContext context) {
+    context.waitFor(client -> isClosed(), WRITE_TIMEOUT_TICKS);
+  }
+
+  // The mod writes the state after the log's last lines.
+  private boolean isClosed() {
+    final Path state = folder.resolve(JournalStore.STATE_FILE);
+    try {
+      return writtenTypes().contains("session_end")
+          && Files.exists(state)
+          && Files.getLastModifiedTime(state)
+                  .compareTo(Files.getLastModifiedTime(folder.resolve(JournalStore.EVENTS_FILE)))
+              >= 0;
+    } catch (IOException exception) {
+      throw new UncheckedIOException("Could not look at the world memory", exception);
+    }
+  }
+
+  // Puts the sample world's log in place of this one. The world is not open.
+  void replaceWithSample() {
+    try (InputStream sample =
+        MemoryLog.class.getResourceAsStream("/world-answers/" + JournalStore.EVENTS_FILE)) {
+      final byte[] lines = sample.readAllBytes();
+      Files.write(folder.resolve(JournalStore.EVENTS_FILE), lines);
+      Files.deleteIfExists(folder.resolve(JournalStore.STATE_FILE));
+      Files.writeString(
+          folder.resolveSibling("world.json"),
+          "{\"schema_version\":1,\"world_id\":\"" + SAMPLE_WORLD_ID + "\"}");
+    } catch (IOException exception) {
+      throw new UncheckedIOException("Could not write the sample world", exception);
     }
   }
 
