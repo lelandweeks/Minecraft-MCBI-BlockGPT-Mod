@@ -44,6 +44,11 @@ versions.
 | 5 | `structure_located`, `world`, `trail` and `favorite_place` lines, and the state's `located_structures`, `world` and `favorite_places` | None of these is recorded. One of these lines makes the world memory invalid. A version 4 world memory gets its `world` line the next time the world is opened. |
 | 6 | `session_start`, `session_end`, `villager_trades`, `container_placed` and `container_filled` lines, the state's `villager_trades`, `placed_containers` and `filled_containers`, and `cause` and `killer` on a death on a server | None of these is recorded. One of these lines makes the world memory invalid. On a server, whose a recorded container is is not known. |
 
+Version 0.2.0 of the mod writes version 6 without `villager_seen` and `villager_gone` lines, and
+leaves `villager_sightings` out of a state it writes. It refuses a log in which it finds one of these
+lines after those its state reflects. When the field is missing, the mod reads the lines the state
+reflects again for them.
+
 ## Event lines
 
 Every line has these fields, followed by the fields of its type:
@@ -73,6 +78,8 @@ Every line has these fields, followed by the fields of its type:
 | `session_start` | | The mod opens the world memory: the player joins the world, or turns world memory on in it. |
 | `session_end` | `paused_seconds` | The mod closes the world memory: the player leaves the world, closes the game or turns world memory off. |
 | `villager_trades` | `villager_id`, `profession`, `level`, `place`, `offers` | The player opens a villager's trade screen, every time. |
+| `villager_seen` | `villager_id`, `place` | A villager with recorded trades stops being loaded, or the player leaves, and it is 16 blocks or more from its last place. Also when one recorded as gone is seen again. |
+| `villager_gone` | `villager_id` | A villager with recorded trades dies while loaded, or is not there: for 5 seconds the player is within 16 blocks of its last place, the chunks around it are loaded and the villager is not. |
 | `chunk_time` | `chunk_seconds` | At most once a minute while the player is in the world, and when they leave it, for the time counted since the last such line. Paused single-player time, loading screens, and gaps of more than 5 seconds between game ticks, as when the game freezes or the computer sleeps, do not count. No line is written when no whole second was counted. |
 
 ## State
@@ -94,6 +101,7 @@ Every line has these fields, followed by the fields of its type:
 | `chunk_seconds` | list | The total `seconds` spent in each chunk, one chunk time object per chunk. |
 | `favorite_places` | list | The latest `favorite_place` of each chunk. |
 | `villager_trades` | list | The latest `villager_trades` of each `villager_id`. |
+| `villager_sightings` | list | The latest `villager_seen` or `villager_gone` of each `villager_id`. One without a `place` is a `villager_gone`. |
 | `placed_containers` | list | The latest `container_placed` of each `place` whose container is not gone, latest last. |
 | `filled_containers` | list of place | Each place of the `container_filled` lines whose container is not gone. |
 | `world` | object | The latest `world`. Missing until a version of the mod that writes it opens the world. |
@@ -129,6 +137,7 @@ Fields, and `filled_containers`, a list of places.
 | `profession` | string | The villager's profession id, such as `minecraft:librarian`. |
 | `level` on a `villager_trades` line | integer | The villager's level, 1 for a novice to 5 for a master. |
 | `place` on a `villager_trades` line | place | Where the villager stood. |
+| `place` on a `villager_seen` line | place | Where the villager was last seen. |
 | `offers` | list of offer | Every trade the villager showed, in the screen's order. |
 | offer | object | `costs`, a list of one or two trade items, at the price the player was asked; `gives`, a trade item; `enchantments`, a list of `id` and `level` for each enchantment on the given item, a book's included; `uses` and `max_uses`, integers of at least 0; and `sold_out`, a boolean. |
 | trade item | object | `id`, an item id, and `count`. |
@@ -190,6 +199,11 @@ The screen does not say whose it is, so it is matched to the villager the player
 seconds before. When they clicked several, the screen's title and level must fit exactly one of
 them. A click on something else or a command in between leaves it unrecorded. A wandering
 trader is not recorded. Read the newest line of each `villager_id`.
+
+Where a villager is comes from its newest line of any of the three types. When a `villager_seen` or
+`villager_gone` line has the same time as the newest `villager_trades`, it counts as newer. A
+villager turned into a zombie villager is gone, and the one it is cured into has another
+`villager_id`.
 
 ## World identity
 
@@ -335,8 +349,9 @@ computer's own events included, and adds what the log lacks. The log's first lin
 the ones already sent. A world marked deleted stays so until the player lets it sync again.
 
 The mod sends lines of the types `chunk_loaded`, `structure_seen`, `structure_located`, `death`,
-`portal_trip`, `chunk_time`, `trail`, `favorite_place`, `session_start`, `session_end` and
-`villager_trades`, as they are in the log, and only those this computer recorded. It also sends its
+`portal_trip`, `chunk_time`, `trail`, `favorite_place`, `session_start`, `session_end`,
+`villager_trades`, `villager_seen` and `villager_gone`, as they are in the log, and only those this
+computer recorded. It also sends its
 `ender_chest_seen` lines that have `sent_items`, which go as the line's `items`, and in a copied
 world those with `complete` from before the copy, which go without it. It never sends
 `container_seen`, `container_placed`, `container_filled` or `container_gone`.
@@ -362,6 +377,7 @@ made by hand while the game runs.
 | `structure_stack_corner` | string | `lower_left` | The screen corner the structure stack is drawn in: `lower_left`, `lower_right`, `upper_left` or `upper_right`. "Corner" on the settings screen. |
 | `structure_stack_shown` | boolean | `true` | Whether the structure stack is shown. "Show the stack" on the settings screen. The toggle key also changes it. |
 | `world_history` | boolean | `false` | Whether the mod syncs world memory with mcbi.ai and asks it to name favorite places. "Back up your worlds to mcbi.ai" on the settings screen, shown only while signed in. Signing in sets it to what the player chose when approving the code. Signing out sets it to `false`, and so does starting the game signed out. |
+| `death_line_shown` | boolean | `true` | Whether a line in chat says where the player died after they respawn, while the mod keeps world memory. "Show where you died" on the settings screen. |
 
 The mod writes the file with the defaults when it is missing. A missing setting takes its default.
 When the file is not a JSON object, or a setting has the wrong type or an unknown value, every

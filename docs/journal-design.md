@@ -18,6 +18,7 @@ server sends to the client.
 | Portal trips | The client's position before and after a dimension change made while standing in a nether portal. | The same. |
 | Containers | The block the open menu belongs to, from the integrated server. | The block clicked in the 2 seconds before, when the screen fits it. |
 | Villager trades | The offers the game sends to the trade screen, and the villager clicked before it opened. | The same. |
+| Where a villager is, and whether it is gone | Each villager with recorded trades that the client has loaded, checked once a second. It is gone when it dies, turns into a zombie villager, or stays missing for 5 seconds while the player is within 16 blocks of its last place. | The same. |
 | Whose a container is | The player's clicks with a container in hand, and items that move from them into the open screen. | The same. |
 | Paused time | Counted by the client every tick. | None. |
 | Time in each chunk | Counted by the client every tick, without paused time. | Counted by the client every tick. |
@@ -49,6 +50,8 @@ Favorite places are worked out from the time in each chunk when asked for, and a
 | `WorldKey` | Names the folder of a server or Realm. All worlds behind one server address share a journal. |
 | `WorldIds` | Keeps this computer's id and the ids of single-player worlds. |
 | `VillagerScreens`, `TradeOffers` | Match a trade screen to its villager and read its offers. |
+| `VillagerFollower`, `MissingVillagers` | Follow the villagers with recorded trades and tell which are gone. |
+| `SessionReader` | Finds the sessions in the log, for a recap. |
 | `PlacedContainers`, `OpenContainer`, `PutDetector` | Tell which containers the player placed or put an item into. |
 | `PauseTimer` | Adds up the paused time of a session. |
 | `TrailSampler` | Picks the positions that make up the trail. |

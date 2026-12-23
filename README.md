@@ -1,7 +1,8 @@
 # MCBI BlockGPT
 
 Free answers in chat about Minecraft and about your own world. Remembers the structures you find,
-where you die and where you spend your time. No API key needed.
+the villagers you trade with, where your portals lead, where you die and where you spend your time.
+No API key needed.
 
 ![BlockGPT's answer to "how do you tame a horse in minecraft", in Minecraft chat](docs/screenshots/answer.png)
 
@@ -30,6 +31,15 @@ Some questions to try:
 - `/mcbi How do people break bedrock in survival with pistons?`
 - `/mcbi How long does the llama guy who sells random stuff stick around before he disappears?`
 - `/mcbi Wait...when does the game start? How do you win?`
+
+Some questions about your own world, answered from what the mod remembers of it:
+
+- `/mcbi which way haven't I explored?`
+- `/mcbi where was that cherry grove?`
+- `/mcbi who sells mending?`
+- `/mcbi what did I do last session?`
+- `/mcbi where do my portals go?`
+- `/mcbi where did I die?`
 
 `/bi` is a short form of `/mcbi`.
 
@@ -92,6 +102,7 @@ inside your game folder. It records:
 - when you start and stop playing, and how long the game was paused
 - the trades of each villager whose trade screen you open: who it is, where it stands and what it
   offers. Not wandering traders.
+- whether such a villager is still where it was last seen, and where it went
 - which containers you place, and their kind, and which you put an item into
 - what is inside each container you open, including the shulker boxes and bundles in it, and your
   ender chest. On a server, a Realm or a world open to LAN, only containers you placed or put an
@@ -107,7 +118,23 @@ world you are in, including the chunks already loaded around you.
 
 ## World answers
 
-These answer from the memory of the world you are in, in chat. They know only the parts of the world
+Ask about your world in your own words, as in the questions [above](#ask-a-question). Only the
+question goes to mcbi.ai, with the details every question sends. mcbi.ai answers with which lookup
+to make, and the mod makes it on your computer from the memory of the world you are in. It can tell
+you:
+
+- which way from you is the least and the most explored
+- where you last saw a biome nearest to you
+- which villagers sell or buy something, at what price, and where they were last seen
+- what you did in this session or the last one: time played, new chunks, structures found, deaths and
+  portal trips
+- where each nether portal leads, whether it brings you back, and where to build one when two portals
+  share a way back
+
+After you respawn, a line in chat says where you died. In single-player it also says how long your
+items have left. Turn it off with "Show where you died" in the settings.
+
+These short commands answer from the memory of the world you are in, in chat. They know only the parts of the world
 you have been near with the mod installed.
 
 - `/mcbi structures` lists up to ten kinds of structure found in your dimension, nearest first: how
@@ -115,7 +142,8 @@ you have been near with the mod installed.
   game's `/locate` command shows. When you are in it, above it or below it, the answer says so. End
   Cities with a ship are listed as "End City with Ship", apart from other End Cities. On a server,
   only structures you found with `/locate structure` are listed.
-- `/mcbi death` shows where and how long ago you last died, and in single-player what killed you.
+- `/mcbi death` shows where and how long ago you last died, and in single-player what killed you and
+  how long the items you dropped have left.
 - `/mcbi places` lists up to five places where you spend the most time, with the time you spent
   there, how many of your containers stand there, and how far away they are when you are in the same
   dimension. Containers in world memory count, and those you placed even before you open them.
@@ -176,7 +204,8 @@ your sign-in and, for each world you play in:
 - the structures found, your deaths and your trips through nether portals
 - the names BlockGPT gave your favorite places
 - when you start and stop playing, and how long the game was paused
-- the villager trades you opened, with who each villager is and where it stands
+- the villager trades you opened, with who each villager is and where it stands, and whether it is
+  still where it was last seen, and where it went
 - what your ender chest held when you opened it, and when that was: each item with its count,
   enchantments and potion, and what the shulker boxes and bundles in it held. Custom names are left
   out.
@@ -189,8 +218,8 @@ them are yours and what is in them are not stored on mcbi.ai.
 What the backup includes can change without notice. The current list is at https://mcbi.ai/privacy.
 
 When you open a world, the mod downloads what your other computers recorded there and adds it to the
-world memory on this computer. `/mcbi structures`, `/mcbi death` and `/mcbi places` then answer from
-all of them.
+world memory on this computer. Answers about your world then use all
+of them.
 
 When you list your favorite places, at most once a day for each world, the mod also asks BlockGPT to
 name them. It sends each place's dimension, the time you spent there, how many containers of each
@@ -209,7 +238,8 @@ to open the settings screen. With [Mod Menu](https://modrinth.com/mod/modmenu) i
 Configure button opens it too; the mod works without Mod Menu. The screen holds every setting the
 mod has:
 
-- Your world: "Remember your worlds" turns world memory on or off. While you are signed in,
+- Your world: "Remember your worlds" turns world memory on or off. "Show where you died" turns the
+  line after you respawn on or off. While you are signed in,
   [Back up your worlds to mcbi.ai](#back-up-your-worlds-to-mcbiai) is below it. Inside a world,
   while world memory is on, the screen also shows how many structures, deaths and portal trips it
   holds, and while you are signed in, whether the world is synced, with "Delete this world from
