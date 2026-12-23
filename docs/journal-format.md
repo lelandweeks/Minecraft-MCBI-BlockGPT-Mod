@@ -15,8 +15,9 @@ In folder names, letters, digits, `.`, `_` and `-` are kept as they are. Every o
 written as `%` and two hex digits for each of its UTF-8 bytes, so `play.example.com:25566`
 becomes `server_play.example.com%3A25566`.
 
-Each folder holds two files, [`place_names.json`](#place-names) once names were asked for, and
-[`sync.json`](#sync) once the world was synced:
+Each folder holds two files, [`place_names.json`](#place-names) once names were asked for,
+[`sync.json`](#sync) once the world was synced, and [`portal-pictures/`](#portal-pictures) once a
+picture was saved:
 
 | File | Holds |
 | --- | --- |
@@ -363,6 +364,14 @@ A line sent is numbered by how many this computer sent before it. An `ender_ches
 `sent_items` or `complete` was never sent, so it has no number. mcbi.ai answers with the number it
 holds, and the mod goes on from there. A 0 where there were some means the world was deleted. Any
 other number the mod's own sends do not explain starts the sync over.
+
+## Portal pictures
+
+`portal-pictures/` holds at most one picture for each nether portal the player went through, as a PNG
+of 288 by 162 pixels. It is never sent. A file is named
+`<dimension>.<x>.<y>.<z>.png`, such as `the_nether.13.70.-27.png`. The dimension is `overworld` or
+`the_nether`, and the position is where a `portal_trip` left or arrived. The file's last change is
+when the picture was taken. A file that cannot be read, or has another size, counts as no picture.
 
 ## Settings
 

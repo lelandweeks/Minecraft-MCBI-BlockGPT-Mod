@@ -94,7 +94,8 @@ inside your game folder. It records:
   structures you find with `/locate structure`, on servers too
 - where and when you die, and what killed you. On a server, that is the last hit the server told the
   game about.
-- where you leave and arrive when you go through a nether portal
+- where you leave and arrive when you go through a nether portal, and a small picture of each of those
+  portals. A picture shows only the world, without your hand, chat or the rest of the interface.
 - how long you spend in each chunk, not counting time paused in single-player
 - where you go: your position each time you are 8 blocks from the last one recorded, change
   dimension or teleport
@@ -108,8 +109,9 @@ inside your game folder. It records:
   ender chest. On a server, a Realm or a world open to LAN, only containers you placed or put an
   item into, never one you only look into.
 
-A question you ask sends what your ender chest held. The rest of world memory stays on your computer
-unless you are signed in with [Back up your worlds to mcbi.ai](#back-up-your-worlds-to-mcbiai) on. Type `/mcbi memory` to see what
+A question you ask sends what your ender chest held. The pictures of portals never leave your
+computer. The rest of world memory stays there too, unless you are signed in with
+[Back up your worlds to mcbi.ai](#back-up-your-worlds-to-mcbiai) on. Type `/mcbi memory` to see what
 it holds for the world you are in and where its folder is.
 
 To turn world memory off, open the settings with `/mcbi settings`, set "Remember your worlds" to
@@ -217,7 +219,8 @@ your sign-in and, for each world you play in:
 The first time, it sends all of this that world memory already holds for the world, even from before
 you signed in. After that it sends what is new, at most once a minute and once when you leave the
 world. What does not arrive is sent again later. The other containers world memory holds, which of
-them are yours and what is in them are not stored on mcbi.ai.
+them are yours and what is in them are not stored on mcbi.ai. Neither are the pictures of your
+portals: they never leave your computer.
 
 What the backup includes can change without notice. The current list is at https://mcbi.ai/privacy.
 
@@ -263,9 +266,12 @@ favorite places. What it doesn't know is left out. Your ender chest is not shown
 ![The Your world tab, with chunks, time, storage, structures, deaths and favorite places](docs/screenshots/your-world.png)
 
 Portals shows where each nether portal you used leads: both ways, or one way when coming back takes
-you to a different portal, and then where to build one of its own.
+you to a different portal, and then where to build one of its own. In a window that is wide enough,
+it also shows a picture of each portal, or "No picture yet". The mod takes the picture in
+first person, as you walk up to a portal you go through, or when you look back at the one you came
+out of from 3 to 12 blocks away. It takes a new one at most once a day.
 
-![The Portals tab, listing portals that link both ways and one way](docs/screenshots/portals.png)
+![The Portals tab, listing where portals lead, with pictures of them](docs/screenshots/portals.png)
 
 ## FAQ
 

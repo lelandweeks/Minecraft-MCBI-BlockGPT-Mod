@@ -21,6 +21,7 @@ import ai.mcbi.journal.WorldIds;
 import ai.mcbi.net.Site;
 import ai.mcbi.net.TokenHeaders;
 import ai.mcbi.net.UserAgent;
+import ai.mcbi.pictures.PortalPictures;
 import ai.mcbi.places.PlaceNaming;
 import ai.mcbi.settings.Settings;
 import ai.mcbi.structures.StructureNames;
@@ -69,6 +70,7 @@ public final class McbiClient implements ClientModInitializer {
     final var recorder =
         new JournalRecorder(journal, items, gameFolder().resolve("journal"), config);
     recorder.register();
+    new PortalPictures(journal, config).register(recorder);
     final var droppedItems = new DroppedItems();
     droppedItems.register();
     recorder.onRespawn(new DeathLine(config, access, droppedItems)::show);

@@ -48,6 +48,7 @@ final class StubSite implements AutoCloseable {
   private static final Pattern MEMORY_PATH = Pattern.compile("/api/mod/worlds/[^/]+/memory");
 
   private final HttpServer server;
+  private final List<String> requests = new CopyOnWriteArrayList<>();
   private final List<StubQuestion> questions = new CopyOnWriteArrayList<>();
   private final List<JsonObject> questionContexts = new CopyOnWriteArrayList<>();
   private final List<JsonObject> syncedLines = new CopyOnWriteArrayList<>();
@@ -91,6 +92,11 @@ final class StubSite implements AutoCloseable {
     answerGate.countDown();
   }
 
+  // The address and whole body of every request, oldest first.
+  List<String> requests() {
+    return List.copyOf(requests);
+  }
+
   List<StubQuestion> questions() {
     return List.copyOf(questions);
   }
@@ -125,6 +131,7 @@ final class StubSite implements AutoCloseable {
   private void respond(HttpExchange exchange) throws IOException {
     final String body =
         new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+    requests.add(exchange.getRequestURI() + "\n" + body);
     final StubReply reply = reply(exchange, body);
     if (reply.retryAfterSeconds().isPresent()) {
       exchange.getResponseHeaders().set("Retry-After", reply.retryAfterSeconds().get().toString());

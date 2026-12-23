@@ -38,7 +38,7 @@ final class PageText {
         new ArrayList<>(List.of(ChatComponents.toComponent(page.about())));
     for (PortalRow row : page.rows()) {
       texts.add(position(row.overworld()));
-      texts.add(Component.translatable(row.way().langKey()));
+      texts.add(WayText.oneLine(row.way()));
       texts.add(position(row.nether()));
       texts.add(ChatComponents.toComponent(row.details()));
       row.advice().map(ChatComponents::toComponent).ifPresent(texts::add);

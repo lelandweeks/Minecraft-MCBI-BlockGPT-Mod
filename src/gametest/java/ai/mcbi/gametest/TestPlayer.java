@@ -4,6 +4,7 @@ import ai.mcbi.gametest.mixin.ChatMessagesAccessor;
 import ai.mcbi.port.ClientGameCalls;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.net.URI;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -183,9 +184,9 @@ final class TestPlayer {
             .setCarried(new ItemStack(item)));
   }
 
-  void takeScreenshot(String name) {
+  Path takeScreenshot(String name) {
     context.waitTicks(SETTLE_TICKS);
-    context.takeScreenshot(name);
+    return context.takeScreenshot(name);
   }
 
   // Client thread only.

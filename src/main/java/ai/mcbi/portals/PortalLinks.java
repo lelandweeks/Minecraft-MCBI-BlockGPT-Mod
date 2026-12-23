@@ -28,10 +28,12 @@ public final class PortalLinks {
   // The newest trip from each portal, by the portal's position.
   private final Map<Place, PortalTrip> newestFrom = new LinkedHashMap<>();
   private final Set<Place> portals;
+  private final Map<Place, Place> portalByPosition;
 
-  private PortalLinks(List<PortalTrip> trips, Set<Place> portals) {
+  private PortalLinks(List<PortalTrip> trips, Map<Place, Place> portalByPosition) {
     this.trips = List.copyOf(trips);
-    this.portals = Set.copyOf(portals);
+    this.portalByPosition = Map.copyOf(portalByPosition);
+    this.portals = Set.copyOf(portalByPosition.values());
     trips.forEach(trip -> newestFrom.put(trip.from(), trip));
   }
 
@@ -52,11 +54,16 @@ public final class PortalLinks {
                     portalByPosition.get(trip.from()),
                     portalByPosition.get(trip.to())))
             .toList();
-    return new PortalLinks(moved, Set.copyOf(portalByPosition.values()));
+    return new PortalLinks(moved, portalByPosition);
   }
 
   public boolean isEmpty() {
     return trips.isEmpty();
+  }
+
+  // The portal a recorded trip started or ended in at this position.
+  public Optional<Place> portalAt(Place position) {
+    return Optional.ofNullable(portalByPosition.get(position));
   }
 
   // One link for each portal a trip started from, and one for the two portals of a link that goes

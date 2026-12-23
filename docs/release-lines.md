@@ -12,10 +12,11 @@ and `settings.gradle` includes every folder there.
 - `src/`: the line's copy of the classes in `ai.mcbi.port`, which hold every call whose form
   differs between lines.
   - `GameCalls` (main): chunk positions, a world's seed, the game's data pack, structure starts.
-  - `ClientGameCalls` (client): chat, the overlay message, screens, toasts, key registration and the
-    HUD.
+  - `ClientGameCalls` (client): chat, the overlay message, screens, toasts, key registration, the HUD
+    and what the window is drawn into.
   - `GuiDrawing` and `ListEntry` (client): the line's graphics type behind the shared `Drawing`
     interface.
+  - `ScreenTexture` (client): an image the mod draws on its screen.
   - `TabBar` and `TabPage` (client): the game's tab bar and one tab of it.
   - `NarratedTitle` and `ChatMessagesAccessor` (gametest, in `ai.mcbi.gametest`): how the game tests
     read a button and chat.

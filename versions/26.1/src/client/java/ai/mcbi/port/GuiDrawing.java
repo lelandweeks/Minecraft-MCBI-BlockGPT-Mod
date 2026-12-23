@@ -3,6 +3,7 @@ package ai.mcbi.port;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 
@@ -32,6 +33,11 @@ public final class GuiDrawing implements Drawing {
   @Override
   public void fill(int left, int top, int right, int bottom, int color) {
     graphics.fill(left, top, right, bottom, color);
+  }
+
+  @Override
+  public void picture(Identifier image, int left, int top, int right, int bottom) {
+    graphics.blit(image, left, top, right, bottom, 0, 1, 0, 1);
   }
 
   @Override

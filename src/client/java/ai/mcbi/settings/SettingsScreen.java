@@ -2,12 +2,14 @@ package ai.mcbi.settings;
 
 import ai.mcbi.answers.ChatComponents;
 import ai.mcbi.config.Config;
+import ai.mcbi.journal.Place;
 import ai.mcbi.port.ClientGameCalls;
 import ai.mcbi.port.TabBar;
 import ai.mcbi.port.TabPage;
 import ai.mcbi.portals.PortalPage;
 import ai.mcbi.portals.PortalRow;
 import ai.mcbi.yourworld.WorldPage;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -62,6 +64,7 @@ public final class SettingsScreen extends Screen {
   private final Settings.Sources sources;
   private final SettingsTab settingsTab;
   private final TabLoader loader;
+  private PictureTextures textures;
   // When the draft last took the switch. True at first, so an unlinked player's starts off.
   private boolean wasLinked = true;
   private ScreenTab shownTab;
@@ -83,6 +86,7 @@ public final class SettingsScreen extends Screen {
     this.sources = sources;
     this.settingsTab = new SettingsTab(this, draft, sources);
     this.loader = new TabLoader(sources);
+    this.textures = new PictureTextures(sources.store());
     load(shownTab);
   }
 
@@ -113,6 +117,13 @@ public final class SettingsScreen extends Screen {
   @Override
   public boolean keyPressed(KeyEvent event) {
     return tabBar.orElseThrow().widget().keyPressed(event) || super.keyPressed(event);
+  }
+
+  // Another screen can come back to this one, which then loads the pictures again.
+  @Override
+  public void removed() {
+    textures.close();
+    textures = new PictureTextures(sources.store());
   }
 
   // Runs again on every rebuild, so the layout starts empty each time.
@@ -286,7 +297,7 @@ public final class SettingsScreen extends Screen {
       case TabState.Message message -> addMessage(column, message.text());
       case TabState.MemoryOff off -> addMemoryOff(column, off);
       case TabState.World world -> addWorld(column, world.page(), columnWidth);
-      case TabState.Portals portals -> addPortals(column, portals.page(), columnWidth);
+      case TabState.Portals portals -> addPortals(column, portals, columnWidth);
     }
     return column;
   }
@@ -303,7 +314,8 @@ public final class SettingsScreen extends Screen {
     column.addLine(stats, stats.height());
   }
 
-  private void addPortals(SettingsColumn column, PortalPage page, int columnWidth) {
+  private void addPortals(SettingsColumn column, TabState.Portals portals, int columnWidth) {
+    final PortalPage page = portals.page();
     if (page.rows().isEmpty()) {
       addMessage(
           column,
@@ -316,9 +328,21 @@ public final class SettingsScreen extends Screen {
     final var heading = new PortalHeadingLine(font, grid);
     column.addLine(heading, heading.height() + SPACE_BELOW_LINE);
     for (PortalRow row : page.rows()) {
-      final var line = new PortalRowLine(font, row, grid, columnWidth);
+      final var line =
+          new PortalRowLine(
+              font, new PortalRowLine.Shown(row, pictures(row, portals)), grid, columnWidth);
       column.addLine(line, line.height() + SPACE_BELOW_LINE);
     }
+  }
+
+  private PortalRowLine.Pictures pictures(PortalRow row, TabState.Portals portals) {
+    return new PortalRowLine.Pictures(
+        new PortalPicture(font, textures, picture(portals, row.overworld())),
+        new PortalPicture(font, textures, picture(portals, row.nether())));
+  }
+
+  private static Optional<Path> picture(TabState.Portals portals, Place portal) {
+    return Optional.ofNullable(portals.pictures().get(portal));
   }
 
   // The narrator reads it with the tab's name.
