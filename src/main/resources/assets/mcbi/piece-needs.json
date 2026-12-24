@@ -1,0 +1,20 @@
+{
+  "abandoned-camp": {"share": 0.7, "kinds": 4},
+  "ancient-city": {"share": 0.7, "kinds": 3},
+  "bastion-remnant": {"share": 0.7, "kinds": 3},
+  "desert-temple": {"share": 0.7, "kinds": 3},
+  "end-city": {"share": 0.7, "kinds": 3},
+  "igloo": {"share": 0.7, "kinds": 3},
+  "jungle-temple": {"share": 0.9, "kinds": 2},
+  "mineshaft": {"share": 0.9, "kinds": 2},
+  "nether-fortress": {"share": 0.7, "kinds": 1},
+  "ocean-monument": {"share": 0.7, "kinds": 3},
+  "pillager-outpost": {"share": 0.7, "kinds": 4},
+  "ruined-portal": {"share": 0.7, "kinds": 3},
+  "shipwreck": {"share": 0.7, "kinds": 3},
+  "stronghold": {"share": 0.7, "kinds": 3},
+  "trail-ruins": {"share": 0.7, "kinds": 3},
+  "trial-chamber": {"share": 0.7, "kinds": 4},
+  "village": {"share": 0.7, "kinds": 4},
+  "woodland-mansion": {"share": 0.7, "kinds": 3}
+}

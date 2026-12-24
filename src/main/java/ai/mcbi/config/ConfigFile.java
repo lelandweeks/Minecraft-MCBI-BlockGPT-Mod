@@ -18,6 +18,7 @@ public final class ConfigFile {
   private static final String STRUCTURE_STACK_SHOWN = "structure_stack_shown";
   private static final String WORLD_HISTORY = "world_history";
   private static final String DEATH_LINE_SHOWN = "death_line_shown";
+  private static final String GUESS_ON_SERVERS = "guess_on_servers";
 
   private ConfigFile() {}
 
@@ -54,6 +55,7 @@ public final class ConfigFile {
     root.addProperty(STRUCTURE_STACK_SHOWN, config.isStructureStackShown());
     root.addProperty(WORLD_HISTORY, config.isWorldHistoryOn());
     root.addProperty(DEATH_LINE_SHOWN, config.isDeathLineShown());
+    root.addProperty(GUESS_ON_SERVERS, config.isGuessingOnServers());
     try {
       Files.createDirectories(path.getParent());
       Files.writeString(path, new GsonBuilder().setPrettyPrinting().create().toJson(root));
@@ -79,11 +81,14 @@ public final class ConfigFile {
         booleanSetting(settings, WORLD_HISTORY, Config.DEFAULT.isWorldHistoryOn());
     final Optional<Boolean> isDeathLineShown =
         booleanSetting(settings, DEATH_LINE_SHOWN, Config.DEFAULT.isDeathLineShown());
+    final Optional<Boolean> isGuessingOnServers =
+        booleanSetting(settings, GUESS_ON_SERVERS, Config.DEFAULT.isGuessingOnServers());
     if (isJournalEnabled.isEmpty()
         || structureStackCorner.isEmpty()
         || isStructureStackShown.isEmpty()
         || isWorldHistoryOn.isEmpty()
-        || isDeathLineShown.isEmpty()) {
+        || isDeathLineShown.isEmpty()
+        || isGuessingOnServers.isEmpty()) {
       return Optional.empty();
     }
     return Optional.of(
@@ -92,7 +97,8 @@ public final class ConfigFile {
             structureStackCorner.get(),
             isStructureStackShown.get(),
             isWorldHistoryOn.get(),
-            isDeathLineShown.get()));
+            isDeathLineShown.get(),
+            isGuessingOnServers.get()));
   }
 
   // A missing setting takes its default; one of the wrong type makes the whole file invalid.
@@ -117,13 +123,14 @@ public final class ConfigFile {
 
   private static void warnInvalid(Path path) {
     Mcbi.LOGGER.warn(
-        "{} should be an object whose \"{}\", \"{}\", \"{}\" and \"{}\" are true or false and whose \"{}\""
+        "{} should be an object whose \"{}\", \"{}\", \"{}\", \"{}\" and \"{}\" are true or false and whose \"{}\""
             + " is lower_left, lower_right, upper_left or upper_right",
         path,
         JOURNAL_ENABLED,
         STRUCTURE_STACK_SHOWN,
         WORLD_HISTORY,
         DEATH_LINE_SHOWN,
+        GUESS_ON_SERVERS,
         STRUCTURE_STACK_CORNER);
   }
 }

@@ -260,9 +260,12 @@
   "mcbi.settings.off": "Off",
   "mcbi.settings.structure_stack": "Structure stack",
   "mcbi.settings.structure_stack_shown": "Show the stack",
-  "mcbi.settings.structure_stack_shown.description": "The structures in the chunk you are in. Single-player only.",
+  "mcbi.settings.structure_stack_shown.description": "The structures in the chunk you are in.",
   "mcbi.settings.shown": "Shown",
   "mcbi.settings.hidden": "Hidden",
+  "mcbi.settings.guess_on_servers": "Guess on servers",
+  "mcbi.settings.guess_on_servers.description": "Lists likely structures from the blocks in your chunk. Check the server's rules first.",
+  "mcbi.settings.guess_on_servers.off_by_server": "This server turned guesses off.",
   "mcbi.settings.structure_stack_corner": "Corner",
   "mcbi.settings.structure_stack_corner.description": "Where the stack sits on the screen.",
   "mcbi.settings.corner.lower_left": "Lower left",
@@ -285,5 +288,7 @@
   "key.mcbi.toggle_structure_stack": "Show or hide the structure stack",
   "key.mcbi.open_settings": "Open the MCBI BlockGPT settings",
   "mcbi.structure_stack.shown": "Structure stack shown",
-  "mcbi.structure_stack.hidden": "Structure stack hidden"
+  "mcbi.structure_stack.hidden": "Structure stack hidden",
+  "mcbi.structure_stack.guess": "%s (guess)",
+  "mcbi.structure_stack.guesses_off_by_server": "This server turned structure guesses off."
 }

@@ -1,0 +1,82 @@
+{
+  "rules": [
+    {
+      "key": "ancient-city",
+      "dimensions": ["minecraft:overworld"],
+      "biomes": ["minecraft:deep_dark"],
+      "anyOf": [
+        [
+          {"blocks": ["minecraft:reinforced_deepslate"], "atLeast": 1}
+        ],
+        [
+          {"blocks": ["minecraft:deepslate_tiles", "minecraft:deepslate_bricks"], "atLeast": 4, "maxY": -16},
+          {"blocks": ["minecraft:cracked_deepslate_tiles", "minecraft:cracked_deepslate_bricks", "minecraft:chiseled_deepslate", "minecraft:soul_lantern", "minecraft:gray_wool", "minecraft:polished_deepslate"], "atLeast": 1, "maxY": -16}
+        ]
+      ]
+    },
+    {
+      "key": "end-city",
+      "dimensions": ["minecraft:the_end"],
+      "biomes": [],
+      "anyOf": [
+        [
+          {"blocks": ["minecraft:purpur_block", "minecraft:purpur_stairs", "minecraft:purpur_slab"], "atLeast": 1},
+          {"blocks": ["minecraft:purpur_pillar", "minecraft:end_rod", "minecraft:end_stone_bricks", "minecraft:magenta_stained_glass", "minecraft:chorus_plant", "minecraft:ladder"], "atLeast": 1}
+        ],
+        [
+          {"blocks": ["minecraft:purpur_block"], "atLeast": 1},
+          {"blocks": ["minecraft:purpur_stairs"], "atLeast": 1}
+        ]
+      ]
+    },
+    {
+      "key": "nether-fortress",
+      "dimensions": ["minecraft:the_nether"],
+      "biomes": [],
+      "anyOf": [
+        [
+          {"blocks": ["minecraft:nether_brick_fence"], "atLeast": 1}
+        ]
+      ]
+    },
+    {
+      "key": "ocean-ruins",
+      "dimensions": ["minecraft:overworld"],
+      "biomes": ["minecraft:cold_ocean", "minecraft:deep_cold_ocean", "minecraft:deep_frozen_ocean", "minecraft:deep_lukewarm_ocean", "minecraft:deep_ocean", "minecraft:frozen_ocean", "minecraft:lukewarm_ocean", "minecraft:ocean", "minecraft:warm_ocean"],
+      "anyOf": [
+        [
+          {"blocks": ["minecraft:suspicious_gravel", "minecraft:suspicious_sand"], "atLeast": 1}
+        ]
+      ]
+    },
+    {
+      "key": "stronghold",
+      "dimensions": ["minecraft:overworld"],
+      "biomes": [],
+      "anyOf": [
+        [
+          {"blocks": ["minecraft:end_portal_frame"], "atLeast": 1}
+        ],
+        [
+          {"blocks": ["minecraft:infested_stone_bricks"], "atLeast": 1},
+          {"blocks": ["minecraft:iron_door", "minecraft:stone_button", "minecraft:bookshelf", "minecraft:smooth_stone_slab", "minecraft:oak_door", "minecraft:stone_brick_slab"], "atLeast": 1}
+        ],
+        [
+          {"blocks": ["minecraft:infested_stone_bricks"], "atLeast": 8},
+          {"blocks": ["minecraft:stone_bricks"], "atLeast": 60}
+        ]
+      ]
+    },
+    {
+      "key": "witch-hut",
+      "dimensions": ["minecraft:overworld"],
+      "biomes": ["minecraft:mangrove_swamp", "minecraft:swamp"],
+      "anyOf": [
+        [
+          {"blocks": ["minecraft:potted_red_mushroom"], "atLeast": 1},
+          {"blocks": ["minecraft:cauldron"], "atLeast": 1}
+        ]
+      ]
+    }
+  ]
+}

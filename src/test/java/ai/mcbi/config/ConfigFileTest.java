@@ -16,14 +16,14 @@ class ConfigFileTest {
   @Test
   void fileWithoutStructureStackSettingsShowsTheStackLowerLeft() throws IOException {
     assertEquals(
-        new Config(false, Corner.LOWER_LEFT, true, false, true),
+        new Config(false, Corner.LOWER_LEFT, true, false, true, false),
         load("{\"journal_enabled\": false}"));
   }
 
   @Test
   void structureStackSettingsAreRead() throws IOException {
     assertEquals(
-        new Config(true, Corner.UPPER_RIGHT, false, false, true),
+        new Config(true, Corner.UPPER_RIGHT, false, false, true, false),
         load("{\"structure_stack_corner\": \"upper_right\", \"structure_stack_shown\": false}"));
   }
 
@@ -36,6 +36,12 @@ class ConfigFileTest {
   }
 
   @Test
+  void guessingOnServersIsReadAndIsOffWhenMissing() throws IOException {
+    assertTrue(load("{\"guess_on_servers\": true}").isGuessingOnServers());
+    assertFalse(load("{}").isGuessingOnServers());
+  }
+
+  @Test
   void unknownCornerGivesTheDefaults() throws IOException {
     assertEquals(
         Config.DEFAULT,
@@ -45,7 +51,7 @@ class ConfigFileTest {
   @Test
   void savedSettingsReadBackTheSame() {
     final Path path = folder.resolve(ConfigFile.NAME);
-    final var config = new Config(false, Corner.LOWER_RIGHT, false, true, false);
+    final var config = new Config(false, Corner.LOWER_RIGHT, false, true, false, false);
     ConfigFile.save(path, config);
     assertEquals(config, ConfigFile.load(path));
   }

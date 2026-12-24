@@ -4,6 +4,7 @@ import ai.mcbi.access.FeatureAccess;
 import ai.mcbi.account.AccountLink;
 import ai.mcbi.config.Config;
 import ai.mcbi.config.ConfigState;
+import ai.mcbi.guesses.ServerGuesses;
 import ai.mcbi.journal.JournalRecorder;
 import ai.mcbi.journal.JournalStore;
 import ai.mcbi.port.ClientGameCalls;
@@ -134,5 +135,6 @@ public final class Settings {
       AccountLink account,
       WorldSync sync,
       FeatureAccess access,
-      StructureNames names) {}
+      StructureNames names,
+      ServerGuesses guesses) {}
 }

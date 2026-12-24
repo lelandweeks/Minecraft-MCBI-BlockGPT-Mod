@@ -28,7 +28,7 @@
 			"ai.mcbi.gametest.AccountSettingsGameTest",
 			"ai.mcbi.gametest.BackupGameTest",
 			"ai.mcbi.gametest.SignOutGameTest",
-			"ai.mcbi.gametest.ServerLocateGameTest"
+			"ai.mcbi.gametest.ServerGameTest"
 		]
 	},
 	"mixins": [
