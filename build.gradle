@@ -67,7 +67,7 @@ subprojects {
 	def stubPort = 47613 + rootProject.childProjects.keySet().toList().indexOf(line)
 	// The mod keeps the sign-in in the home folder, so the tests get a home folder of their own.
 	def testHome = layout.buildDirectory.dir('run/clientGameTestHome').get().asFile
-	loom.runs.matching { it.name == 'clientGameTest' }.configureEach {
+	loom.runs.matching { it.name in ['clientGameTest', 'structureMeasurement'] }.configureEach {
 		vmArg "-Dmcbi.address=http://127.0.0.1:$stubPort"
 		vmArg "-Duser.home=$testHome"
 	}
@@ -89,6 +89,30 @@ subprojects {
 			resources.srcDir rootProject.file('src/gametest/resources')
 			resources.srcDir rootProject.file('src/test/resources')
 		}
+		// Measures the structure guesses. See docs/structure-guesses.md. CI only compiles it.
+		measurement {
+			java.srcDir rootProject.file('src/measurement/java')
+			resources.srcDir rootProject.file('src/measurement/resources')
+			compileClasspath += main.output + client.output + client.compileClasspath
+			runtimeClasspath += main.output + client.output + client.runtimeClasspath
+		}
+	}
+
+	loom.mods.create('mcbi-measurement') {
+		sourceSet sourceSets.measurement
+	}
+
+	loom.runs.create('structureMeasurement') {
+		def gameTest = loom.runs.getByName('clientGameTest')
+		inherit gameTest
+		// The folder with the accepted EULA, made fresh on every run.
+		runDirectory.set(gameTest.runDirectory)
+		source sourceSets.measurement
+		property 'fabric.client.gametest.modid', 'mcbi-measurement'
+		property 'mcbi.measurement.folder', layout.buildDirectory.dir('structure-guesses').get().asFile.path
+		property 'mcbi.measurement.seeds', project.findProperty('seeds') ?: '1,2,3,4,5,6,7,8'
+		// Chosen: room for the chunks of a batch and a seed's samples.
+		vmArg '-Xmx4G'
 	}
 
 	dependencies {
@@ -154,9 +178,9 @@ subprojects {
 		useJUnitPlatform()
 	}
 
-	// Keeps the game tests compiling on every build, which does not run them.
+	// Keeps the game tests and the measurement compiling on every build, which does not run them.
 	tasks.named('check') {
-		dependsOn 'gametestClasses'
+		dependsOn 'gametestClasses', 'measurementClasses'
 	}
 
 	publishing {

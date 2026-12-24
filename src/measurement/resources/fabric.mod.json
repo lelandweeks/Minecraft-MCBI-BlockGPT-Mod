@@ -1,0 +1,13 @@
+{
+	"schemaVersion": 1,
+	"id": "mcbi-measurement",
+	"version": "1.0.0",
+	"name": "MCBI BlockGPT structure guess measurement",
+	"environment": "client",
+	"entrypoints": {
+		"fabric-client-gametest": ["ai.mcbi.measurement.StructureGuessMeasurement"]
+	},
+	"depends": {
+		"mcbi": "*"
+	}
+}
