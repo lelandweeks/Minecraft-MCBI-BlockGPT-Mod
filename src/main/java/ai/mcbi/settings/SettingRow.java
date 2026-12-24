@@ -17,6 +17,16 @@ public sealed interface SettingRow {
       UnaryOperator<Config> press)
       implements SettingRow {}
 
+  // A value that the server the player is on can hold at off. The button then shows offValueKey and
+  // can't be pressed, and the value in config/mcbi.json stays as it is.
+  record ServerValue(Value value, String offValueKey, String offDescriptionKey)
+      implements SettingRow {
+    @Override
+    public String nameKey() {
+      return value.nameKey();
+    }
+  }
+
   // Opens the game's Key Binds screen.
   record Keys(String nameKey, String descriptionKey, String buttonKey) implements SettingRow {}
 

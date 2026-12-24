@@ -7,9 +7,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 
 // Opens the settings signed out and signed in.
 public final class AccountSettingsGameTest implements FabricClientGameTest {
-  // The size of the design's picture, which shows every row without scrolling.
+  // The width of the design's picture, and a height that shows every row without scrolling.
   private static final int WINDOW_WIDTH = 960;
-  private static final int WINDOW_HEIGHT = 720;
+  private static final int WINDOW_HEIGHT = 780;
 
   @Override
   public void runTest(ClientGameTestContext context) {
@@ -22,6 +22,7 @@ public final class AccountSettingsGameTest implements FabricClientGameTest {
       final String deathLine = SettingsPage.row("mcbi.settings.death_line", "mcbi.settings.on");
       final String shown =
           SettingsPage.row("mcbi.settings.structure_stack_shown", "mcbi.settings.shown");
+      final String guess = SettingsPage.row(SettingsPage.GUESS_ON_SERVERS, "mcbi.settings.off");
       final String corner =
           SettingsPage.row(
               "mcbi.settings.structure_stack_corner", "mcbi.settings.corner.lower_left");
@@ -33,6 +34,7 @@ public final class AccountSettingsGameTest implements FabricClientGameTest {
               remember,
               deathLine,
               shown,
+              guess,
               corner,
               keys,
               SettingsPage.row("mcbi.settings.mcbi_account", "mcbi.settings.mcbi_account.signin")));
@@ -48,6 +50,7 @@ public final class AccountSettingsGameTest implements FabricClientGameTest {
               SettingsPage.row("mcbi.settings.world_history", "mcbi.settings.off"),
               SettingsPage.row("mcbi.settings.stored_world", "mcbi.settings.stored_world.delete"),
               shown,
+              guess,
               corner,
               keys,
               SettingsPage.row(

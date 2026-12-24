@@ -2,6 +2,7 @@ package ai.mcbi.settings;
 
 import ai.mcbi.account.AccountLink;
 import ai.mcbi.config.ConfigState;
+import ai.mcbi.guesses.ServerGuesses;
 import ai.mcbi.port.ClientGameCalls;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
@@ -36,6 +37,7 @@ final class SettingsTab {
   private final ConfigState config;
   private final AccountLink account;
   private final StoredWorldRow storedWorld;
+  private final ServerGuesses guesses;
 
   SettingsTab(Screen screen, SettingsDraft draft, Settings.Sources sources) {
     this.screen = screen;
@@ -43,6 +45,7 @@ final class SettingsTab {
     this.config = sources.config();
     this.account = sources.account();
     this.storedWorld = new StoredWorldRow(sources.sync(), sources.account());
+    this.guesses = sources.guesses();
   }
 
   void fill(SettingsColumn column, Font font, int columnWidth) {
@@ -93,8 +96,11 @@ final class SettingsTab {
 
   private Component description(SettingRow row) {
     return switch (row) {
-      case SettingRow.Value value ->
-          value.descriptionKey().map(Component::translatable).orElseGet(Component::empty);
+      case SettingRow.Value value -> valueDescription(value);
+      case SettingRow.ServerValue serverValue ->
+          isOffByServer(row)
+              ? Component.translatable(serverValue.offDescriptionKey())
+              : valueDescription(serverValue.value());
       case SettingRow.Keys keys -> Component.translatable(keys.descriptionKey());
       case SettingRow.StoredWorld world ->
           storedWorld.description(config.current().isWorldHistoryOn());
@@ -106,11 +112,24 @@ final class SettingsTab {
     };
   }
 
+  private static Component valueDescription(SettingRow.Value row) {
+    return row.descriptionKey().map(Component::translatable).orElseGet(Component::empty);
+  }
+
+  private boolean isOffByServer(SettingRow row) {
+    return row instanceof SettingRow.ServerValue && guesses.isOffByServer();
+  }
+
   // Narrated with the row's name, since the button shows only the value.
   private Button button(SettingRow row, Component name) {
     final ButtonAction action =
         switch (row) {
           case SettingRow.Value value -> valueAction(value);
+          case SettingRow.ServerValue serverValue ->
+              isOffByServer(row)
+                  ? new ButtonAction(
+                      Component.translatable(serverValue.offValueKey()), button -> {})
+                  : valueAction(serverValue.value());
           case SettingRow.Keys keys ->
               new ButtonAction(
                   Component.translatable(keys.buttonKey()),
@@ -122,10 +141,13 @@ final class SettingsTab {
               new ButtonAction(storedWorld.buttonText(), button -> storedWorld.press(screen));
           case SettingRow.Account accountRow -> accountAction(accountRow);
         };
-    return Button.builder(action.message(), action.onPress())
-        .size(VALUE_BUTTON_WIDTH, VALUE_BUTTON_HEIGHT)
-        .createNarration(message -> CommonComponents.optionNameValue(name, message.get()))
-        .build();
+    final Button built =
+        Button.builder(action.message(), action.onPress())
+            .size(VALUE_BUTTON_WIDTH, VALUE_BUTTON_HEIGHT)
+            .createNarration(message -> CommonComponents.optionNameValue(name, message.get()))
+            .build();
+    built.active = !isOffByServer(row);
+    return built;
   }
 
   private record ButtonAction(Component message, Button.OnPress onPress) {}

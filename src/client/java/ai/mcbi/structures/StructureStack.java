@@ -3,19 +3,23 @@ package ai.mcbi.structures;
 import ai.mcbi.Mcbi;
 import ai.mcbi.access.FeatureAccess;
 import ai.mcbi.config.ConfigState;
+import ai.mcbi.guesses.ServerGuesses;
 import ai.mcbi.port.ClientGameCalls;
 import ai.mcbi.port.Drawing;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -54,6 +58,7 @@ public final class StructureStack {
   private final ConfigState config;
   private final StructureNames names;
   private final FeatureAccess access;
+  private final ServerGuesses guesses;
   private final KeyMapping toggleKey;
 
   // Everything below is read and written on the client thread only.
@@ -65,10 +70,15 @@ public final class StructureStack {
   private boolean hasSaidLinkNeeded;
 
   public StructureStack(
-      ConfigState config, StructureNames names, FeatureAccess access, KeyMapping.Category keys) {
+      ConfigState config,
+      StructureNames names,
+      FeatureAccess access,
+      ServerGuesses guesses,
+      KeyMapping.Category keys) {
     this.config = config;
     this.names = names;
     this.access = access;
+    this.guesses = guesses;
     this.toggleKey =
         new KeyMapping("key.mcbi.toggle_structure_stack", InputConstants.UNKNOWN.getValue(), keys);
   }
@@ -111,7 +121,8 @@ public final class StructureStack {
       toggle(minecraft);
     }
     final IntegratedServer server = minecraft.getSingleplayerServer();
-    if (!config.current().isStructureStackShown() || server == null || minecraft.player == null) {
+    final boolean hasSource = server != null || guesses.canGuess();
+    if (!config.current().isStructureStackShown() || !hasSource || minecraft.player == null) {
       clear();
       return;
     }
@@ -126,7 +137,14 @@ public final class StructureStack {
     final boolean isDue =
         !scannedChunk.equals(Optional.of(chunk)) || ticksSinceScan >= SCAN_INTERVAL_TICKS;
     if (isDue && !isScanning) {
-      scan(minecraft, server, chunk);
+      isScanning = true;
+      scannedChunk = Optional.of(chunk);
+      ticksSinceScan = 0;
+      if (server == null) {
+        guess(minecraft, chunk);
+      } else {
+        scan(minecraft, server);
+      }
     }
   }
 
@@ -165,26 +183,54 @@ public final class StructureStack {
     isScanning = false;
   }
 
-  private void scan(Minecraft minecraft, IntegratedServer server, ChunkPos chunk) {
-    isScanning = true;
-    scannedChunk = Optional.of(chunk);
-    ticksSinceScan = 0;
+  private void guess(Minecraft minecraft, ChunkPos chunk) {
+    final ClientLevel level = minecraft.level;
+    guesses.guess(
+        level, chunk, keys -> showGuesses(minecraft, new GuessedChunk(level, chunk), keys));
+  }
+
+  private record GuessedChunk(ClientLevel level, ChunkPos position) {
+    boolean isAround(Minecraft minecraft) {
+      return minecraft.level == level
+          && minecraft.player != null
+          && minecraft.player.chunkPosition().equals(position);
+    }
+  }
+
+  private void showGuesses(Minecraft minecraft, GuessedChunk chunk, Set<String> keys) {
+    isScanning = false;
+    if (config.current().isStructureStackShown()
+        && guesses.canGuess()
+        && chunk.isAround(minecraft)) {
+      show(minecraft, keys.stream().map(names::lineOfGroup).map(StructureStack::guessed));
+    }
+  }
+
+  private static StructureLine guessed(StructureLine line) {
+    final Component name = Component.translatable("mcbi.structure_stack.guess", line.name());
+    return new StructureLine(name.getString(), line.itemId());
+  }
+
+  private void scan(Minecraft minecraft, IntegratedServer server) {
     final UUID playerId = minecraft.player.getUUID();
     server.execute(() -> {
       final ServerPlayer player = server.getPlayerList().getPlayer(playerId);
       final List<FoundStructure> found = player == null ? List.of() : StructureScan.around(player);
-      minecraft.execute(() -> show(minecraft, found));
+      minecraft.execute(() -> showFound(minecraft, found));
     });
   }
 
-  private void show(Minecraft minecraft, List<FoundStructure> found) {
+  private void showFound(Minecraft minecraft, List<FoundStructure> found) {
     isScanning = false;
     if (!config.current().isStructureStackShown() || !minecraft.hasSingleplayerServer()) {
       return;
     }
+    show(minecraft, found.stream().map(names::lineFor));
+  }
+
+  private void show(Minecraft minecraft, Stream<StructureLine> found) {
     lines =
-        found.stream()
-            .map(names::lineFor)
+        found
             .distinct()
             .sorted(Comparator.comparing(StructureLine::name))
             .map(line -> drawn(minecraft.font, line))

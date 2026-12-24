@@ -1,11 +1,20 @@
 # Structure guesses
 
-A server does not tell the game which structures it has. The mod has two ways to guess them from the
-blocks it was sent. Nothing in the mod uses either yet.
+A server does not tell the game which structures it has. With "Guess on servers" on, the structure
+stack shows guesses from the blocks the server sent. There are two ways to guess:
 
-- **Counting blocks.** `ai.mcbi.guesses` counts the blocks in the player's chunk and applies rules.
+- **Counting blocks.** `GuessRules` counts the blocks in the player's chunk and applies rules.
 - **Whole pieces.** `ai.mcbi.pieces` looks for the fixed shapes structures are built from, in the
   chunk and the 8 around it.
+
+`StructureGuesser` guesses a structure when either way finds it. Ancient Cities, End Cities, Nether
+Fortresses and Strongholds have both. Ocean Ruins and Witch Huts have only a rule, since their
+pieces match what players build. Every other kind has only pieces. Nether Fossils and Buried
+Treasure are not guessed: they are made of blocks that servers fake or that prove nothing.
+
+`ServerGuesses` runs it: it copies the blocks on the client thread and compares them on a thread of
+its own. It reads the pieces the first time it needs them. It also reads the message a server sends
+to turn guesses off, `mcbi:no-structure-guesses`, which must be the whole message.
 
 ## The rules for counting blocks
 
@@ -14,11 +23,6 @@ They are in `src/main/resources/assets/mcbi/structure-guesses.json`. Each entry 
 
 - `key`: the group's key.
 - `dimensions`: the chunk must be in one of them.
-- `strict`, `wide` and `chosen`: three sets of rules. `strict` makes the fewest wrong guesses,
-  `wide` finds more, and `chosen` is as wide as it can be without guessing what players build.
-
-Each set has:
-
 - `biomes`: the chunk must have at least one of them. An empty list is any biome.
 - `anyOf`: a list of rules, and one that holds is enough. A rule is a list of signs that must all be
   in the chunk. A sign is a list of blocks, counted together, and the number needed. With `minY` or
@@ -28,12 +32,12 @@ Each set has:
 Two limits, which `GuessRulesTest` checks:
 
 - A rule needs two different kinds of block, unless a survival player can neither get nor place the
-  one it uses.
+  one it uses. Nether brick fences are the one exception, for Nether Fortresses.
 - No rule counts a block in the `hidden-blocks` lists of Paper's anti-xray documentation, since a
   server can send false ones.
 
-A block that a Minecraft version does not have is left out when the game starts, so a sign that
-lists only such blocks never shows there.
+A block that a Minecraft version does not have is left out, so a sign that lists only such blocks
+never shows there.
 
 ## Whole pieces
 
@@ -70,6 +74,71 @@ an entry has no pieces.
 - `common`: blocks with more than one in every four chunks players built in, where starting from
   each one takes too long. They are never an anchor, so a piece of nothing else is not found.
 
+## What the measurement found
+
+On Minecraft 26.4, on 2026-12-24, in two kinds of world:
+
+- A copy of a world many players built in for a long time. The first columns count the 95,096
+  chunks where players spent at least 10 minutes. 10 of them show a wrong guess, which is 0.11 of
+  every 1,000.
+- New worlds from the seeds 1 to 8. 11 of 101,728 random chunks show a wrong guess, and 6 of the
+  13,275 chunks of structures that were searched for. The last two columns count both groups for
+  the wrong guesses and the second for the chunks found.
+
+| Structure | Found by | Wrong | Its chunks found | Structures found | Wrong, new worlds | Its chunks found, new worlds |
+|---|---|---|---|---|---|---|
+| Abandoned Camp | pieces | 0 | none there | none there | 0 | 83% of 504 |
+| Ancient City | both | 2 | 94% of 892 | 100% of 8 | 6 | 97% of 3377 |
+| Bastion Remnant | pieces | 2 | 85% of 252 | 100% of 18 | 6 | 72% of 386 |
+| Desert Temple | pieces | 0 | 100% of 4 | 100% of 1 | 0 | 100% of 96 |
+| End City | both | 0 | 93% of 74 | 100% of 4 | 0 | 100% of 300 |
+| Igloo | pieces | 0 | 38% of 8 | 50% of 6 | 0 | 100% of 31 |
+| Jungle Temple | pieces | 0 | none there | none there | 0 | 100% of 24 |
+| Mineshaft | pieces | 0 | 76% of 12926 | 95% of 413 | 2 | 56% of 3251 |
+| Nether Fortress | both | 0 | 88% of 783 | 100% of 22 | 0 | 84% of 1612 |
+| Ocean Monument | pieces | 0 | 30% of 99 | 57% of 7 | 0 | 75% of 387 |
+| Ocean Ruins | blocks | 1 | 69% of 156 | 92% of 40 | 3 | 78% of 152 |
+| Pillager Outpost | pieces | 1 | 29% of 65 | 83% of 6 | 0 | 50% of 229 |
+| Ruined Portal | pieces | 0 | 31% of 78 | 29% of 52 | 0 | 25% of 122 |
+| Shipwreck | pieces | 0 | 87% of 95 | 89% of 28 | 0 | 100% of 117 |
+| Stronghold | both | 0 | 66% of 38 | 100% of 1 | 0 | 87% of 1030 |
+| Trail Ruins | pieces | 0 | 76% of 98 | 100% of 14 | 0 | 88% of 198 |
+| Trial Chamber | pieces | 3 | 98% of 793 | 100% of 31 | 0 | 99% of 1138 |
+| Village | pieces | 1 | 41% of 737 | 79% of 24 | 0 | 46% of 1603 |
+| Witch Hut | blocks | 0 | 0% of 4 | 0% of 4 | 0 | 100% of 24 |
+| Woodland Mansion | pieces | 0 | 100% of 28 | 100% of 1 | 0 | 100% of 699 |
+
+"Found by" says whether a structure is guessed from counted blocks, whole pieces or both.
+
+9 of the 10 wrong guesses are a real structure beside the chunk or reaching into it: 8 a piece whose
+recorded edge is just outside the chunk, and 1 the suspicious gravel of Trail Ruins that counted for
+Ocean Ruins. The last is a Trial Chamber hallway that matches block for block, where the world has
+no record of one.
+
+Only one such world was measured, and the shares in `piece-needs.json` were chosen after looking at
+it. Another world can have more wrong guesses.
+
+A Shipwreck on a beach is often missed where 1.21.11 made it, since that version mixes the woods of
+one ship.
+
+## How long a guess takes
+
+Timed in a game played at normal speed, on an Apple silicon Mac on 2026-12-24. The player went from
+structure to structure in a new world, and around a copy of the world many players built in.
+Copying runs on the client thread and comparing on the guesses' own. The 99th percentile is the
+time that 99 of every 100 guesses stay within.
+
+| Minecraft | World | Guesses | Copying, 99th percentile | Comparing, 99th percentile | Comparing, longest |
+|---|---|---|---|---|---|
+| 1.21.11 | new | 899 | 0.21 ms | 50.28 ms | 79.3 ms |
+| 1.21.11 | played in | 1,167 | 0.16 ms | 23.49 ms | 44.8 ms |
+| 26.4 | new | 1,375 | 0.61 ms | 38.23 ms | 77.5 ms |
+| 26.4 | played in | 1,166 | 0.68 ms | 27.23 ms | 72.7 ms |
+
+The chosen limits are 1 ms for copying and 50 ms for comparing, both at the 99th percentile. The
+1.21.11 run in a new world was 0.28 ms over the limit for comparing, and was accepted: the limit was
+a starting value, and comparing does not hold up the game.
+
 ## Measuring them
 
 ```sh
@@ -89,10 +158,6 @@ pieces touch each chunk.
   is not generated again, so after a change to the counting rules the same command takes under a
   minute. After a change to the pieces, delete the files first.
 
-The report compares the `chosen` rules with whole pieces, at three shares and as `piece-needs.json`
-has them, with either of the two, and with Nether Fortresses also guessed from nether brick fences
-alone. Its last way is the one recommended for each structure, listed in `RecommendedGuesser`.
-
 ### A world players built in
 
 ```sh
@@ -104,7 +169,7 @@ This samples every finished chunk of a saved world and writes `report-saved-worl
 game's record of each chunk's structures is in the save, so the true answer is known.
 
 The report counts the chunks where players spent at least 10 minutes apart from the rest. It also
-counts the odd regions alone, those whose x and z add up to an odd number, since `chosen` was
-written from the even ones.
+counts the odd regions alone, those whose x and z add up to an odd number, since the counting rules
+were written from the even ones.
 
 CI compiles the measurement and does not run it.

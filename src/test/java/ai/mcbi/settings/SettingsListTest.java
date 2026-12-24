@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -51,7 +52,7 @@ class SettingsListTest {
   @Test
   void cancelLeavesTheConfigFileAsItWas() throws IOException {
     final Path path = folder.resolve(ConfigFile.NAME);
-    final var inUse = new Config(false, Corner.UPPER_LEFT, true, false, true);
+    final var inUse = new Config(false, Corner.UPPER_LEFT, true, false, true, false);
     ConfigFile.save(path, inUse);
     final String before = Files.readString(path);
     final var state = new ConfigState(path, ConfigFile.load(path));
@@ -66,17 +67,18 @@ class SettingsListTest {
 
   @Test
   void unlinkingWhileTheScreenIsOpenLeavesTheHistoryOffOnDone() {
-    final var draft = new SettingsDraft(new Config(false, Corner.UPPER_LEFT, true, true, true));
+    final var draft =
+        new SettingsDraft(new Config(false, Corner.UPPER_LEFT, true, true, true, false));
 
     draft.takeWorldHistory(false);
 
-    assertEquals(new Config(false, Corner.UPPER_LEFT, true, false, true), draft.current());
+    assertEquals(new Config(false, Corner.UPPER_LEFT, true, false, true, false), draft.current());
   }
 
   @Test
   void aFileBrokenByHandOpensWithTheSettingsInUse() throws IOException {
     final Path path = folder.resolve(ConfigFile.NAME);
-    final var inUse = new Config(false, Corner.UPPER_RIGHT, false, false, true);
+    final var inUse = new Config(false, Corner.UPPER_RIGHT, false, false, true, false);
     final var state = new ConfigState(path, inUse);
     Files.writeString(path, "{\"journal_enabled\": \"no\"}");
 
@@ -95,11 +97,18 @@ class SettingsListTest {
     assertFalse(Files.exists(path));
   }
 
+  private static Stream<SettingRow.Value> value(SettingRow row) {
+    return switch (row) {
+      case SettingRow.Value value -> Stream.of(value);
+      case SettingRow.ServerValue serverValue -> Stream.of(serverValue.value());
+      default -> Stream.empty();
+    };
+  }
+
   private static List<SettingRow.Value> valueRows() {
     return SettingsList.LINKED.stream()
         .flatMap(section -> section.rows().stream())
-        .filter(row -> row instanceof SettingRow.Value)
-        .map(row -> (SettingRow.Value) row)
+        .flatMap(SettingsListTest::value)
         .toList();
   }
 }

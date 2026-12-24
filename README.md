@@ -175,7 +175,22 @@ To show or hide the stack, or move it to another corner, open the settings with 
 To turn it on or off with a key, set one for "Show or hide the structure stack" in Options,
 Controls, Key Binds. The mod sets no key for it.
 
-On a server the stack shows nothing. It sends nothing to mcbi.ai or anywhere else.
+A server does not tell the game which structures it has. On a server, a Realm or a world someone else
+opened to LAN, the stack shows nothing until you turn on "Guess on servers" in the settings. The mod
+then lists the structures that the blocks in your chunk point to, each marked as a guess, such as
+"Mineshaft (guess)". It is off until you turn it on.
+
+- Some servers forbid mods like this. Check the server's rules first.
+- A guess can be wrong, and a structure can be missing. What players build can look like a structure.
+- The mod can guess these: Abandoned Camp, Ancient City, Bastion Remnant, Desert Temple, End City,
+  Igloo, Jungle Temple, Mineshaft, Nether Fortress, Ocean Monument, Ocean Ruins, Pillager Outpost,
+  Ruined Portal, Shipwreck, Stronghold, Trail Ruins, Trial Chamber, Village, Witch Hut and Woodland
+  Mansion. It does not guess Nether Fossils or Buried Treasure, or whether an End City has a ship.
+- Guesses are not kept in world memory or used in answers.
+- A server can turn guesses off for its players. The setting then says so and can't be changed until
+  you leave.
+
+The stack sends nothing to mcbi.ai, to the server or anywhere else.
 
 ![The structure stack in the lower left corner, listing a Mineshaft and a Trial Chamber](docs/screenshots/structure-stack.png)
 
@@ -250,7 +265,7 @@ every setting the mod has:
   [Back up your worlds to mcbi.ai](#back-up-your-worlds-to-mcbiai) is below it. Inside a world,
   while you are signed in and world memory is on, it also says whether the world is synced, with
   "Delete this world from mcbi.ai".
-- Structure stack: "Show the stack" and "Corner".
+- Structure stack: "Show the stack", "Guess on servers" and "Corner".
 - Controls: "Keys" opens the game's Key Binds screen.
 - Account: "MCBI account" signs you in or out at once, without Done.
 
@@ -300,6 +315,21 @@ mod then gives the copy its own entry. To remove mixed data, use "Delete this wo
 
 Yes. The mod runs on your computer only, so it works in single-player and on any server, and the
 server does not need it installed.
+
+### I run a server. How do I turn structure guesses off for my players?
+
+Send each player this text when they join, in a chat message of its own:
+
+```text
+mcbi:no-structure-guesses
+```
+
+With [EssentialsX](https://essentialsx.net), put it on a line of its own in
+`plugins/Essentials/motd.txt`, and give your players the `essentials.motd` permission. EssentialsX
+sends that file only to players who have it.
+
+The mod shows no guesses until the player leaves your server, and leaves the message out of their
+chat. Players without the mod see it. To try it, run `/tellraw @a "mcbi:no-structure-guesses"`.
 
 ### How can I check what the mod does?
 

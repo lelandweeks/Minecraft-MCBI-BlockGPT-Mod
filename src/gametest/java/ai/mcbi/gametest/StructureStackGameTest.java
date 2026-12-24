@@ -5,30 +5,26 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 
-// Stands in a village and checks that the structure stack draws its line and no other.
+// Stands in a village and checks that the structure stack draws its line and no other, and that
+// guessing on servers changes nothing in single-player.
 public final class StructureStackGameTest implements FabricClientGameTest {
   private static final List<DrawnStack.Line> VILLAGE =
       List.of(new DrawnStack.Line("Village", "minecraft:bell"));
 
-  // Chosen: ten of the stack's once-a-second scans, for a slow CI runner.
-  private static final int STACK_TIMEOUT_TICKS = 10 * 20;
+  // Chosen: past the 5 s after which guesses show on a server.
+  private static final int GUESS_WAIT_TICKS = 7 * 20;
 
   @Override
   public void runTest(ClientGameTestContext context) {
     try (TestSingleplayerContext world = Village.worldBuilder(context).create()) {
       final var player = new TestPlayer(context, world.getServer());
       Village.find(world.getServer()).standIn(player);
-      waitForStack(context);
+      DrawnStack.waitFor(context, VILLAGE);
       player.takeScreenshot("structure-stack");
-    }
-  }
-
-  private static void waitForStack(ClientGameTestContext context) {
-    try {
-      context.waitFor(client -> DrawnStack.lines().equals(VILLAGE), STACK_TIMEOUT_TICKS);
-    } catch (AssertionError error) {
-      final List<DrawnStack.Line> drawn = context.computeOnClient(client -> DrawnStack.lines());
-      throw new AssertionError("The stack draws " + drawn + " and not " + VILLAGE, error);
+      SettingsPage.change(context, player, SettingsPage.GUESS_ON_SERVERS, "mcbi.settings.off");
+      context.waitTicks(GUESS_WAIT_TICKS);
+      DrawnStack.waitFor(context, VILLAGE);
+      SettingsPage.change(context, player, SettingsPage.GUESS_ON_SERVERS, "mcbi.settings.on");
     }
   }
 }

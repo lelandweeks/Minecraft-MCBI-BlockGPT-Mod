@@ -28,6 +28,8 @@ import net.minecraft.network.chat.Component;
 // The settings screen, opened with /mcbi settings. A row is known by what the narrator reads for
 // its button: the row's name and the button's text.
 final class SettingsPage {
+  static final String GUESS_ON_SERVERS = "mcbi.settings.guess_on_servers";
+
   private static final InputWithModifiers LEFT_CLICK = new MouseButtonInfo(0, 0);
 
   private final ClientGameTestContext context;
@@ -148,13 +150,13 @@ final class SettingsPage {
 
   // shownKey is the text on the button before the press.
   void press(String nameKey, String shownKey) {
-    final String row = row(nameKey, shownKey);
-    context.runOnClient(client ->
-        rowButtons().stream()
-            .filter(button -> NarratedTitle.of(button).equals(row))
-            .findFirst()
-            .orElseThrow(() -> new AssertionError("No row " + row + " in " + shownRows()))
-            .onPress(LEFT_CLICK));
+    context.runOnClient(client -> rowButton(nameKey, shownKey).onPress(LEFT_CLICK));
+  }
+
+  void expectGray(String nameKey, String shownKey) {
+    if (context.computeOnClient(client -> rowButton(nameKey, shownKey).active)) {
+      throw new AssertionError("The button of " + nameKey + " can be pressed");
+    }
   }
 
   void done() {
@@ -201,6 +203,15 @@ final class SettingsPage {
   // Client thread only.
   private static List<String> shownRows() {
     return rowButtons().stream().map(NarratedTitle::of).toList();
+  }
+
+  // Client thread only.
+  private static Button rowButton(String nameKey, String shownKey) {
+    final String row = row(nameKey, shownKey);
+    return rowButtons().stream()
+        .filter(button -> NarratedTitle.of(button).equals(row))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("No row " + row + " in " + shownRows()));
   }
 
   // Top to bottom. The buttons directly on the screen are Cancel and Done. Client thread only.
