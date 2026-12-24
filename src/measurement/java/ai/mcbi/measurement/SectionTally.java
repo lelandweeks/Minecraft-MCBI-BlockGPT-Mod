@@ -38,7 +38,7 @@ final class SectionTally {
     chunks++;
     final Set<String> held = kindsOf(sample.reaching());
     for (Guesser guesser : guessers) {
-      final Set<String> guessed = guesser.guess(sample.contents());
+      final Set<String> guessed = guesser.guess(sample);
       for (String kind : guesser.kinds()) {
         final KindTally tally = kinds.get(kind).get(guesser.name());
         tally.addChunk(held.contains(kind), guessed.contains(kind));
@@ -50,10 +50,7 @@ final class SectionTally {
       final Set<String> wrong = new HashSet<>(guessed);
       wrong.removeAll(held);
       for (String kind : wrong) {
-        kinds
-            .get(kind)
-            .get(guesser.name())
-            .addWrongGuess(held, guesser.seen(kind, sample.contents()));
+        kinds.get(kind).get(guesser.name()).addWrongGuess(held, guesser.seen(kind, sample));
       }
       if (!wrong.isEmpty()) {
         chunksWithWrong.merge(guesser.name(), 1, Integer::sum);
@@ -66,7 +63,7 @@ final class SectionTally {
     text.append("\n## %s: %d chunks\n\n".formatted(section.title(), chunks));
     text.append("| Kind | Rules | Wrong guesses | Right, of all guesses | Own chunks found");
     text.append(
-        " | Structures found | Other structures there | Blocks counted there |\n|---|---|---|---|---|---|---|---|\n");
+        " | Structures found | Other structures there | Blocks or pieces there |\n|---|---|---|---|---|---|---|---|\n");
     kinds.forEach((kind, tallies) ->
         guessers.stream()
             .map(Guesser::name)

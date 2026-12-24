@@ -9,6 +9,9 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.minecraft.nbt.CompoundTag;
@@ -28,23 +31,31 @@ final class SavedWorldSampler {
   private static final int REGION_SIZE = 32;
 
   private final TestServerContext server;
-  private final ChunkSampler chunks;
+  private final ChunkSampler sampler;
 
-  SavedWorldSampler(TestServerContext server, ChunkSampler chunks) {
+  SavedWorldSampler(TestServerContext server, ChunkSampler sampler) {
     this.server = server;
-    this.chunks = chunks;
+    this.sampler = sampler;
   }
 
   void sample() {
     for (ResourceKey<Level> dimension : List.of(Level.OVERWORLD, Level.NETHER, Level.END)) {
-      for (Path region : server.computeOnServer(running -> regions(running.getLevel(dimension)))) {
-        final List<ChunkPos> finished =
-            server.computeOnServer(
-                running -> finished(running.getLevel(dimension), savedChunks(region)));
-        chunks.sample(dimension, finished, Map.of());
-      }
+      final Map<Path, List<ChunkPos>> finished =
+          server.computeOnServer(running -> finishedChunks(running.getLevel(dimension)));
+      final Set<ChunkPos> all =
+          finished.values().stream().flatMap(List::stream).collect(Collectors.toSet());
+      finished
+          .values()
+          .forEach(chunks -> sampler.sample(dimension, chunks, Map.of(), all::contains));
       Mcbi.LOGGER.info("Sampled {}", dimension.identifier());
     }
+  }
+
+  // By region file.
+  private static Map<Path, List<ChunkPos>> finishedChunks(ServerLevel level) {
+    final Map<Path, List<ChunkPos>> chunks = new TreeMap<>();
+    regions(level).forEach(region -> chunks.put(region, finished(level, savedChunks(region))));
+    return chunks;
   }
 
   private static List<Path> regions(ServerLevel level) {

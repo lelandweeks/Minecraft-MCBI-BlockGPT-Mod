@@ -1,6 +1,5 @@
 package ai.mcbi.measurement;
 
-import ai.mcbi.guesses.ChunkContents;
 import java.util.Set;
 
 // A Nether Fortress from its fences alone. No rule set has this, since players can place them.
@@ -19,14 +18,15 @@ record FenceGuesser() implements Guesser {
   }
 
   @Override
-  public Set<String> guess(ChunkContents chunk) {
+  public Set<String> guess(ChunkSample chunk) {
     final boolean isGuessed =
-        chunk.dimension().equals("minecraft:the_nether") && chunk.blocks().containsKey(FENCE);
+        chunk.contents().dimension().equals("minecraft:the_nether")
+            && chunk.contents().blocks().containsKey(FENCE);
     return isGuessed ? FORTRESS : Set.of();
   }
 
   @Override
-  public Set<String> seen(String kind, ChunkContents chunk) {
+  public Set<String> seen(String kind, ChunkSample chunk) {
     return Set.of(FENCE);
   }
 }

@@ -114,6 +114,9 @@ subprojects {
 		if (project.hasProperty('world')) {
 			property 'mcbi.measurement.world', file(project.property('world')).absolutePath
 		}
+		if (project.hasProperty('record')) {
+			property 'mcbi.measurement.record', project.property('record')
+		}
 		// Chosen: room for the chunks of a batch and a seed's samples.
 		vmArg '-Xmx4G'
 	}

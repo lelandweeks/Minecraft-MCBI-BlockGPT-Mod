@@ -1,6 +1,8 @@
 package ai.mcbi.measurement;
 
 import ai.mcbi.guesses.ChunkContents;
+import ai.mcbi.pieces.PieceMatch;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -8,7 +10,8 @@ import java.util.stream.Stream;
 
 // One generated chunk: every block in it, and the structures the game knows there. searched holds
 // the structures it was picked for, and is empty for a chunk chosen without looking. reaching has a
-// piece in the chunk; near only has the chunk inside its whole box.
+// piece in the chunk; near only has the chunk inside its whole box. readNanos and copyNanos are on
+// the game's thread, findNanos on another.
 record ChunkSample(
     int x,
     int z,
@@ -17,7 +20,10 @@ record ChunkSample(
     Set<PlacedStructure> near,
     ChunkContents contents,
     long inhabitedTicks,
-    long readNanos) {
+    long readNanos,
+    long copyNanos,
+    long findNanos,
+    List<PieceMatch> matches) {
   private static final String FIELD = "\t";
   private static final String ITEM = " ";
   private static final String BLOCK = "=";
@@ -42,7 +48,10 @@ record ChunkSample(
             contents.blocks().entrySet().stream()
                 .map(entry -> entry.getKey() + BLOCK + heightsText(entry.getValue()))),
         Long.toString(inhabitedTicks),
-        Long.toString(readNanos));
+        Long.toString(readNanos),
+        Long.toString(copyNanos),
+        Long.toString(findNanos),
+        joined(matches.stream().map(SampledMatches::toText)));
   }
 
   static ChunkSample fromLine(String line) {
@@ -59,7 +68,10 @@ record ChunkSample(
         structures(fields[5]),
         new ChunkContents(fields[0], items(fields[6]).collect(Collectors.toSet()), blocks),
         Long.parseLong(fields[8]),
-        Long.parseLong(fields[9]));
+        Long.parseLong(fields[9]),
+        Long.parseLong(fields[10]),
+        Long.parseLong(fields[11]),
+        items(fields[12]).map(SampledMatches::fromText).toList());
   }
 
   private static String heightsText(Map<Integer, Integer> heights) {

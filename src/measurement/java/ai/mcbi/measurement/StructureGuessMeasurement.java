@@ -25,11 +25,25 @@ public final class StructureGuessMeasurement implements FabricClientGameTest {
     final Path folder = Path.of(System.getProperty("mcbi.measurement.folder"));
     final Optional<String> savedWorld =
         Optional.ofNullable(System.getProperty("mcbi.measurement.world"));
-    if (savedWorld.isPresent()) {
+    if (System.getProperty("mcbi.measurement.record") != null) {
+      recordPieces(context, folder);
+    } else if (savedWorld.isPresent()) {
       measureSavedWorld(context, folder, savedWorld.get());
     } else {
       measureNewWorlds(context, folder);
     }
+  }
+
+  private static void recordPieces(ClientGameTestContext context, Path folder) {
+    final var recorder = new PieceRecorder();
+    for (String seed : System.getProperty("mcbi.measurement.record").split(",")) {
+      try (TestDedicatedServerContext server = newWorld(context, seed)) {
+        recorder.record(server, seed);
+      }
+      Mcbi.LOGGER.info("Recorded seed {}", seed);
+    }
+    context.setScreen(TitleScreen::new);
+    recorder.write(folder.resolve("recorded-pieces.json"));
   }
 
   private static void measureNewWorlds(ClientGameTestContext context, Path folder) {
@@ -50,14 +64,17 @@ public final class StructureGuessMeasurement implements FabricClientGameTest {
 
   private static void sampleNewWorld(
       ClientGameTestContext context, String seed, Consumer<ChunkSample> samples) {
-    try (TestDedicatedServerContext server =
-        context
-            .worldBuilder()
-            .setUseConsistentSettings(false)
-            .adjustSettings(settings -> settings.setSeed(seed))
-            .createServer(properties())) {
+    try (TestDedicatedServerContext server = newWorld(context, seed)) {
       new WorldSampler(server, new ChunkSampler(context, server, samples), seed).sample();
     }
+  }
+
+  private static TestDedicatedServerContext newWorld(ClientGameTestContext context, String seed) {
+    return context
+        .worldBuilder()
+        .setUseConsistentSettings(false)
+        .adjustSettings(settings -> settings.setSeed(seed))
+        .createServer(properties());
   }
 
   private static void measureSavedWorld(ClientGameTestContext context, Path folder, String world) {

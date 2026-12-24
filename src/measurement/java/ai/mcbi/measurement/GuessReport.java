@@ -23,15 +23,27 @@ final class GuessReport {
   private final Path path;
   private final List<Guesser> guessers;
   private final List<Long> readNanos = new ArrayList<>();
+  private final List<Long> copyNanos = new ArrayList<>();
+  private final List<Long> findNanos = new ArrayList<>();
 
   GuessReport(Path path) {
     this.path = path;
-    final GuessRules rules = GuessRules.load();
-    this.guessers = new ArrayList<>();
-    for (RuleSet ruleSet : RuleSet.values()) {
-      guessers.add(new RuleSetGuesser(rules, ruleSet));
-    }
-    guessers.add(new FenceGuesser());
+    final Guesser chosen = new RuleSetGuesser(GuessRules.load(), RuleSet.CHOSEN);
+    final Guesser pieces = PieceGuesser.asShipped();
+    final Guesser either = new EitherGuesser("either", List.of(chosen, pieces));
+    final Guesser withFences =
+        new EitherGuesser("either with fences", List.of(either, new FenceGuesser()));
+    this.guessers =
+        List.of(
+            chosen,
+            PieceGuesser.withShare(0.7),
+            PieceGuesser.withShare(0.8),
+            PieceGuesser.withShare(0.9),
+            pieces,
+            either,
+            new EitherGuesser("chosen with fences", List.of(chosen, new FenceGuesser())),
+            withFences,
+            RecommendedGuesser.of(chosen, pieces, either, withFences));
   }
 
   void writeForNewWorlds(List<SampleFile> files) {
@@ -45,7 +57,7 @@ final class GuessReport {
                 guessers));
     for (SampleFile file : files) {
       file.read(sample -> {
-        readNanos.add(sample.readNanos());
+        addTimes(sample);
         tallies.forEach(tally -> tally.add(file.path().toString(), sample, sample.searched()));
       });
     }
@@ -65,7 +77,7 @@ final class GuessReport {
             .map(section -> new SectionTally(section, guessers))
             .toList();
     file.read(sample -> {
-      readNanos.add(sample.readNanos());
+      addTimes(sample);
       tallies.forEach(tally -> tally.add("", sample, sample.reaching()));
     });
     write(tallies);
@@ -84,7 +96,11 @@ final class GuessReport {
   private void write(List<SectionTally> tallies) {
     final var text = new StringBuilder("# Structure guesses, measured\n");
     tallies.forEach(tally -> text.append(tally.toText()));
-    text.append("\nReading one chunk: ").append(readTimes()).append("\n");
+    text.append("\nOn the game's thread, counting blocks: ").append(times(readNanos));
+    text.append("\n\nOn the game's thread, copying blocks: ").append(times(copyNanos));
+    text.append("\n\nOn another thread, looking for pieces: ")
+        .append(times(findNanos))
+        .append("\n");
     try {
       Files.writeString(path, text);
     } catch (IOException exception) {
@@ -93,8 +109,14 @@ final class GuessReport {
     Mcbi.LOGGER.info("Wrote {}", path);
   }
 
-  private String readTimes() {
-    final long[] sorted = readNanos.stream().mapToLong(Long::longValue).sorted().toArray();
+  private void addTimes(ChunkSample sample) {
+    readNanos.add(sample.readNanos());
+    copyNanos.add(sample.copyNanos());
+    findNanos.add(sample.findNanos());
+  }
+
+  private static String times(List<Long> nanos) {
+    final long[] sorted = nanos.stream().mapToLong(Long::longValue).sorted().toArray();
     return "median %.3f ms, 99th percentile %.3f ms, longest %.3f ms, over %d chunks"
         .formatted(
             sorted[sorted.length / 2] / NANOS_PER_MS,
