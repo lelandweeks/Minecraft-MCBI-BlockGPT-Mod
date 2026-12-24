@@ -151,6 +151,26 @@ def file_sha512(path):
     return hashlib.sha512(path.read_bytes()).hexdigest()
 
 
+def artifact_problems(jars, names):
+    """What is wrong with the build job's artifact, which must hold the named jars and their sums."""
+    expected = {*names, CHECKSUMS_FILE}
+    found = {path.name for path in jars.iterdir()}
+    problems = [f"{name} is missing" for name in sorted(expected - found)]
+    problems += [f"{name} does not belong in the artifact" for name in sorted(found - expected)]
+    if problems:
+        return problems
+    checksums = parse_checksums((jars / CHECKSUMS_FILE).read_text())
+    problems = [
+        f"{CHECKSUMS_FILE} lists {name}, which is not in the artifact"
+        for name in sorted(checksums.keys() - set(names))
+    ]
+    for name in names:
+        problem = mismatch(name, file_sha512(jars / name), CHECKSUMS_FILE, checksums.get(name))
+        if problem:
+            problems.append(problem)
+    return problems
+
+
 def release_sha512(tag, name):
     """The SHA-512 of a jar attached to the GitHub release, or None when it cannot be downloaded."""
     with tempfile.TemporaryDirectory() as folder:
@@ -167,6 +187,19 @@ def is_match(actual_place, actual, expected_place, expected):
     if problem:
         print(f"::error::{problem}")
     return problem is None
+
+
+def command_check(arguments):
+    repository = Path(arguments.repository)
+    mod_version = property_value((repository / "gradle.properties").read_text(), "mod_version")
+    names = [jar_name(version_number(mod_version, line)) for line in supported_lines(repository)]
+    problems = artifact_problems(Path(arguments.jars), names)
+    for problem in problems:
+        print(f"::error::{problem}")
+    if problems:
+        return 1
+    print(f"The artifact holds {', '.join(names)}, and each matches {CHECKSUMS_FILE}")
+    return 0
 
 
 def command_attach(arguments):
@@ -293,13 +326,15 @@ def command_upload(arguments):
 def parse_arguments(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(required=True)
+    check_parser = commands.add_parser("check")
+    check_parser.set_defaults(run=command_check)
     attach_parser = commands.add_parser("attach")
     attach_parser.set_defaults(run=command_attach)
     upload_parser = commands.add_parser("upload")
     upload_parser.set_defaults(run=command_upload)
-    for command_parser in (attach_parser, upload_parser):
+    for command_parser in (check_parser, attach_parser, upload_parser):
         command_parser.add_argument("--repository", required=True)
-        # The folder with the attested jars and their SHA512SUMS.
+        # The folder with the build job's jars and their SHA512SUMS.
         command_parser.add_argument("--jars", required=True)
     upload_parser.add_argument("--channel", choices=["release", "beta"], required=True)
     upload_parser.add_argument("--changelog-file", required=True)

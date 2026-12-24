@@ -9,31 +9,17 @@ on:
         type: boolean
         default: true
 
-permissions:
-  contents: write
-  # Both are for the attestation.
-  id-token: write
-  attestations: write
+env:
+  # The folder with the jars and their SHA512SUMS, in both jobs.
+  JARS: release-jars
 
 jobs:
-  release:
+  # Runs the build tools, so it has no secrets and can only read the repository.
+  build:
     runs-on: ubuntu-24.04
-    env:
-      JARS: release-jars
-      # Read only through these, never written into a command.
-      TAG: ${{ github.event.release.tag_name }}
-      RELEASE_NOTES: ${{ github.event.release.body }}
-      PRERELEASE: ${{ github.event.release.prerelease }}
-      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
-      MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
-      GH_TOKEN: ${{ github.token }}
+    permissions:
+      contents: read
     steps:
-      - name: check the Modrinth token
-        run: |
-          if [ -z "$MODRINTH_TOKEN" ]; then
-            echo "::error::The MODRINTH_TOKEN secret is missing. Add a Modrinth token that can create versions as a repository secret."
-            exit 1
-          fi
       - name: refuse an upload without a release
         if: github.event_name == 'workflow_dispatch' && !inputs.dry_run
         run: |
@@ -43,8 +29,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: check the tag and its branch
         if: github.event_name == 'release'
+        env:
+          # Read only through this, never written into a command.
+          TAG: ${{ github.event.release.tag_name }}
         run: |
           MOD_VERSION=$(sed -n 's/^mod_version=//p' gradle.properties)
           if [ "$TAG" != "v$MOD_VERSION" ]; then
@@ -87,6 +77,44 @@ jobs:
           cd "$JARS"
           sha512sum *.jar > SHA512SUMS
           cat SHA512SUMS
+      - name: pass the jars to the publish job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-jars
+          path: ${{ env.JARS }}
+          if-no-files-found: error
+          # A failed publish job can run again with the same jars for this long.
+          retention-days: 30
+
+  # Never runs Gradle or anything from the artifact.
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      # Both are for the attestation.
+      id-token: write
+      attestations: write
+    steps:
+      - name: checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: download the jars
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-jars
+          path: ${{ env.JARS }}
+      - name: check the jars
+        run: python3 .github/scripts/release.py check --repository . --jars "$JARS"
+      - name: check the Modrinth token
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+        run: |
+          if [ -z "$MODRINTH_TOKEN" ]; then
+            echo "::error::The MODRINTH_TOKEN secret is missing. Add a Modrinth token that can create versions as a repository secret."
+            exit 1
+          fi
       - name: attest the jars
         if: github.event_name == 'release'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -94,8 +122,17 @@ jobs:
           subject-path: ${{ env.JARS }}/*.jar
       - name: attach the jars to the release
         if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/release.py attach --repository . --jars "$JARS"
       - name: upload to Modrinth
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          # Read only through these, never written into a command.
+          RELEASE_NOTES: ${{ github.event.release.body }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         run: |
           printf '%s' "$RELEASE_NOTES" > "$RUNNER_TEMP/changelog.md"
           python3 .github/scripts/release.py upload --repository . --jars "$JARS" \

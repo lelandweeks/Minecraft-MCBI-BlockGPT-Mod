@@ -79,6 +79,53 @@ class ChecksumTest(unittest.TestCase):
         self.assertIsNotNone(release.mismatch("the upload", None, "the release", None))
 
 
+class ArtifactTest(unittest.TestCase):
+    NAMES = ["mcbi-0.3.0+26.3.jar", "mcbi-0.3.0+26.4.jar"]
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.jars = Path(folder.name)
+        checksums = []
+        for name in self.NAMES:
+            (self.jars / name).write_bytes(name.encode())
+            checksums.append(f"{hashlib.sha512(name.encode()).hexdigest()}  {name}\n")
+        (self.jars / "SHA512SUMS").write_text("".join(checksums))
+
+    def problems(self):
+        return release.artifact_problems(self.jars, self.NAMES)
+
+    def test_a_correct_set_has_no_problem(self):
+        self.assertEqual([], self.problems())
+
+    def test_a_missing_jar_is_a_problem(self):
+        (self.jars / "mcbi-0.3.0+26.4.jar").unlink()
+        self.assertEqual(["mcbi-0.3.0+26.4.jar is missing"], self.problems())
+
+    def test_missing_checksums_are_a_problem(self):
+        (self.jars / "SHA512SUMS").unlink()
+        self.assertEqual(["SHA512SUMS is missing"], self.problems())
+
+    def test_an_extra_file_is_a_problem(self):
+        (self.jars / "mcbi-0.3.0+26.5.jar").write_bytes(b"")
+        self.assertEqual(
+            ["mcbi-0.3.0+26.5.jar does not belong in the artifact"], self.problems()
+        )
+
+    def test_a_changed_jar_is_a_problem(self):
+        (self.jars / "mcbi-0.3.0+26.4.jar").write_bytes(b"changed")
+        [problem] = self.problems()
+        self.assertTrue(problem.startswith("mcbi-0.3.0+26.4.jar has SHA-512 "), problem)
+
+    def test_a_checksum_without_a_jar_is_a_problem(self):
+        with (self.jars / "SHA512SUMS").open("a") as checksums:
+            checksums.write("aa11  mcbi-0.3.0+26.5.jar\n")
+        self.assertEqual(
+            ["SHA512SUMS lists mcbi-0.3.0+26.5.jar, which is not in the artifact"],
+            self.problems(),
+        )
+
+
 # Line breaks of every kind, bytes that are not text, and what looks like the end of a form.
 JAR = b"PK\x03\x04\r\n\n\r\x00\xff\xfe\r\n--\r\n--boundary--\r\n"
 DEPENDENCIES = [
