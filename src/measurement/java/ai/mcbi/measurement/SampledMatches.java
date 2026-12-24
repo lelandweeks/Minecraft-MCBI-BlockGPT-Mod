@@ -10,7 +10,7 @@ final class SampledMatches {
 
   private SampledMatches() {}
 
-  // Leaves out a match that another of its structure beats in every number the report may ask for.
+  // Leaves out a match that another of its structure beats in every number.
   static List<PieceMatch> best(Collection<PieceMatch> matches) {
     return matches.stream()
         .filter(match -> matches.stream().noneMatch(other -> beats(other, match)))

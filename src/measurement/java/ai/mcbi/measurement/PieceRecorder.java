@@ -44,8 +44,7 @@ final class PieceRecorder {
           "mineshaft",
           "nether-fortress",
           "ocean-monument",
-          "stronghold",
-          "witch-hut");
+          "stronghold");
 
   // Chosen: 24 or more of each kind over 4 seeds.
   private static final int STRUCTURES_PER_SEED = 6;

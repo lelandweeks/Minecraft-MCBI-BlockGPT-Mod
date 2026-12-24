@@ -23,7 +23,7 @@ import net.minecraft.nbt.NbtIo;
 // Reads the pieces the player's own game stores as templates.
 public final class TemplatePieces {
   private static final String RESOURCE = "/assets/mcbi/template-pieces.json";
-  private static final String TEMPLATES = "data/minecraft/structure";
+  static final String TEMPLATES = "data/minecraft/structure";
 
   private final BlockKinds kinds;
   private final PiecesFile file;
@@ -34,21 +34,25 @@ public final class TemplatePieces {
   }
 
   public static List<Piece> load(BlockKinds kinds) {
+    return load(
+        kinds,
+        FabricLoader.getInstance()
+            .getModContainer("minecraft")
+            .orElseThrow()
+            .findPath(TEMPLATES)
+            .orElseThrow());
+  }
+
+  static List<Piece> load(BlockKinds kinds, Path folder) {
     try (InputStream stream = TemplatePieces.class.getResourceAsStream(RESOURCE);
         Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
-      return new TemplatePieces(kinds, new Gson().fromJson(reader, PiecesFile.class)).read();
+      return new TemplatePieces(kinds, new Gson().fromJson(reader, PiecesFile.class)).read(folder);
     } catch (IOException exception) {
       throw new UncheckedIOException("Could not read the game's structure templates", exception);
     }
   }
 
-  private List<Piece> read() throws IOException {
-    final Path folder =
-        FabricLoader.getInstance()
-            .getModContainer("minecraft")
-            .orElseThrow()
-            .findPath(TEMPLATES)
-            .orElseThrow();
+  private List<Piece> read(Path folder) throws IOException {
     final List<Piece> pieces = new ArrayList<>();
     try (Stream<Path> files = Files.walk(folder)) {
       for (Path path : files.filter(Files::isRegularFile).sorted().toList()) {

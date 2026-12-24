@@ -5,7 +5,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-// The counts for one kind of structure and one guesser.
+// The counts for one kind of structure.
 final class KindTally {
   // Chosen: the rest are rare and make the table unreadable.
   private static final int CAUSES_SHOWN = 8;

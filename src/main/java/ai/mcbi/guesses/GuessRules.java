@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public final class GuessRules {
   private static final String RESOURCE = "/assets/mcbi/structure-guesses.json";
@@ -30,9 +31,9 @@ public final class GuessRules {
   }
 
   // The group keys of the structures the chunk's blocks point to.
-  public Set<String> guess(ChunkContents chunk, RuleSet ruleSet) {
+  public Set<String> guess(ChunkContents chunk) {
     return rules.stream()
-        .filter(rule -> rule.pointsTo(chunk, ruleSet))
+        .filter(rule -> rule.pointsTo(chunk))
         .map(GuessRule::key)
         .collect(Collectors.toSet());
   }
@@ -41,28 +42,26 @@ public final class GuessRules {
     return rules.stream().map(GuessRule::key).collect(Collectors.toSet());
   }
 
-  // Every block a rule of this set counts.
-  public Set<String> blocks(RuleSet ruleSet) {
-    return rules.stream()
-        .flatMap(rule -> rule.signs(ruleSet).anyOf().stream())
-        .flatMap(List::stream)
-        .flatMap(sign -> sign.blocks().stream())
-        .collect(Collectors.toSet());
+  // Every block a rule counts.
+  public Set<String> blocks() {
+    return rules.stream().flatMap(GuessRules::blocks).collect(Collectors.toSet());
   }
 
   // The blocks in the chunk that the rules for one structure count.
-  public Set<String> blocksSeen(String key, ChunkContents chunk, RuleSet ruleSet) {
+  public Set<String> blocksSeen(String key, ChunkContents chunk) {
     return rules.stream()
         .filter(rule -> rule.key().equals(key))
-        .flatMap(rule -> rule.signs(ruleSet).anyOf().stream())
-        .flatMap(List::stream)
-        .flatMap(sign -> sign.blocks().stream())
+        .flatMap(GuessRules::blocks)
         .filter(chunk.blocks()::containsKey)
         .collect(Collectors.toSet());
   }
 
   List<GuessRule> rules() {
     return rules;
+  }
+
+  private static Stream<String> blocks(GuessRule rule) {
+    return rule.anyOf().stream().flatMap(List::stream).flatMap(sign -> sign.blocks().stream());
   }
 
   private record RulesFile(List<GuessRule> rules) {}

@@ -2,23 +2,14 @@ package ai.mcbi.measurement;
 
 import ai.mcbi.Mcbi;
 import ai.mcbi.guesses.ChunkContents;
+import ai.mcbi.guesses.ChunkCopy;
 import ai.mcbi.guesses.ChunkReader;
-import ai.mcbi.guesses.GuessRules;
-import ai.mcbi.guesses.RuleSet;
-import ai.mcbi.pieces.BlockKinds;
-import ai.mcbi.pieces.NearbyChunks;
-import ai.mcbi.pieces.Piece;
-import ai.mcbi.pieces.PieceFinder;
+import ai.mcbi.guesses.StructureGuesser;
 import ai.mcbi.pieces.PieceMatch;
-import ai.mcbi.pieces.PieceNeed;
-import ai.mcbi.pieces.RecordedPieces;
-import ai.mcbi.pieces.TemplatePieces;
 import ai.mcbi.port.GameCalls;
 import ai.mcbi.structures.ChunkStructures;
 import ai.mcbi.structures.ReachingStructure;
 import it.unimi.dsi.fastutil.longs.LongSet;
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -63,24 +54,18 @@ final class ChunkSampler {
   // never comes.
   private static final long BATCH_TIMEOUT_NANOS = TimeUnit.MINUTES.toNanos(3);
 
-  // Chosen: the lowest share the report tries is 70%. Lower ones show what was nearly found.
-  private static final double MIN_SHARE = 0.6;
-
   // Chosen: half the cores of the Mac this runs on, so the times are close to those in a game.
   private static final int WORKERS = 5;
 
   private final ClientGameTestContext context;
   private final TestServerContext server;
   private final Consumer<ChunkSample> samples;
-  private final ChunkReader rulesReader = ChunkReader.of(ruleBlocks());
   private final ChunkReader allReader =
       ChunkReader.of(
           BuiltInRegistries.BLOCK.keySet().stream()
               .map(Object::toString)
               .collect(Collectors.toSet()));
-
-  private final PieceFinder finder;
-  private final int[] kindByBlock;
+  private final StructureGuesser guesser;
   private final ExecutorService workers;
 
   ChunkSampler(
@@ -89,15 +74,9 @@ final class ChunkSampler {
     this.server = server;
     this.samples = samples;
     final long start = System.nanoTime();
-    final BlockKinds kinds = BlockKinds.load();
-    final List<Piece> pieces = new ArrayList<>(TemplatePieces.load(kinds));
-    pieces.addAll(RecordedPieces.load(kinds));
-    this.finder = new PieceFinder(kinds, pieces, lowered(PieceNeed.load()));
-    this.kindByBlock = NearbyChunks.numberBlocks(kinds);
+    this.guesser = StructureGuesser.load();
     Mcbi.LOGGER.info(
-        "Read {} pieces in {} ms",
-        pieces.size(),
-        TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
+        "Read the pieces in {} ms", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
     this.workers =
         Executors.newFixedThreadPool(
             WORKERS,
@@ -151,14 +130,6 @@ final class ChunkSampler {
     }
   }
 
-  // The report tries several shares, so the samples hold matches below what a guess needs.
-  private static Map<String, PieceNeed> lowered(Map<String, PieceNeed> needs) {
-    return needs.entrySet().stream()
-        .collect(
-            Collectors.toMap(
-                Map.Entry::getKey, need -> new PieceNeed(MIN_SHARE, need.getValue().kinds())));
-  }
-
   // Generates the chunks, or reads them from a saved world. Runs the chunk tasks that need the
   // server thread while the workers do the rest.
   static void load(ServerLevel level, Collection<ChunkPos> chunks) {
@@ -186,10 +157,18 @@ final class ChunkSampler {
     final LevelChunk chunk =
         level.getChunkSource().getChunkNow(GameCalls.chunkX(position), GameCalls.chunkZ(position));
     final long start = System.nanoTime();
-    final ChunkContents counted = rulesReader.read(chunk);
-    final long readNanos = System.nanoTime() - start;
+    final ChunkCopy copy =
+        guesser.copy(
+            chunk,
+            (x, z) ->
+                Optional.ofNullable(
+                    level
+                        .getChunkSource()
+                        .getChunkNow(
+                            GameCalls.chunkX(position) + x, GameCalls.chunkZ(position) + z)));
+    final long copyNanos = System.nanoTime() - start;
     final ChunkContents all = allReader.read(chunk);
-    if (!all.blocks().entrySet().containsAll(counted.blocks().entrySet())) {
+    if (!all.blocks().entrySet().containsAll(copy.contents().blocks().entrySet())) {
       throw new AssertionError("The two readings of chunk " + position + " differ");
     }
     final Set<PlacedStructure> reaching =
@@ -199,22 +178,10 @@ final class ChunkSampler {
     final Set<PlacedStructure> near = new HashSet<>(referenced(level, chunk));
     near.removeAll(reaching);
     final long inhabitedTicks = chunk.getInhabitedTime();
-    final long copyStart = System.nanoTime();
-    final NearbyChunks blocks =
-        NearbyChunks.copy(
-            kindByBlock,
-            chunk,
-            (x, z) ->
-                Optional.ofNullable(
-                    level
-                        .getChunkSource()
-                        .getChunkNow(
-                            GameCalls.chunkX(position) + x, GameCalls.chunkZ(position) + z)));
-    final long copyNanos = System.nanoTime() - copyStart;
     return CompletableFuture.supplyAsync(
         () -> {
           final long findStart = System.nanoTime();
-          final Set<PieceMatch> matches = finder.find(blocks);
+          final Set<PieceMatch> matches = guesser.findPieces(copy);
           final long findNanos = System.nanoTime() - findStart;
           return new ChunkSample(
               GameCalls.chunkX(position),
@@ -224,7 +191,6 @@ final class ChunkSampler {
               near,
               all,
               inhabitedTicks,
-              readNanos,
               copyNanos,
               findNanos,
               SampledMatches.best(matches));
@@ -251,12 +217,5 @@ final class ChunkSampler {
       }
     }
     return found;
-  }
-
-  private static Set<String> ruleBlocks() {
-    final GuessRules rules = GuessRules.load();
-    return Arrays.stream(RuleSet.values())
-        .flatMap(ruleSet -> rules.blocks(ruleSet).stream())
-        .collect(Collectors.toSet());
   }
 }

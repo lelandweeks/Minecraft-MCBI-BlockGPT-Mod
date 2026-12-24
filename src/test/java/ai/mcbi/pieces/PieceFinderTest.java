@@ -5,10 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.IntPredicate;
 import org.junit.jupiter.api.Test;
 
 class PieceFinderTest {
@@ -19,7 +17,7 @@ class PieceFinderTest {
 
   @Test
   void findsAPieceTurnedAndMirrored() {
-    final var turned = new World();
+    final var turned = new PlacedBlocks(kinds);
     hut()
         .blocks()
         .forEach(block -> turned.put(3 - block.z(), block.y(), 5 - block.x(), block.id()));
@@ -28,7 +26,7 @@ class PieceFinderTest {
 
   @Test
   void findsAPieceWithAFewBlocksChanged() {
-    final World world = built();
+    final PlacedBlocks world = built();
     world.put(0, 0, 0, "minecraft:diamond_block");
     world.put(1, 0, 0, "minecraft:diamond_block");
     assertEquals(14, best(world).right());
@@ -36,7 +34,7 @@ class PieceFinderTest {
 
   @Test
   void doesNotFindAPieceWithManyBlocksChanged() {
-    final World world = built();
+    final PlacedBlocks world = built();
     for (int x = 0; x < 4; x++) {
       world.put(x, 0, 0, "minecraft:diamond_block");
       world.put(x, 1, 0, "minecraft:diamond_block");
@@ -46,7 +44,7 @@ class PieceFinderTest {
 
   @Test
   void aBlockTheGameSwapsCountsAsTheSame() {
-    final World world = built();
+    final PlacedBlocks world = built();
     for (int x = 0; x < 4; x++) {
       world.put(x, 0, 0, "minecraft:infested_stone_bricks");
       world.put(x, 1, 0, "minecraft:cracked_stone_bricks");
@@ -56,7 +54,7 @@ class PieceFinderTest {
 
   @Test
   void aBlockServersFakeCountsNeitherWay() {
-    final World world = built();
+    final PlacedBlocks world = built();
     for (int x = 0; x < 4; x++) {
       world.put(x, 0, 0, "minecraft:diamond_ore");
     }
@@ -71,21 +69,8 @@ class PieceFinderTest {
     assertTrue(strict.find(built()).isEmpty());
   }
 
-  @Test
-  void everyRecordedPieceHasItsNeeds() {
-    RecordedPieces.load(kinds)
-        .forEach(piece -> assertTrue(PieceNeed.load().containsKey(piece.key()), piece.key()));
-  }
-
-  @Test
-  void noPieceHasABlockServersFake() {
-    final List<Piece> pieces = RecordedPieces.load(kinds);
-    pieces.forEach(piece ->
-        piece.blocks().forEach(block -> assertTrue(kinds.isTelling(block.id()), piece.name())));
-  }
-
   // The hut is close to its own mirror image, which is found as well.
-  private PieceMatch best(World world) {
+  private PieceMatch best(PlacedBlocks world) {
     return finder.find(world).stream()
         .max(Comparator.comparingInt(PieceMatch::right))
         .orElseThrow();
@@ -106,42 +91,9 @@ class PieceFinderTest {
     return new Piece("hut", "hut", 4, 2, 2, blocks);
   }
 
-  private World built() {
-    final var world = new World();
+  private PlacedBlocks built() {
+    final var world = new PlacedBlocks(kinds);
     hut().blocks().forEach(block -> world.put(block.x(), block.y(), block.z(), block.id()));
     return world;
-  }
-
-  private final class World implements NearbyBlocks {
-    private final Map<List<Integer>, String> blocks = new HashMap<>();
-
-    void put(int x, int y, int z, String id) {
-      blocks.put(List.of(x, y, z), id);
-    }
-
-    @Override
-    public int chunkMinX() {
-      return 0;
-    }
-
-    @Override
-    public int chunkMinZ() {
-      return 0;
-    }
-
-    @Override
-    public int kindAt(int x, int y, int z) {
-      return kinds.numberOf(blocks.getOrDefault(List.of(x, y, z), "minecraft:stone"));
-    }
-
-    @Override
-    public void forEach(IntPredicate isWanted, FoundBlock found) {
-      blocks.forEach((place, id) -> {
-        final int kind = kinds.numberOf(id);
-        if (isWanted.test(kind)) {
-          found.accept(place.get(0), place.get(1), place.get(2), kind);
-        }
-      });
-    }
   }
 }

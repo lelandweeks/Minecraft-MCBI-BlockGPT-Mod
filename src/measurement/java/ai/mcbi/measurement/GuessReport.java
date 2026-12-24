@@ -2,7 +2,6 @@ package ai.mcbi.measurement;
 
 import ai.mcbi.Mcbi;
 import ai.mcbi.guesses.GuessRules;
-import ai.mcbi.guesses.RuleSet;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -21,40 +20,23 @@ final class GuessReport {
   private static final int CHUNKS_PER_REGION = 32;
 
   private final Path path;
-  private final List<Guesser> guessers;
-  private final List<Long> readNanos = new ArrayList<>();
+  private final GuessRules rules = GuessRules.load();
   private final List<Long> copyNanos = new ArrayList<>();
   private final List<Long> findNanos = new ArrayList<>();
 
   GuessReport(Path path) {
     this.path = path;
-    final Guesser chosen = new RuleSetGuesser(GuessRules.load(), RuleSet.CHOSEN);
-    final Guesser pieces = PieceGuesser.asShipped();
-    final Guesser either = new EitherGuesser("either", List.of(chosen, pieces));
-    final Guesser withFences =
-        new EitherGuesser("either with fences", List.of(either, new FenceGuesser()));
-    this.guessers =
-        List.of(
-            chosen,
-            PieceGuesser.withShare(0.7),
-            PieceGuesser.withShare(0.8),
-            PieceGuesser.withShare(0.9),
-            pieces,
-            either,
-            new EitherGuesser("chosen with fences", List.of(chosen, new FenceGuesser())),
-            withFences,
-            RecommendedGuesser.of(chosen, pieces, either, withFences));
   }
 
   void writeForNewWorlds(List<SampleFile> files) {
     final List<SectionTally> tallies =
         List.of(
             new SectionTally(
-                new Section("Chunks chosen without looking", ChunkSample::isRandom), guessers),
+                new Section("Chunks chosen without looking", ChunkSample::isRandom), rules),
             new SectionTally(
                 new Section(
                     "Every chunk of the structures searched for", sample -> !sample.isRandom()),
-                guessers));
+                rules));
     for (SampleFile file : files) {
       file.read(sample -> {
         addTimes(sample);
@@ -64,7 +46,7 @@ final class GuessReport {
     write(tallies);
   }
 
-  // The chosen rules were written from the even regions, so only the odd ones test them.
+  // The counting rules were written from the even regions, so only the odd ones test them.
   void writeForSavedWorld(SampleFile file) {
     final List<SectionTally> tallies =
         Stream.of(
@@ -74,7 +56,7 @@ final class GuessReport {
                     "Odd regions, the rest", sample -> isOdd(sample) && !isPlayedIn(sample)),
                 new Section("Every region, played in", GuessReport::isPlayedIn),
                 new Section("Every region, the rest", sample -> !isPlayedIn(sample)))
-            .map(section -> new SectionTally(section, guessers))
+            .map(section -> new SectionTally(section, rules))
             .toList();
     file.read(sample -> {
       addTimes(sample);
@@ -96,8 +78,7 @@ final class GuessReport {
   private void write(List<SectionTally> tallies) {
     final var text = new StringBuilder("# Structure guesses, measured\n");
     tallies.forEach(tally -> text.append(tally.toText()));
-    text.append("\nOn the game's thread, counting blocks: ").append(times(readNanos));
-    text.append("\n\nOn the game's thread, copying blocks: ").append(times(copyNanos));
+    text.append("\nOn the game's thread, counting and copying blocks: ").append(times(copyNanos));
     text.append("\n\nOn another thread, looking for pieces: ")
         .append(times(findNanos))
         .append("\n");
@@ -110,7 +91,6 @@ final class GuessReport {
   }
 
   private void addTimes(ChunkSample sample) {
-    readNanos.add(sample.readNanos());
     copyNanos.add(sample.copyNanos());
     findNanos.add(sample.findNanos());
   }
