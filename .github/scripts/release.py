@@ -6,6 +6,7 @@ The functions above the command line section are pure and unit tested in test_re
 
 import argparse
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -14,6 +15,7 @@ import sys
 import tempfile
 import urllib.error
 import urllib.request
+import uuid
 from pathlib import Path
 
 from version_check import (
@@ -27,6 +29,10 @@ from version_check import (
 
 MODRINTH_API = "https://api.modrinth.com/v2"
 USER_AGENT = "mcbi-mod-release"
+# Chosen: a jar is under 1 MB; 120 s allows Modrinth a slow check of it before it answers.
+UPLOAD_TIMEOUT_SECONDS = 120
+# What each version depends on: the project's slug on Modrinth, and how.
+DEPENDENCIES = {"fabric-api": "required", "modmenu": "optional"}
 # The attested jars' SHA-512, in sha512sum's format, beside the jars.
 CHECKSUMS_FILE = "SHA512SUMS"
 
@@ -87,6 +93,39 @@ def mismatch(actual_place, actual, expected_place, expected):
         f"{actual_place} has SHA-512 {actual or 'none'},"
         f" but {expected_place} has {expected or 'none'}"
     )
+
+
+def version_fields(project, number, changelog, channel, versions, dependencies):
+    """What Modrinth is told about a version. Its one jar is the form part named after the file."""
+    return {
+        "project_id": project,
+        "version_number": number,
+        "name": number,
+        "changelog": changelog.replace("\r\n", "\n"),
+        "version_type": channel,
+        "game_versions": versions,
+        "loaders": ["fabric"],
+        "featured": False,
+        "dependencies": dependencies,
+        "file_parts": [jar_name(number)],
+    }
+
+
+def multipart_form(fields, jar):
+    """The Content-Type and body of an upload: the fields as JSON in the part data, then the jar."""
+    boundary = uuid.uuid4().hex
+    [name] = fields["file_parts"]
+    before_jar = (
+        f"--{boundary}\r\n"
+        'Content-Disposition: form-data; name="data"\r\n'
+        "Content-Type: application/json\r\n\r\n"
+        f"{json.dumps(fields)}\r\n"
+        f"--{boundary}\r\n"
+        f'Content-Disposition: form-data; name="{name}"; filename="{name}"\r\n'
+        "Content-Type: application/java-archive\r\n\r\n"
+    )
+    body = before_jar.encode("utf-8") + jar + f"\r\n--{boundary}--\r\n".encode("utf-8")
+    return f"multipart/form-data; boundary={boundary}", body
 
 
 def summary(uploaded, skipped, failed, dry_run):
@@ -155,13 +194,52 @@ def command_attach(arguments):
     return 0
 
 
-def upload(line, gradle_arguments):
-    result = subprocess.run(["./gradlew", f"-Pline={line}", f":{line}:modrinth", *gradle_arguments])
-    return result.returncode == 0
+def project_dependencies(token):
+    return [
+        {"project_id": fetch_json(f"/project/{slug}/check", token)["id"], "dependency_type": kind}
+        for slug, kind in DEPENDENCIES.items()
+    ]
+
+
+def upload(fields, jar, token):
+    """Sends a version once. After a failure Modrinth may still have it, which a re-run finds."""
+    number = fields["version_number"]
+    content_type, body = multipart_form(fields, jar)
+    request = urllib.request.Request(
+        f"{MODRINTH_API}/version",
+        data=body,
+        headers={"User-Agent": USER_AGENT, "Authorization": token, "Content-Type": content_type},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=UPLOAD_TIMEOUT_SECONDS):
+            return True
+    except urllib.error.HTTPError as error:
+        # On one line, since an annotation ends at the first line break.
+        text = " ".join(error.read().decode("utf-8", "replace").split()).replace(token, "***")
+        print(f"::error::{number}: Modrinth answered {error.code}: {text}")
+        return False
+
+
+def publish(fields, jar_path, checksum, versions_path, token):
+    """Uploads one version and checks that Modrinth has the attested jar."""
+    number = fields["version_number"]
+    name = jar_path.name
+    try:
+        return upload(fields, jar_path.read_bytes(), token) and is_match(
+            f"{name} on Modrinth",
+            modrinth_sha512(fetch_json(versions_path, token), number),
+            "the attested jar",
+            checksum,
+        )
+    # A timeout while waiting for the answer is an OSError but no URLError.
+    except (OSError, http.client.HTTPException) as error:
+        print(f"::error::{number}: no complete answer from Modrinth: {error!r}")
+        return False
 
 
 def command_upload(arguments):
-    token = os.environ["MODRINTH_TOKEN"]
+    # A line break in a header value is an error that prints the value.
+    token = os.environ["MODRINTH_TOKEN"].strip()
     repository = Path(arguments.repository)
     properties = (repository / "gradle.properties").read_text()
     mod_version = property_value(properties, "mod_version")
@@ -169,15 +247,27 @@ def command_upload(arguments):
     versions_path = f"/project/{project}/version"
     jars = Path(arguments.jars).resolve()
     checksums = parse_checksums((jars / CHECKSUMS_FILE).read_text())
+    changelog = Path(arguments.changelog_file).read_bytes().decode("utf-8")
 
     modrinth_game_versions = fetch_json("/tag/game_version", token)
     modrinth_versions = fetch_json(versions_path, token)
     existing = existing_version_numbers(modrinth_versions)
+    dependencies = project_dependencies(token)
 
     uploaded, skipped, failed = [], [], []
     for line in supported_lines(repository):
         number = version_number(mod_version, line)
         name = jar_name(number)
+        fields = version_fields(
+            project,
+            number,
+            changelog,
+            arguments.channel,
+            game_versions(line, modrinth_game_versions),
+            dependencies,
+        )
+        if arguments.dry_run:
+            print(f"{number}: the fields for {name}: {json.dumps(fields, indent=2)}")
         if number in existing:
             print(f"{number}: already on Modrinth, skipped")
             matches = is_match(
@@ -188,31 +278,11 @@ def command_upload(arguments):
             )
             (skipped if matches else failed).append(number)
             continue
-        versions = game_versions(line, modrinth_game_versions)
-        print(
-            f"{number}: {jars / name},"
-            f" game versions {', '.join(versions)}, channel {arguments.channel}"
-        )
-        gradle_arguments = [
-            f"-Pmodrinth_file={jars / name}",
-            f"-Pmodrinth_game_versions={','.join(versions)}",
-            f"-Pmodrinth_channel={arguments.channel}",
-            f"-Pmodrinth_changelog={arguments.changelog_file}",
-        ]
-        if arguments.dry_run:
-            gradle_arguments.append("-Pmodrinth_dry_run=true")
-        is_published = (
-            is_match(name, file_sha512(jars / name), "the attested jar", checksums[name])
-            and upload(line, gradle_arguments)
-            and (
-                arguments.dry_run
-                or is_match(
-                    f"{name} on Modrinth",
-                    modrinth_sha512(fetch_json(versions_path, token), number),
-                    "the attested jar",
-                    checksums[name],
-                )
-            )
+        is_published = is_match(
+            name, file_sha512(jars / name), "the attested jar", checksums[name]
+        ) and (
+            arguments.dry_run
+            or publish(fields, jars / name, checksums[name], versions_path, token)
         )
         (uploaded if is_published else failed).append(number)
 
@@ -233,13 +303,13 @@ def parse_arguments(argv):
         command_parser.add_argument("--jars", required=True)
     upload_parser.add_argument("--channel", choices=["release", "beta"], required=True)
     upload_parser.add_argument("--changelog-file", required=True)
-    # Minotaur prints each version it would upload and uploads nothing.
+    # Prints the fields of every line's version, those already on Modrinth too, and uploads nothing.
     upload_parser.add_argument("--dry-run", action="store_true")
     return parser.parse_args(argv)
 
 
 def main(argv):
-    # Each line's plan prints before Gradle's output for it.
+    # A canceled run's log still shows what was uploaded.
     sys.stdout.reconfigure(line_buffering=True)
     arguments = parse_arguments(argv)
     try:

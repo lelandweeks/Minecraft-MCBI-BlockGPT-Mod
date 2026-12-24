@@ -2,7 +2,6 @@ plugins {
 	id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
 	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" apply false
 	id 'com.diffplug.spotless' version "${spotless_version}"
-	id 'com.modrinth.minotaur' version "${minotaur_version}" apply false
 }
 
 // The repository Spotless downloads google-java-format from.
@@ -25,7 +24,6 @@ subprojects {
 
 	apply plugin: isObfuscated ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
 	apply plugin: 'maven-publish'
-	apply plugin: 'com.modrinth.minotaur'
 
 	version = "${project.mod_version}+${line}"
 	base.archivesName = rootProject.name
@@ -159,24 +157,6 @@ subprojects {
 	// Keeps the game tests compiling on every build, which does not run them.
 	tasks.named('check') {
 		dependsOn 'gametestClasses'
-	}
-
-	// The release workflow's script sets the modrinth_ properties. Minotaur reads MODRINTH_TOKEN.
-	modrinth {
-		projectId = project.modrinth_project
-		versionType = project.findProperty('modrinth_channel') ?: 'release'
-		uploadFile = project.findProperty('modrinth_file') ?: (isObfuscated ? remapJar : jar)
-		gameVersions = (project.findProperty('modrinth_game_versions') ?: line).tokenize(',')
-		loaders = ['fabric']
-		def changelogFile = project.findProperty('modrinth_changelog')
-		if (changelogFile) {
-			changelog = rootProject.file(changelogFile).text
-		}
-		debugMode = project.findProperty('modrinth_dry_run') == 'true'
-		dependencies {
-			required.project 'fabric-api'
-			optional.project 'modmenu'
-		}
 	}
 
 	publishing {

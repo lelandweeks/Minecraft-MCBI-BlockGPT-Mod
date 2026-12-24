@@ -77,7 +77,6 @@ jobs:
           exit 1
       - name: build
         run: ./gradlew build
-      # Uploading runs Gradle again, so every later step takes the jars from here and not from build/.
       - name: collect the jars
         run: |
           MOD_VERSION=$(sed -n 's/^mod_version=//p' gradle.properties)
