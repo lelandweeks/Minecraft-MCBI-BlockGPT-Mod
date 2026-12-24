@@ -44,9 +44,20 @@ public final class GuessRules {
   // Every block a rule of this set counts.
   public Set<String> blocks(RuleSet ruleSet) {
     return rules.stream()
-        .flatMap(rule -> rule.signs(ruleSet).stream())
+        .flatMap(rule -> rule.signs(ruleSet).anyOf().stream())
         .flatMap(List::stream)
         .flatMap(sign -> sign.blocks().stream())
+        .collect(Collectors.toSet());
+  }
+
+  // The blocks in the chunk that the rules for one structure count.
+  public Set<String> blocksSeen(String key, ChunkContents chunk, RuleSet ruleSet) {
+    return rules.stream()
+        .filter(rule -> rule.key().equals(key))
+        .flatMap(rule -> rule.signs(ruleSet).anyOf().stream())
+        .flatMap(List::stream)
+        .flatMap(sign -> sign.blocks().stream())
+        .filter(chunk.blocks()::containsKey)
         .collect(Collectors.toSet());
   }
 

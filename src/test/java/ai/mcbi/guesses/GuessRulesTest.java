@@ -81,7 +81,7 @@ class GuessRulesTest {
   void oneKindOfBlockIsEnoughOnlyWhenPlayersCannotPlaceIt() {
     for (GuessRule rule : RULES.rules()) {
       for (RuleSet ruleSet : RuleSet.values()) {
-        for (List<Sign> together : rule.signs(ruleSet)) {
+        for (List<Sign> together : rule.signs(ruleSet).anyOf()) {
           assertTrue(needsTwoKinds(together) || isUnplaceable(together), rule.key() + together);
         }
       }
@@ -95,13 +95,38 @@ class GuessRulesTest {
             "minecraft:overworld",
             Set.of("minecraft:plains"),
             Map.of(
-                "minecraft:spawner", 1,
-                "minecraft:cobblestone", 80,
-                "minecraft:mossy_cobblestone", 60,
-                "minecraft:chest", 2));
+                "minecraft:spawner", Map.of(16, 1),
+                "minecraft:cobblestone", Map.of(16, 80),
+                "minecraft:mossy_cobblestone", Map.of(16, 60),
+                "minecraft:chest", Map.of(16, 2)));
     for (RuleSet ruleSet : RuleSet.values()) {
       assertEquals(Set.of(), RULES.guess(room, ruleSet));
     }
+  }
+
+  @Test
+  void aSignCountsOnlyBlocksInItsHeights() {
+    final var chunk =
+        new ChunkContents(
+            "minecraft:overworld", Set.of(), Map.of("minecraft:rail", Map.of(-16, 2, 0, 3, 16, 4)));
+    assertTrue(new Sign(List.of("minecraft:rail"), 9, null, null).isIn(chunk));
+    assertTrue(new Sign(List.of("minecraft:rail"), 3, 0, 16).isIn(chunk));
+    assertFalse(new Sign(List.of("minecraft:rail"), 4, 0, 16).isIn(chunk));
+  }
+
+  @Test
+  void heightsAreWholeSections() {
+    for (GuessRule rule : RULES.rules()) {
+      for (RuleSet ruleSet : RuleSet.values()) {
+        rule.signs(ruleSet).anyOf().stream()
+            .flatMap(List::stream)
+            .forEach(sign -> assertTrue(isSectionEdge(sign.minY()) && isSectionEdge(sign.maxY())));
+      }
+    }
+  }
+
+  private static boolean isSectionEdge(int height) {
+    return height == Integer.MIN_VALUE || height == Integer.MAX_VALUE || height % 16 == 0;
   }
 
   private static boolean needsTwoKinds(List<Sign> together) {

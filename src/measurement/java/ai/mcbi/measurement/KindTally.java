@@ -1,39 +1,37 @@
 package ai.mcbi.measurement;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
-// The counts for one kind of structure under one rule set.
+// The counts for one kind of structure and one guesser.
 final class KindTally {
-  private int randomOtherChunks;
-  private int otherChunks;
-  private int randomWrong;
-  private int wrong;
-  private int randomRight;
-  private int ownChunks;
-  private int ownChunksFound;
-  private final Map<String, Boolean> structuresFound = new HashMap<>();
-  private final Map<String, Integer> causes = new HashMap<>();
+  // Chosen: the rest are rare and make the table unreadable.
+  private static final int CAUSES_SHOWN = 8;
 
-  void addOwnChunk(boolean isRandom, boolean isGuessed) {
-    ownChunks++;
-    if (isGuessed) {
-      ownChunksFound++;
-      randomRight += isRandom ? 1 : 0;
+  private int otherChunks;
+  private int wrong;
+  private int ownChunks;
+  private int right;
+  private final Map<String, Boolean> structuresFound = new HashMap<>();
+  private final Map<String, Integer> othersInWrong = new HashMap<>();
+  private final Map<String, Integer> blocksInWrong = new HashMap<>();
+
+  void addChunk(boolean isHeld, boolean isGuessed) {
+    if (isHeld) {
+      ownChunks++;
+      right += isGuessed ? 1 : 0;
+    } else {
+      otherChunks++;
+      wrong += isGuessed ? 1 : 0;
     }
   }
 
-  void addOtherChunk(boolean isRandom) {
-    otherChunks++;
-    randomOtherChunks += isRandom ? 1 : 0;
-  }
-
-  void addWrongGuess(boolean isRandom, String cause) {
-    wrong++;
-    randomWrong += isRandom ? 1 : 0;
-    causes.merge(cause, 1, Integer::sum);
+  // others are the structures in the chunk, and blocks those in it that the rules count.
+  void addWrongGuess(Set<String> others, Set<String> blocks) {
+    others.forEach(other -> othersInWrong.merge(other, 1, Integer::sum));
+    blocks.forEach(id -> blocksInWrong.merge(id.substring(id.indexOf(':') + 1), 1, Integer::sum));
   }
 
   void addStructureChunk(String structure, boolean isGuessed) {
@@ -45,21 +43,20 @@ final class KindTally {
     return String.join(
         " | ",
         "%d of %d".formatted(wrong, otherChunks),
-        "%d of %d".formatted(randomWrong, randomOtherChunks),
-        share(randomRight, randomRight + randomWrong),
-        share(ownChunksFound, ownChunks),
+        share(right, right + wrong),
+        share(right, ownChunks),
         share(found, structuresFound.size()),
-        causes());
+        mostCommon(othersInWrong),
+        mostCommon(blocksInWrong));
   }
 
-  private String causes() {
-    final List<Map.Entry<String, Integer>> sorted =
-        causes.entrySet().stream()
-            .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
-            .toList();
-    return sorted.stream()
-        .map(cause -> cause.getKey() + ": " + cause.getValue())
-        .collect(Collectors.joining("; "));
+  // Each with the number of wrong guesses it was there for.
+  private static String mostCommon(Map<String, Integer> causes) {
+    return causes.entrySet().stream()
+        .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
+        .limit(CAUSES_SHOWN)
+        .map(cause -> cause.getKey() + " " + cause.getValue())
+        .collect(Collectors.joining(", "));
   }
 
   private static String share(int part, int whole) {

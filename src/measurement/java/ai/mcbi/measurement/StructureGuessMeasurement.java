@@ -4,14 +4,18 @@ import ai.mcbi.Mcbi;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Properties;
+import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
+import net.fabricmc.fabric.impl.client.gametest.context.TestDedicatedServerContextImpl;
+import net.fabricmc.fabric.impl.client.gametest.util.DedicatedServerImplUtil;
 import net.minecraft.client.gui.screens.TitleScreen;
 
-// Makes a world for each seed, samples its chunks and compares the guesses with the structures the
-// game placed. How to run it is in docs/structure-guesses.md.
+// Samples the chunks of new worlds, or of one saved world, and compares the guesses with the
+// structures the game placed. How to run it is in docs/structure-guesses.md.
 public final class StructureGuessMeasurement implements FabricClientGameTest {
   // Chosen: a free port apart from those the game tests use.
   private static final String SERVER_PORT = "47713";
@@ -19,42 +23,67 @@ public final class StructureGuessMeasurement implements FabricClientGameTest {
   @Override
   public void runTest(ClientGameTestContext context) {
     final Path folder = Path.of(System.getProperty("mcbi.measurement.folder"));
+    final Optional<String> savedWorld =
+        Optional.ofNullable(System.getProperty("mcbi.measurement.world"));
+    if (savedWorld.isPresent()) {
+      measureSavedWorld(context, folder, savedWorld.get());
+    } else {
+      measureNewWorlds(context, folder);
+    }
+  }
+
+  private static void measureNewWorlds(ClientGameTestContext context, Path folder) {
     final List<SampleFile> files = new ArrayList<>();
     for (String seed : System.getProperty("mcbi.measurement.seeds").split(",")) {
       final SampleFile file = SampleFile.of(folder, seed);
       if (!file.exists()) {
-        sample(context, seed, file);
+        file.write(samples -> sampleNewWorld(context, seed, samples));
+        Mcbi.LOGGER.info("Sampled seed {}", seed);
       }
       files.add(file);
     }
     // Making a server leaves the world creation screen open, and a test must end on the title
     // screen.
     context.setScreen(TitleScreen::new);
-    new GuessReport(folder).write(files);
+    new GuessReport(folder.resolve("report.md")).writeForNewWorlds(files);
   }
 
-  private static void sample(ClientGameTestContext context, String seed, SampleFile file) {
-    final long start = System.nanoTime();
+  private static void sampleNewWorld(
+      ClientGameTestContext context, String seed, Consumer<ChunkSample> samples) {
     try (TestDedicatedServerContext server =
         context
             .worldBuilder()
             .setUseConsistentSettings(false)
             .adjustSettings(settings -> settings.setSeed(seed))
             .createServer(properties())) {
-      final List<ChunkSample> samples = new WorldSampler(context, server, seed).sample();
-      file.write(samples);
-      Mcbi.LOGGER.info(
-          "Sampled {} chunks of seed {} in {} s",
-          samples.size(),
-          seed,
-          (System.nanoTime() - start) / 1_000_000_000L);
+      new WorldSampler(server, new ChunkSampler(context, server, samples), seed).sample();
+    }
+  }
+
+  private static void measureSavedWorld(ClientGameTestContext context, Path folder, String world) {
+    final SampleFile file = SampleFile.ofSavedWorld(folder);
+    if (!file.exists()) {
+      file.write(samples -> sampleSavedWorld(context, world, samples));
+    }
+    new GuessReport(folder.resolve("report-saved-world.md")).writeForSavedWorld(file);
+  }
+
+  private static void sampleSavedWorld(
+      ClientGameTestContext context, String world, Consumer<ChunkSample> samples) {
+    final Properties properties = properties();
+    properties.setProperty("level-name", world);
+    // The game test API starts a server only on a world it makes, so this uses the class behind it.
+    try (TestDedicatedServerContext server =
+        new TestDedicatedServerContextImpl(
+            context, DedicatedServerImplUtil.start(context, properties))) {
+      new SavedWorldSampler(server, new ChunkSampler(context, server, samples)).sample();
     }
   }
 
   private static Properties properties() {
     final var properties = new Properties();
     properties.setProperty("server-port", SERVER_PORT);
-    // Generating a batch holds up the server's tick for longer than its watchdog allows.
+    // Loading a batch holds up the server's tick for longer than its watchdog allows.
     properties.setProperty("max-tick-time", "-1");
     // An empty server otherwise stops ticking after a minute, and never unloads a chunk.
     properties.setProperty("pause-when-empty-seconds", "0");

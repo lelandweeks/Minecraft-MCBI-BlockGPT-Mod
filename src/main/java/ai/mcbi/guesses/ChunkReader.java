@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Block;
@@ -28,26 +29,33 @@ public final class ChunkReader {
   }
 
   public ChunkContents read(LevelChunk chunk) {
-    final Map<Block, Integer> counts = new HashMap<>();
+    final Map<Block, Map<Integer, Integer>> counts = new HashMap<>();
     final Set<String> biomes = new HashSet<>();
-    for (LevelChunkSection section : chunk.getSections()) {
-      section.getBiomes().getAll(biome -> biomes.add(biome.getRegisteredName()));
+    final LevelChunkSection[] sections = chunk.getSections();
+    for (int i = 0; i < sections.length; i++) {
+      sections[i].getBiomes().getAll(biome -> biomes.add(biome.getRegisteredName()));
       // Reads only the section's list of block types.
-      if (section.maybeHas(state -> wanted.contains(state.getBlock()))) {
-        count(section, counts);
+      if (sections[i].maybeHas(state -> wanted.contains(state.getBlock()))) {
+        count(
+            sections[i],
+            SectionPos.sectionToBlockCoord(chunk.getSectionYFromSectionIndex(i)),
+            counts);
       }
     }
-    final Map<String, Integer> blocks = new HashMap<>();
-    counts.forEach((block, count) -> blocks.put(id(block), count));
+    final Map<String, Map<Integer, Integer>> blocks = new HashMap<>();
+    counts.forEach((block, heights) -> blocks.put(id(block), heights));
     return new ChunkContents(chunk.getLevel().dimension().identifier().toString(), biomes, blocks);
   }
 
-  private void count(LevelChunkSection section, Map<Block, Integer> counts) {
+  private void count(
+      LevelChunkSection section, int height, Map<Block, Map<Integer, Integer>> counts) {
     section
         .getStates()
         .count((state, count) -> {
           if (wanted.contains(state.getBlock())) {
-            counts.merge(state.getBlock(), count, Integer::sum);
+            counts
+                .computeIfAbsent(state.getBlock(), block -> new HashMap<>())
+                .merge(height, count, Integer::sum);
           }
         });
   }

@@ -16,10 +16,13 @@ record ChunkSample(
     Set<PlacedStructure> reaching,
     Set<PlacedStructure> near,
     ChunkContents contents,
+    long inhabitedTicks,
     long readNanos) {
   private static final String FIELD = "\t";
   private static final String ITEM = " ";
-  private static final String COUNT = "=";
+  private static final String BLOCK = "=";
+  private static final String SECTION = ",";
+  private static final String COUNT = ":";
 
   boolean isRandom() {
     return searched.isEmpty();
@@ -37,16 +40,17 @@ record ChunkSample(
         joined(contents.biomes().stream()),
         joined(
             contents.blocks().entrySet().stream()
-                .map(entry -> entry.getKey() + COUNT + entry.getValue())),
+                .map(entry -> entry.getKey() + BLOCK + heightsText(entry.getValue()))),
+        Long.toString(inhabitedTicks),
         Long.toString(readNanos));
   }
 
   static ChunkSample fromLine(String line) {
     final String[] fields = line.split(FIELD, -1);
-    final Map<String, Integer> blocks =
+    final Map<String, Map<Integer, Integer>> blocks =
         items(fields[7])
-            .map(item -> item.split(COUNT))
-            .collect(Collectors.toMap(item -> item[0], item -> Integer.parseInt(item[1])));
+            .map(item -> item.split(BLOCK))
+            .collect(Collectors.toMap(item -> item[0], item -> heights(item[1])));
     return new ChunkSample(
         Integer.parseInt(fields[1]),
         Integer.parseInt(fields[2]),
@@ -54,7 +58,22 @@ record ChunkSample(
         structures(fields[4]),
         structures(fields[5]),
         new ChunkContents(fields[0], items(fields[6]).collect(Collectors.toSet()), blocks),
-        Long.parseLong(fields[8]));
+        Long.parseLong(fields[8]),
+        Long.parseLong(fields[9]));
+  }
+
+  private static String heightsText(Map<Integer, Integer> heights) {
+    return heights.entrySet().stream()
+        .map(section -> section.getKey() + COUNT + section.getValue())
+        .collect(Collectors.joining(SECTION));
+  }
+
+  private static Map<Integer, Integer> heights(String text) {
+    return Stream.of(text.split(SECTION))
+        .map(section -> section.split(COUNT))
+        .collect(
+            Collectors.toMap(
+                section -> Integer.parseInt(section[0]), section -> Integer.parseInt(section[1])));
   }
 
   private static Set<PlacedStructure> structures(String field) {
