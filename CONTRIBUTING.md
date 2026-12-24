@@ -18,9 +18,12 @@ Each jar is in `versions/<version>/build/libs`.
 1. Merge `develop` into `main` with `mod_version` in `gradle.properties` set to the new version.
 2. Publish a GitHub release from `main` tagged `v` and that version, such as `v0.2.0`, with the
    changelog as its notes. Mark it pre-release to publish to Modrinth's Beta channel.
-3. Watch the release workflow in the Actions tab. It builds every version, attaches the jars to
-   the release and uploads them to Modrinth, and lists which versions uploaded.
-4. After it finishes, download one jar from Modrinth and run the command in
+3. Watch the release workflow in the Actions tab. Its first job builds every version. Its second
+   job publishes those jars: it attaches them to the release, uploads them to Modrinth and lists
+   which versions uploaded.
+4. If the publish job fails, use "Re-run failed jobs" within 30 days. It publishes the same jars
+   and skips what is already done. Do not re-run all jobs, which builds new jars.
+5. After it finishes, download one jar from Modrinth and run the command in
    [SECURITY.md](SECURITY.md#check-your-download).
 
 ## File formats
