@@ -50,6 +50,7 @@ import net.minecraft.world.inventory.AbstractMountInventoryMenu;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Portal;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -381,11 +382,24 @@ public final class JournalRecorder {
     final ResourceKey<Level> from = oldPlayer.level().dimension();
     final ResourceKey<Level> to = newPlayer.level().dimension();
     final boolean touchesNether = from == Level.NETHER || to == Level.NETHER;
-    // The intensity rises only while the player stands in a portal and falls within a second after.
-    final boolean wasInNetherPortal =
-        oldPlayer.getActivePortalLocalTransition() == Portal.Transition.CONFUSION
-            && oldPlayer.portalEffectIntensity > 0;
-    return from != to && touchesNether && wasInNetherPortal;
+    return from != to
+        && touchesNether
+        && (hadPortalEffect(oldPlayer) || touchesNetherPortal(oldPlayer));
+  }
+
+  // The intensity rises only while the player stands in a portal and falls within a second after.
+  private static boolean hadPortalEffect(LocalPlayer player) {
+    return player.getActivePortalLocalTransition() == Portal.Transition.CONFUSION
+        && player.portalEffectIntensity > 0;
+  }
+
+  // In creative mode the server can move the player before the client's first tick in the portal,
+  // which starts the effect.
+  private static boolean touchesNetherPortal(LocalPlayer player) {
+    return player
+        .level()
+        .getBlockStates(player.getBoundingBox())
+        .anyMatch(state -> state.is(Blocks.NETHER_PORTAL));
   }
 
   // Each chunk the server sends, the whole render distance, not only the ones the player enters.

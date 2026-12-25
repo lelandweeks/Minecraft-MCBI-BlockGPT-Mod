@@ -15,7 +15,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 
 // Goes into a wide portal at one end, comes back, goes in at the other end, and finds one row on
-// the Portals tab.
+// the Portals tab. Then goes both ways in creative mode, where a portal acts at once.
 public final class WidePortalGameTest implements FabricClientGameTest {
   private static final String OVERWORLD = "minecraft:overworld";
   private static final String NETHER = "minecraft:the_nether";
@@ -58,12 +58,20 @@ public final class WidePortalGameTest implements FabricClientGameTest {
                   east.getY() + 2,
                   east.getZ())
               .middle();
-      checkTrips(context, MemoryLog.in(world.getWorldSave().getSaveDirectory()), middle);
+      final MemoryLog log = MemoryLog.in(world.getWorldSave().getSaveDirectory());
+      final Place nether = checkTrips(context, log, middle);
       final SettingsPage page = SettingsPage.open(context, player);
       page.openTab(ScreenTab.PORTALS);
       page.waitForText(ONE_LINK);
       player.takeScreenshot("tab-portals-wide");
       page.done();
+
+      player.runAsServer("gamemode creative @a");
+      travel(context, player, player.position(), Level.OVERWORLD);
+      travel(context, player, west, Level.NETHER);
+      final List<JsonObject> creative = waitForTrips(context, log, 5).subList(3, 5);
+      checkTrip(creative.getFirst(), nether, middle);
+      checkTrip(creative.getLast(), middle, nether);
     }
   }
 
@@ -103,18 +111,27 @@ public final class WidePortalGameTest implements FabricClientGameTest {
         "execute as @a at @s run tp @s %d %d %d".formatted(to.getX(), to.getY(), to.getZ()));
   }
 
-  private static void checkTrips(ClientGameTestContext context, MemoryLog log, Place middle) {
-    context.waitFor(client -> trips(log).size() == 3, WRITE_TIMEOUT_TICKS);
-    final List<JsonObject> trips = trips(log);
-    checkPlace(trips.get(0), "from", middle);
-    checkPlace(trips.get(1), "to", middle);
-    checkPlace(trips.get(2), "from", middle);
-    final Place nether = place(trips.get(0), "to");
+  // Returns the place of the portal in the Nether.
+  private static Place checkTrips(ClientGameTestContext context, MemoryLog log, Place middle) {
+    final List<JsonObject> trips = waitForTrips(context, log, 3);
+    final Place nether = place(trips.getFirst(), "to");
     if (!nether.dimension().equals(NETHER)) {
       throw new AssertionError(nether + " is not in the Nether");
     }
-    checkPlace(trips.get(1), "from", nether);
-    checkPlace(trips.get(2), "to", nether);
+    checkTrip(trips.get(0), middle, nether);
+    checkTrip(trips.get(1), nether, middle);
+    checkTrip(trips.get(2), middle, nether);
+    return nether;
+  }
+
+  private static List<JsonObject> waitForTrips(
+      ClientGameTestContext context, MemoryLog log, int count) {
+    try {
+      context.waitFor(client -> trips(log).size() == count, WRITE_TIMEOUT_TICKS);
+    } catch (AssertionError error) {
+      throw new AssertionError("The log's trips are " + trips(log) + ", not " + count, error);
+    }
+    return trips(log);
   }
 
   private static List<JsonObject> trips(MemoryLog log) {
@@ -123,9 +140,9 @@ public final class WidePortalGameTest implements FabricClientGameTest {
         .toList();
   }
 
-  private static void checkPlace(JsonObject trip, String end, Place expected) {
-    if (!place(trip, end).equals(expected)) {
-      throw new AssertionError("The " + end + " of " + trip + " is not " + expected);
+  private static void checkTrip(JsonObject trip, Place from, Place to) {
+    if (!place(trip, "from").equals(from) || !place(trip, "to").equals(to)) {
+      throw new AssertionError(trip + " is not from " + from + " to " + to);
     }
   }
 
