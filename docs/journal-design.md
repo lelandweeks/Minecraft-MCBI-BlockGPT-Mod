@@ -16,6 +16,7 @@ server sends to the client.
 | Located structures | The answer to the player's own `/locate structure`, and carried explorer maps, checked once a second. | The `/locate structure` answer only: a map's dimension is not sent to the client. |
 | Deaths | Place, damage type and killer, from the integrated server. | Place, sent with the respawn, and the damage type and killer of the last damage the server sent. |
 | Portal trips | The client's position before and after a dimension change made while standing in a nether portal. | The same. |
+| Portal stars | The star the player presses on the Portals tab. | The same. |
 | Containers | The block the open menu belongs to, from the integrated server. | The block clicked in the 2 seconds before, when the screen fits it. |
 | Villager trades | The offers the game sends to the trade screen, and the villager clicked before it opened. | The same. |
 | Where a villager is, and whether it is gone | Each villager with recorded trades that the client has loaded, checked once a second. It is gone when it dies, turns into a zombie villager, or stays missing for 5 seconds while the player is within 16 blocks of its last place. | The same. |

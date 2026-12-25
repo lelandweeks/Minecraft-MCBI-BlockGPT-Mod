@@ -45,10 +45,11 @@ versions.
 | 5 | `structure_located`, `world`, `trail` and `favorite_place` lines, and the state's `located_structures`, `world` and `favorite_places` | None of these is recorded. One of these lines makes the world memory invalid. A version 4 world memory gets its `world` line the next time the world is opened. |
 | 6 | `session_start`, `session_end`, `villager_trades`, `container_placed` and `container_filled` lines, the state's `villager_trades`, `placed_containers` and `filled_containers`, and `cause` and `killer` on a death on a server | None of these is recorded. One of these lines makes the world memory invalid. On a server, whose a recorded container is is not known. |
 
-Version 0.2.0 of the mod writes version 6 without `villager_seen` and `villager_gone` lines, and
-leaves `villager_sightings` out of a state it writes. It refuses a log in which it finds one of these
-lines after those its state reflects. When the field is missing, the mod reads the lines the state
-reflects again for them.
+Version 0.2.0 of the mod writes version 6 without `villager_seen`, `villager_gone` and `portal_star`
+lines, and leaves `villager_sightings` and `portal_stars` out of a state it writes. It refuses a log
+in which it finds one of these lines after those its state reflects, and stops downloading a world
+from mcbi.ai at one. When one of the fields is missing, the mod reads the lines the state reflects
+again for its lines.
 
 ## Event lines
 
@@ -68,6 +69,7 @@ Every line has these fields, followed by the fields of its type:
 | `structure_located` | `id`, `dimension`, `x`, `z`, `source` | The game names a structure and gives its position. No line is written when one with the same `id`, `dimension`, `x` and `z` is recorded. |
 | `death` | `place`, `cause` and `killer` | The player dies. |
 | `portal_trip` | `from`, `to` | The player travels through a nether portal. |
+| `portal_star` | `place`, `starred` | The player presses a portal's star on the Portals tab. |
 | `container_seen` | `places`, `block`, `items` | The player closes a container whose contents differ from its record. On a shared world, only when the container is the player's. See [Containers](#containers). |
 | `container_placed` | `place`, `other_half` and `block` | The player places a container's block. `other_half` only when it is a chest that joined another. |
 | `container_filled` | `places` | The player puts an item into a container that has a place not recorded as filled. |
@@ -97,6 +99,7 @@ Every line has these fields, followed by the fields of its type:
 | `located_structures` | list | One `structure_located` object per `id`, `dimension`, `x` and `z`, with the time and source it was first recorded from. |
 | `deaths` | list | Every `death`. |
 | `portal_trips` | list | Every `portal_trip`. |
+| `portal_stars` | list | The latest `portal_star` of each `place`, also where the star was taken away, in the log's order. |
 | `containers` | list | The current `container_seen` record of each container. |
 | `ender_chest` | object | The `ender_chest_seen` record with the newest `time`, from any computer. Missing until the player opens one. |
 | `chunk_seconds` | list | The total `seconds` spent in each chunk, one chunk time object per chunk. |
@@ -183,12 +186,18 @@ A portal trip's `from` is the player's block position just before the trip, and 
 position once the new dimension has loaded. A trip is recorded when the player, standing in a
 nether portal, moves into or out of the Nether alive.
 
+A `portal_star` line's `place` is the position of the starred portal, and `starred` is `true` or
+`false`. The position can shift a block or two as the portal is used, so a star belongs to the nearest
+portal in its dimension that is within 3 blocks. With none, the line stays and no star shows. The
+newest line of a portal says whether it is starred, and of two with the same `time`, the later one in
+the log.
+
 ## Sessions
 
 A session runs from a `session_start` line to the next `session_end` line of the same computer. A
 session that ended in a crash has no `session_end`. Read as its end the time of the last line that
 computer recorded before its next `session_start`, other than a `world` or `ender_chest_seen` line,
-which can be written just before the `session_start` of the next session.
+which can be written just before the `session_start` of the next session, or a `portal_star` line.
 
 Time counts as paused while the game itself stops: in single-player, not open to LAN, with a screen
 that pauses it, such as the pause menu.
@@ -350,7 +359,7 @@ computer's own events included, and adds what the log lacks. The log's first lin
 the ones already sent. A world marked deleted stays so until the player lets it sync again.
 
 The mod sends lines of the types `chunk_loaded`, `structure_seen`, `structure_located`, `death`,
-`portal_trip`, `chunk_time`, `trail`, `favorite_place`, `session_start`, `session_end`,
+`portal_trip`, `portal_star`, `chunk_time`, `trail`, `favorite_place`, `session_start`, `session_end`,
 `villager_trades`, `villager_seen` and `villager_gone`, as they are in the log, and only those this
 computer recorded. It also sends its
 `ender_chest_seen` lines that have `sent_items`, which go as the line's `items`, and in a copied

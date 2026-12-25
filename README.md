@@ -94,7 +94,7 @@ inside your game folder. It records:
   structures you find with `/locate structure`, on servers too
 - where and when you die, and what killed you. On a server, that is the last hit the server told the
   game about.
-- where you leave and arrive when you go through a nether portal
+- where you leave and arrive when you go through a nether portal, and which portals you starred
 - a small picture of each nether portal you hold still in front of. It shows only the world, without
   your hand, chat or the rest of the interface.
 - how long you spend in each chunk, not counting time paused in single-player
@@ -132,7 +132,7 @@ you:
 - what you did in this session or the last one: time played, new chunks, structures found, deaths and
   portal trips
 - where each nether portal leads, whether it brings you back, and where to build one when two portals
-  share a way back
+  share a way back, or which other portal's link that would move
 
 Ask to see your stats, your portals or the settings, and the mod opens that tab of its
 [screen](#settings). If you have something else open by then, such as a chest, it waits until you
@@ -230,7 +230,8 @@ your sign-in and, for each world you play in:
 - each chunk loaded around you, with its biomes, and the time you spent in it
 - your position over time, one point each time you are 8 blocks from the last, change dimension or
   teleport
-- the structures found, your deaths and your trips through nether portals
+- the structures found, your deaths, your trips through nether portals and the portals you
+  starred
 - the names BlockGPT gave your favorite places
 - when you start and stop playing, and how long the game was paused
 - the villager trades you opened, with who each villager is and where it stands, and whether it is
@@ -289,8 +290,8 @@ favorite places. What it doesn't know is left out. Your ender chest is not shown
 ![The Your world tab, with chunks, time, storage, structures, deaths and favorite places](docs/screenshots/your-world.png)
 
 Portals shows where each nether portal you used leads: both ways, or one way when coming back takes
-you to a different portal, and then where to build one of its own. In a window that is wide enough,
-it also shows a picture of each portal.
+you to a different portal, and then where to build one of its own. The star on a row
+keeps it at the top. In a window that is wide enough, the tab also shows a picture of each portal.
 
 To take a picture, look at a portal from 3 to 12 blocks away in first person and hold still for 3
 seconds. A line in the structure stack's corner tells you how. The portal keeps its picture until

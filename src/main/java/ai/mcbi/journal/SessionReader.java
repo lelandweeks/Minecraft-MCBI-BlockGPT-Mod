@@ -7,11 +7,17 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 
 // Finds the sessions in a world's log, as docs/journal-format.md describes them. Takes its lines in
 // order.
 final class SessionReader {
+  // The first two can be written between a crash and the next session_start. A star is no part of
+  // what the player did in the world.
+  private static final Set<String> OUTSIDE_SESSIONS =
+      Set.of(JournalFile.WORLD, JournalFile.ENDER_CHEST_SEEN, JournalFile.PORTAL_STAR);
+
   private final List<Session> sessions = new ArrayList<>();
   private final Map<Recorder, Session> latestByRecorder = new HashMap<>();
   private final Map<StructureKey, StructureSighting> seenStructures = new HashMap<>();
@@ -25,8 +31,7 @@ final class SessionReader {
       earliest = time;
     }
     final String type = JournalFile.string(line, "type");
-    // Both can be written between a crash and the next session_start.
-    if (type.equals(JournalFile.WORLD) || type.equals(JournalFile.ENDER_CHEST_SEEN)) {
+    if (OUTSIDE_SESSIONS.contains(type)) {
       return;
     }
     final var recorder = new Recorder(logged.deviceId(), logged.isMerged());

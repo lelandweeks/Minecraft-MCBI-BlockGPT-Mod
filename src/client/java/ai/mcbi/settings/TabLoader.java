@@ -1,8 +1,6 @@
 package ai.mcbi.settings;
 
-import ai.mcbi.Mcbi;
 import ai.mcbi.access.FeatureAccess;
-import ai.mcbi.answers.FavoritePlaces;
 import ai.mcbi.config.ConfigState;
 import ai.mcbi.journal.Journal;
 import ai.mcbi.journal.JournalCommand;
@@ -10,21 +8,18 @@ import ai.mcbi.journal.JournalRecorder;
 import ai.mcbi.journal.JournalStore;
 import ai.mcbi.journal.OpenJournal;
 import ai.mcbi.journal.Place;
-import ai.mcbi.pictures.PictureFolder;
 import ai.mcbi.pictures.SavedPicture;
 import ai.mcbi.portals.PlaceNames;
 import ai.mcbi.portals.PortalLinks;
 import ai.mcbi.portals.PortalPage;
+import ai.mcbi.portals.PortalRecords;
 import ai.mcbi.structures.StructureNames;
 import ai.mcbi.yourworld.GameFacts;
 import ai.mcbi.yourworld.YourWorld;
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -119,33 +114,20 @@ final class TabLoader {
   }
 
   private static TabState describePortals(OpenJournal open) {
-    final Journal journal = open.journal();
-    final var placeNames =
-        new PlaceNames(
-            FavoritePlaces.findFavorites(journal.chunkSeconds(), journal.playersContainers()),
-            journal.placeNames());
-    final PortalLinks links = PortalLinks.from(journal.portalTrips());
+    final PortalRecords records = PortalRecords.read(open);
+    final PortalLinks links = PortalLinks.from(records);
     return new TabState.Portals(
-        PortalPage.describe(links, placeNames::at, Instant.now()),
-        findPictures(new PictureFolder(open.folder()), links));
+        PortalPage.describe(links, PlaceNames.of(open.journal()), Instant.now()),
+        groupPictures(records.pictures(), links));
   }
 
   // The pictures of each portal, newest first, by the position the links give the portal.
-  private static Map<Place, List<SavedPicture>> findPictures(
-      PictureFolder folder, PortalLinks links) {
-    final Map<Place, List<SavedPicture>> pictures = new HashMap<>();
-    try {
-      folder.list().stream()
-          .sorted(Comparator.comparing(SavedPicture::takenAt).reversed())
-          .forEach(picture ->
-              links
-                  .portalAt(picture.position())
-                  .ifPresent(portal ->
-                      pictures.computeIfAbsent(portal, key -> new ArrayList<>()).add(picture)));
-    } catch (IOException exception) {
-      Mcbi.LOGGER.warn("Could not list the portal pictures", exception);
-    }
-    return pictures;
+  private static Map<Place, List<SavedPicture>> groupPictures(
+      List<SavedPicture> pictures, PortalLinks links) {
+    return pictures.stream()
+        .sorted(Comparator.comparing(SavedPicture::takenAt).reversed())
+        .collect(
+            Collectors.groupingBy(picture -> links.portalAt(picture.position()).orElseThrow()));
   }
 
   private static GameFacts gameFacts(ClientLevel level) {

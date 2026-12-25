@@ -9,6 +9,7 @@ public sealed interface JournalEvent
         LocatedStructure,
         Death,
         PortalTrip,
+        PortalStar,
         ContainerContents,
         ContainerGone,
         EnderChestContents,

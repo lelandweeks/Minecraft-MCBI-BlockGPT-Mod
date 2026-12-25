@@ -6,7 +6,7 @@ import java.util.Optional;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 
-// The picture of a portal in its box on the Portals tab, or "No picture yet".
+// The picture of a portal in its box on the Portals tab, or how to take one.
 final class PortalPicture {
   // The sizes and colors are the design's, which has the picture half a unit higher.
   static final int WIDTH = 104;

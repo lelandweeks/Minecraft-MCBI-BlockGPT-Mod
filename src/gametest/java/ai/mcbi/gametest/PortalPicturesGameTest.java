@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -22,8 +23,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 // Holds still in front of a nether portal for a picture, goes through and takes one of the portal
-// on
-// the other side, then asks a question and turns the backup on. No picture is taken while the
+// on the other side, then asks a question and turns the backup on. No picture is taken while the
 // player moves or with world memory off, and no request has one. A removed picture can be taken
 // again.
 public final class PortalPicturesGameTest implements FabricClientGameTest {
@@ -56,6 +56,8 @@ public final class PortalPicturesGameTest implements FabricClientGameTest {
   private static final Pattern TAKEN = PlayerText.exactly("mcbi.portal_picture.taken");
   // Chosen: as in BackupGameTest, long enough for a request after the backup's first.
   private static final int LATER_REQUEST_TICKS = 5 * 20;
+  // Chosen: a few more than the one the game takes.
+  private static final int MOUSE_TICKS = 5;
   // Chosen: two seconds to read which pictures there are.
   private static final int READ_TICKS = 2 * 20;
   // Chosen: a minute for a slow CI runner to make the Nether.
@@ -75,8 +77,8 @@ public final class PortalPicturesGameTest implements FabricClientGameTest {
 
   // The area of a portal without a picture. No other part of the tab has its color.
   private static final int NO_PICTURE_COLOR = 0xFF111111;
-  // Chosen: the words cover a twentieth of the area.
-  private static final double TEXT_SHARE = 0.1;
+  // Chosen: the text on how to take one covers about a twentieth of the area.
+  private static final double TEXT_SHARE = 0.2;
   // Chosen: a picture can have a few pixels of that color.
   private static final double STRAY_SHARE = 0.01;
 
@@ -232,8 +234,7 @@ public final class PortalPicturesGameTest implements FabricClientGameTest {
   }
 
   // Deletes the pictures and lets the mod read that none is left while the player looks away, so
-  // the
-  // portal in front of them has none when world memory is turned off again.
+  // the portal in front of them has none when world memory is turned off again.
   private static void turnMemoryOffAndOn(
       ClientGameTestContext context, TestPlayer player, Path folder) {
     final BlockPos portal = player.position().north(VIEW_DISTANCE).above();
@@ -253,12 +254,16 @@ public final class PortalPicturesGameTest implements FabricClientGameTest {
   }
 
   private static void removePicture(ClientGameTestContext context, TestPlayer player, Path folder) {
+    final BlockPos portal = player.position().north(VIEW_DISTANCE).above();
     final SettingsPage page = SettingsPage.open(context, player);
     page.openTab(ScreenTab.PORTALS);
     page.waitForText(ONE_LINK);
     page.pressAlone("mcbi.portals.remove_picture");
     waitForPictures(context, folder, 0);
     page.done();
+    // The mouse was moved to the tab, and the game turns the player for that a tick later.
+    context.waitTicks(MOUSE_TICKS);
+    lookAt(context, portal);
     takePicture(context, player, "again");
     waitForPictures(context, folder, 1);
   }
@@ -279,7 +284,7 @@ public final class PortalPicturesGameTest implements FabricClientGameTest {
     final boolean isAsExpected = withoutPicture == 0 ? pixels < area * STRAY_SHARE : isTextShown;
     if (!isAsExpected) {
       throw new AssertionError(
-          pixels + " pixels are empty, not those of " + withoutPicture + " \"No picture yet\"");
+          pixels + " pixels are empty, not those of " + withoutPicture + " without a picture");
     }
     page.done();
   }
@@ -316,9 +321,22 @@ public final class PortalPicturesGameTest implements FabricClientGameTest {
 
   private static void waitForPictures(ClientGameTestContext context, Path folder, int count) {
     try {
-      context.waitFor(client -> pictures(folder).size() == count, PICTURE_TICKS);
+      context.waitFor(client -> countPictures(folder) == count, PICTURE_TICKS);
     } catch (AssertionError error) {
       throw new AssertionError("There are " + pictures(folder) + " and not " + count, error);
+    }
+  }
+
+  // Only by name, since the mod can delete a file while this looks.
+  private static long countPictures(Path folder) {
+    final Path pictures = folder.resolve(PictureFolder.NAME);
+    if (Files.notExists(pictures)) {
+      return 0;
+    }
+    try (Stream<Path> files = Files.list(pictures)) {
+      return files.filter(file -> file.toString().endsWith(".png")).count();
+    } catch (IOException exception) {
+      throw new UncheckedIOException("Could not list the pictures", exception);
     }
   }
 

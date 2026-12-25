@@ -15,8 +15,10 @@ import ai.mcbi.journal.Place;
 import ai.mcbi.journal.PlayedSessions;
 import ai.mcbi.places.PlaceNaming;
 import ai.mcbi.port.ClientGameCalls;
+import ai.mcbi.portals.PlaceNames;
 import ai.mcbi.portals.PortalLinks;
 import ai.mcbi.portals.PortalLinksAnswer;
+import ai.mcbi.portals.PortalRecords;
 import ai.mcbi.settings.Settings;
 import ai.mcbi.structures.StructureKind;
 import ai.mcbi.structures.StructureNames;
@@ -192,8 +194,9 @@ public final class WorldAnswers {
 
   private void showPortals() {
     final Place player = playerPlace();
-    answer(
-        open -> PortalLinksAnswer.describe(PortalLinks.from(open.journal().portalTrips()), player));
+    answer(open ->
+        PortalLinksAnswer.describe(
+            PortalLinks.from(PortalRecords.read(open)), PlaceNames.of(open.journal()), player));
   }
 
   private void showNearest(String groupKey) {

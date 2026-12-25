@@ -9,6 +9,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.components.AbstractSelectionList;
@@ -109,6 +110,20 @@ final class SettingsPage {
             .onPress(LEFT_CLICK));
   }
 
+  // What the narrator reads for each star of the Portals tab, from the top row to the last.
+  List<String> stars() {
+    return context.computeOnClient(
+        client -> starButtons().stream().map(NarratedTitle::of).toList());
+  }
+
+  void waitForFirstStar(String shown) {
+    context.waitFor(client -> starButtons().getFirst().getMessage().getString().equals(shown));
+  }
+
+  void pressLastStar() {
+    context.runOnClient(client -> starButtons().getLast().onPress(LEFT_CLICK));
+  }
+
   void escape() {
     context.getInput().pressKey(InputConstants.KEY_ESCAPE);
     context.waitFor(client -> !(ClientGameCalls.screen().orElse(null) instanceof SettingsScreen));
@@ -204,6 +219,15 @@ final class SettingsPage {
   // Client thread only.
   private static List<String> shownRows() {
     return rowButtons().stream().map(NarratedTitle::of).toList();
+  }
+
+  // Client thread only.
+  private static List<Button> starButtons() {
+    final Set<String> stars =
+        Set.of(PlayerText.of("mcbi.portals.star.on"), PlayerText.of("mcbi.portals.star.off"));
+    return rowButtons().stream()
+        .filter(button -> stars.contains(button.getMessage().getString()))
+        .toList();
   }
 
   // Client thread only.

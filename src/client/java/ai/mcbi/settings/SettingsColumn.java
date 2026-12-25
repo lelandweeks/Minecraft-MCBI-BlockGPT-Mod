@@ -1,8 +1,10 @@
 package ai.mcbi.settings;
 
+import ai.mcbi.journal.Place;
 import ai.mcbi.port.Drawing;
 import ai.mcbi.port.ListEntry;
 import java.util.List;
+import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.Button;
@@ -28,6 +30,23 @@ class SettingsColumn extends ContainerObjectSelectionList<SettingsColumn.Line> {
 
   void addLine(Line line, int height) {
     addEntry(line, height);
+  }
+
+  // The portal whose row on the Portals tab has the focus.
+  Optional<Place> focusedPortal() {
+    return getFocused() instanceof PortalRowLine row && row.getFocused() != null
+        ? Optional.of(row.portal())
+        : Optional.empty();
+  }
+
+  // Focuses the star of the portal's row, wherever the row is now.
+  void focusPortal(Place portal) {
+    for (Line line : children()) {
+      if (line instanceof PortalRowLine row && row.portal().equals(portal)) {
+        setFocused(row);
+        row.setFocused(row.children().getFirst());
+      }
+    }
   }
 
   // rowWidth is the width lines draw in. The game scrolls half of scrollStepHeight for each mouse
