@@ -385,6 +385,7 @@ write it, replacing edits made by hand while the game runs.
 | `journal_enabled` | boolean | `true` | Whether the mod keeps world memory. "Remember your worlds" on the settings screen. |
 | `structure_stack_corner` | string | `lower_left` | The screen corner the structure stack is drawn in: `lower_left`, `lower_right`, `upper_left` or `upper_right`. "Corner" on the settings screen. |
 | `structure_stack_shown` | boolean | `true` | Whether the structure stack is shown. "Show the stack" on the settings screen. The toggle key also changes it. |
+| `structure_stack_shown_on_servers` | boolean | `false` | Whether the structure stack also shows on servers, where its lines are estimates. "Show on servers" on the settings screen. A server can turn the stack off whatever this says. |
 | `world_history` | boolean | `false` | Whether the mod syncs world memory with mcbi.ai and asks it to name favorite places. "Back up your worlds to mcbi.ai" on the settings screen, shown only while signed in. Signing in sets it to what the player chose when approving the code. Signing out sets it to `false`, and so does starting the game signed out. |
 | `death_line_shown` | boolean | `true` | Whether a line in chat says where the player died after they respawn, while the mod keeps world memory. "Show where you died" on the settings screen. |
 

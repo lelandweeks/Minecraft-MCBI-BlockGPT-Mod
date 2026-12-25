@@ -1,7 +1,7 @@
 package ai.mcbi.measurement;
 
 import ai.mcbi.Mcbi;
-import ai.mcbi.guesses.GuessRules;
+import ai.mcbi.estimates.EstimateRules;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -10,8 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
-// Compares the guesses for the sampled chunks with the structures in them.
-final class GuessReport {
+// Compares the estimates for the sampled chunks with the structures in them.
+final class EstimateReport {
   private static final double NANOS_PER_MS = 1_000_000.0;
 
   // Chosen: 10 minutes at 20 ticks a second. A chunk players spent this long near may hold builds.
@@ -20,11 +20,11 @@ final class GuessReport {
   private static final int CHUNKS_PER_REGION = 32;
 
   private final Path path;
-  private final GuessRules rules = GuessRules.load();
+  private final EstimateRules rules = EstimateRules.load();
   private final List<Long> copyNanos = new ArrayList<>();
   private final List<Long> findNanos = new ArrayList<>();
 
-  GuessReport(Path path) {
+  EstimateReport(Path path) {
     this.path = path;
   }
 
@@ -54,7 +54,7 @@ final class GuessReport {
                     "Odd regions, played in", sample -> isOdd(sample) && isPlayedIn(sample)),
                 new Section(
                     "Odd regions, the rest", sample -> isOdd(sample) && !isPlayedIn(sample)),
-                new Section("Every region, played in", GuessReport::isPlayedIn),
+                new Section("Every region, played in", EstimateReport::isPlayedIn),
                 new Section("Every region, the rest", sample -> !isPlayedIn(sample)))
             .map(section -> new SectionTally(section, rules))
             .toList();
@@ -76,7 +76,7 @@ final class GuessReport {
   }
 
   private void write(List<SectionTally> tallies) {
-    final var text = new StringBuilder("# Structure guesses, measured\n");
+    final var text = new StringBuilder("# Structure estimates, measured\n");
     tallies.forEach(tally -> text.append(tally.toText()));
     text.append("\nOn the game's thread, counting and copying blocks: ").append(times(copyNanos));
     text.append("\n\nOn another thread, looking for pieces: ")

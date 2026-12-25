@@ -31,7 +31,8 @@ public final class PieceFinder {
     {-1, 0, 0, 1}, {0, 1, 1, 0}, {1, 0, 0, -1}, {0, -1, -1, 0}
   };
 
-  private final Map<Integer, List<Anchor>> anchors = new HashMap<>();
+  // By the dimension's type, then by the kind of the anchor's block.
+  private final Map<String, Map<Integer, List<Anchor>>> anchorsByDimensionType = new HashMap<>();
 
   // needs has every structure the pieces are of. A piece of common blocks alone is never found, as
   // it has no anchor.
@@ -44,8 +45,11 @@ public final class PieceFinder {
     }
   }
 
-  // The pieces that touch the chunk.
-  public Set<PieceMatch> find(NearbyBlocks blocks) {
+  // The pieces that touch the chunk, of the structures the game generates in its type of
+  // dimension.
+  public Set<PieceMatch> find(NearbyBlocks blocks, String dimensionType) {
+    final Map<Integer, List<Anchor>> anchors =
+        anchorsByDimensionType.getOrDefault(dimensionType, Map.of());
     final Set<PieceMatch> found = new HashSet<>();
     blocks.forEach(
         anchors::containsKey,
@@ -87,10 +91,16 @@ public final class PieceFinder {
     firstOfKind.values().stream()
         .filter(index -> !kinds.isCommon(piece.blocks().get(index).id()))
         .limit(ANCHORS)
-        .forEach(index ->
-            anchors
-                .computeIfAbsent(places[index * 4 + 3], kind -> new ArrayList<>())
-                .add(new Anchor(shape, piece.blocks().get(index))));
+        .forEach(index -> add(places[index * 4 + 3], new Anchor(shape, piece.blocks().get(index))));
+  }
+
+  private void add(int kind, Anchor anchor) {
+    for (String dimensionType : anchor.shape().need().dimensionTypes()) {
+      anchorsByDimensionType
+          .computeIfAbsent(dimensionType, key -> new HashMap<>())
+          .computeIfAbsent(kind, key -> new ArrayList<>())
+          .add(anchor);
+    }
   }
 
   private Optional<PieceMatch> compare(NearbyBlocks blocks, Shape shape, Place place) {

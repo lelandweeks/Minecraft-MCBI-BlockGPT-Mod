@@ -176,18 +176,20 @@ To turn it on or off with a key, set one for "Show or hide the structure stack" 
 Controls, Key Binds. The mod sets no key for it.
 
 A server does not tell the game which structures it has. On a server, a Realm or a world someone else
-opened to LAN, the stack shows nothing until you turn on "Guess on servers" in the settings. The mod
-then lists the structures that the blocks in your chunk point to, each marked as a guess, such as
-"Mineshaft (guess)". It is off until you turn it on.
+opened to LAN, the stack shows nothing until you turn on "Show on servers" in the settings. The mod
+then estimates the structures from the blocks in your chunk. It is off until you turn it on.
 
-- Some servers forbid mods like this. Check the server's rules first.
-- A guess can be wrong, and a structure can be missing. What players build can look like a structure.
-- The mod can guess these: Abandoned Camp, Ancient City, Bastion Remnant, Desert Temple, End City,
+- Some servers don't allow this. Check the server's rules first.
+- An estimate can be wrong, and a structure can be missing. What players build can look like a structure.
+- The mod can estimate these: Abandoned Camp, Ancient City, Bastion Remnant, Desert Temple, End City,
   Igloo, Jungle Temple, Mineshaft, Nether Fortress, Ocean Monument, Ocean Ruins, Pillager Outpost,
   Ruined Portal, Shipwreck, Stronghold, Trail Ruins, Trial Chamber, Village, Witch Hut and Woodland
-  Mansion. It does not guess Nether Fossils or Buried Treasure, or whether an End City has a ship.
-- Guesses are not kept in world memory or used in answers.
-- A server can turn guesses off for its players. The setting then says so and can't be changed until
+  Mansion. It does not estimate Nether Fossils or Buried Treasure, or whether an End City has a ship.
+- A structure is listed only in the kind of world the game makes it in, so an End City that players
+  built in an Overworld is not listed. A server's extra worlds count by their kind, whatever their
+  names. A world that is not like the Overworld, the Nether or the End lists nothing.
+- Estimates are not kept in world memory or used in answers.
+- A server can turn the stack off for its players. The setting then says so and can't be changed until
   you leave.
 
 The stack sends nothing to mcbi.ai, to the server or anywhere else.
@@ -265,7 +267,7 @@ every setting the mod has:
   [Back up your worlds to mcbi.ai](#back-up-your-worlds-to-mcbiai) is below it. Inside a world,
   while you are signed in and world memory is on, it also says whether the world is synced, with
   "Delete this world from mcbi.ai".
-- Structure stack: "Show the stack", "Guess on servers" and "Corner".
+- Structure stack: "Show the stack", "Show on servers" and "Corner".
 - Controls: "Keys" opens the game's Key Binds screen.
 - Account: "MCBI account" signs you in or out at once, without Done.
 
@@ -316,7 +318,7 @@ mod then gives the copy its own entry. To remove mixed data, use "Delete this wo
 Yes. The mod runs on your computer only, so it works in single-player and on any server, and the
 server does not need it installed.
 
-### I run a server. How do I turn structure guesses off for my players?
+### I run a server. How do I turn the structure stack off for my players?
 
 Send each player this text when they join, in a chat message of its own:
 
@@ -328,7 +330,7 @@ With [EssentialsX](https://essentialsx.net), put it on a line of its own in
 `plugins/Essentials/motd.txt`, and give your players the `essentials.motd` permission. EssentialsX
 sends that file only to players who have it.
 
-The mod shows no guesses until the player leaves your server, and leaves the message out of their
+The mod lists no structures until the player leaves your server, and leaves the message out of their
 chat. Players without the mod see it. To try it, run `/tellraw @a "mcbi:no-structure-guesses"`.
 
 ### How can I check what the mod does?

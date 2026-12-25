@@ -6,7 +6,7 @@ public record Config(
     boolean isStructureStackShown,
     boolean isWorldHistoryOn,
     boolean isDeathLineShown,
-    boolean isGuessingOnServers) {
+    boolean isStructureStackShownOnServers) {
   public static final Config DEFAULT =
       new Config(true, Corner.LOWER_LEFT, true, false, true, false);
 
@@ -17,7 +17,7 @@ public record Config(
         isStructureStackShown,
         isWorldHistoryOn,
         isDeathLineShown,
-        isGuessingOnServers);
+        isStructureStackShownOnServers);
   }
 
   public Config withStructureStackCorner(Corner corner) {
@@ -27,7 +27,7 @@ public record Config(
         isStructureStackShown,
         isWorldHistoryOn,
         isDeathLineShown,
-        isGuessingOnServers);
+        isStructureStackShownOnServers);
   }
 
   public Config withStructureStackShown(boolean isShown) {
@@ -37,7 +37,7 @@ public record Config(
         isShown,
         isWorldHistoryOn,
         isDeathLineShown,
-        isGuessingOnServers);
+        isStructureStackShownOnServers);
   }
 
   public Config withWorldHistoryOn(boolean isOn) {
@@ -47,7 +47,7 @@ public record Config(
         isStructureStackShown,
         isOn,
         isDeathLineShown,
-        isGuessingOnServers);
+        isStructureStackShownOnServers);
   }
 
   public Config withDeathLineShown(boolean isShown) {
@@ -57,16 +57,16 @@ public record Config(
         isStructureStackShown,
         isWorldHistoryOn,
         isShown,
-        isGuessingOnServers);
+        isStructureStackShownOnServers);
   }
 
-  public Config withGuessingOnServers(boolean isGuessing) {
+  public Config withStructureStackShownOnServers(boolean isShown) {
     return new Config(
         isJournalEnabled,
         structureStackCorner,
         isStructureStackShown,
         isWorldHistoryOn,
         isDeathLineShown,
-        isGuessing);
+        isShown);
   }
 }

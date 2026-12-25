@@ -13,7 +13,7 @@ import ai.mcbi.ask.AskCommand;
 import ai.mcbi.ask.OracleClient;
 import ai.mcbi.config.ConfigFile;
 import ai.mcbi.config.ConfigState;
-import ai.mcbi.guesses.ServerGuesses;
+import ai.mcbi.estimates.ServerEstimates;
 import ai.mcbi.journal.ItemFormat;
 import ai.mcbi.journal.JournalCommand;
 import ai.mcbi.journal.JournalRecorder;
@@ -89,11 +89,12 @@ public final class McbiClient implements ClientModInitializer {
     final var placeNaming =
         new PlaceNaming(
             new PlaceNaming.Services(journal, history, sync, accountClient, account, names));
-    final var guesses = new ServerGuesses(config);
-    guesses.register();
+    final var estimates = new ServerEstimates(config);
+    estimates.register();
     final var settings =
         new Settings(
-            new Settings.Sources(config, journal, recorder, account, sync, access, names, guesses),
+            new Settings.Sources(
+                config, journal, recorder, account, sync, access, names, estimates),
             keys);
     settings.register();
     final var worldAnswers =
@@ -123,7 +124,7 @@ public final class McbiClient implements ClientModInitializer {
                 settings,
                 account))
         .register();
-    new StructureStack(config, names, access, guesses, keys).register();
+    new StructureStack(config, names, access, estimates, keys).register();
   }
 
   // The mod's folder in the game folder.

@@ -1,6 +1,6 @@
 package ai.mcbi.gametest;
 
-import ai.mcbi.guesses.ServerGuesses;
+import ai.mcbi.estimates.ServerEstimates;
 import java.util.List;
 import java.util.Properties;
 import java.util.regex.Pattern;
@@ -8,21 +8,21 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
 
-// On a dedicated server: guesses a village, keeps the guess out of world memory, finds the village
-// with /locate structure, and lets the server turn guesses off.
+// On a dedicated server: estimates a village, keeps it out of world memory, finds it
+// with /locate structure, and lets the server turn the stack off.
 public final class ServerGameTest implements FabricClientGameTest {
   // Chosen: added to the stub's port, which each line has its own of.
   private static final int ABOVE_STUB_PORT = 100;
 
   // Chosen: past the 5 s the mod waits after joining, and one of its once-a-second scans.
-  private static final int GUESS_WAIT_TICKS = 7 * 20;
+  private static final int ESTIMATE_WAIT_TICKS = 7 * 20;
 
-  private static final List<DrawnStack.Line> GUESSED_VILLAGE =
-      List.of(new DrawnStack.Line("Village (guess)", "minecraft:bell"));
+  private static final List<DrawnStack.Line> ESTIMATED_VILLAGE =
+      List.of(new DrawnStack.Line("Village", "minecraft:bell"));
 
   // What a player types comes after their name.
   private static final Pattern TYPED_BY_PLAYER =
-      Pattern.compile("<.+> " + ServerGuesses.OFF_MESSAGE);
+      Pattern.compile("<.+> " + ServerEstimates.OFF_MESSAGE);
   private static final String NEXT_MESSAGE = "Welcome";
 
   @Override
@@ -33,7 +33,7 @@ public final class ServerGameTest implements FabricClientGameTest {
       // Only AutoCloseable is common to what connect returns on every release line.
       try (AutoCloseable connection = server.connect()) {
         final var player = new TestPlayer(context, server);
-        guess(context, player, village);
+        estimate(context, player, village);
         locate(player, village);
         turnOffByServer(context, player, village);
       } catch (Exception exception) {
@@ -41,7 +41,7 @@ public final class ServerGameTest implements FabricClientGameTest {
       }
     }
     final SettingsPage left = SettingsPage.openFromTitle(context);
-    left.press(SettingsPage.GUESS_ON_SERVERS, "mcbi.settings.on");
+    left.press(SettingsPage.STRUCTURE_STACK_SHOWN_ON_SERVERS, "mcbi.settings.on");
     left.doneToTitle();
   }
 
@@ -51,13 +51,14 @@ public final class ServerGameTest implements FabricClientGameTest {
     return properties;
   }
 
-  private static void guess(ClientGameTestContext context, TestPlayer player, Village village) {
+  private static void estimate(ClientGameTestContext context, TestPlayer player, Village village) {
     village.standIn(player);
-    context.waitTicks(GUESS_WAIT_TICKS);
+    context.waitTicks(ESTIMATE_WAIT_TICKS);
     DrawnStack.waitFor(context, List.of());
-    SettingsPage.change(context, player, SettingsPage.GUESS_ON_SERVERS, "mcbi.settings.off");
-    DrawnStack.waitFor(context, GUESSED_VILLAGE);
-    player.takeScreenshot("structure-guesses");
+    SettingsPage.change(
+        context, player, SettingsPage.STRUCTURE_STACK_SHOWN_ON_SERVERS, "mcbi.settings.off");
+    DrawnStack.waitFor(context, ESTIMATED_VILLAGE);
+    player.takeScreenshot("structures-on-server");
     player.type("/mcbi structures");
     player.waitForChat(List.of(PlayerText.of("mcbi.answers.structures.none_on_server")));
   }
@@ -92,21 +93,21 @@ public final class ServerGameTest implements FabricClientGameTest {
   private static void turnOffByServer(
       ClientGameTestContext context, TestPlayer player, Village village) {
     village.standIn(player);
-    player.type(ServerGuesses.OFF_MESSAGE);
+    player.type(ServerEstimates.OFF_MESSAGE);
     player.waitForChatMatching(List.of(TYPED_BY_PLAYER));
-    DrawnStack.waitFor(context, GUESSED_VILLAGE);
+    DrawnStack.waitFor(context, ESTIMATED_VILLAGE);
 
-    player.runAsServer("tellraw @a \"" + ServerGuesses.OFF_MESSAGE + "\"");
+    player.runAsServer("tellraw @a \"" + ServerEstimates.OFF_MESSAGE + "\"");
     player.runAsServer("tellraw @a \"" + NEXT_MESSAGE + "\"");
     player.waitForChatMatching(List.of(TYPED_BY_PLAYER, Pattern.compile(NEXT_MESSAGE)));
     DrawnStack.waitFor(context, List.of());
-    player.takeScreenshot("structure-guesses-off-by-server");
-    context.waitTicks(GUESS_WAIT_TICKS);
+    player.takeScreenshot("structures-on-server-off-by-server");
+    context.waitTicks(ESTIMATE_WAIT_TICKS);
     DrawnStack.waitFor(context, List.of());
 
     final SettingsPage page = SettingsPage.open(context, player);
-    page.expectGray(SettingsPage.GUESS_ON_SERVERS, "mcbi.settings.off");
-    player.takeScreenshot("settings-guesses-off-by-server");
+    page.expectGray(SettingsPage.STRUCTURE_STACK_SHOWN_ON_SERVERS, "mcbi.settings.off");
+    player.takeScreenshot("settings-stack-off-by-server");
     page.cancel();
   }
 }

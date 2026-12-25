@@ -3,7 +3,7 @@ package ai.mcbi.structures;
 import ai.mcbi.Mcbi;
 import ai.mcbi.access.FeatureAccess;
 import ai.mcbi.config.ConfigState;
-import ai.mcbi.guesses.ServerGuesses;
+import ai.mcbi.estimates.ServerEstimates;
 import ai.mcbi.port.ClientGameCalls;
 import ai.mcbi.port.Drawing;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -58,7 +58,7 @@ public final class StructureStack {
   private final ConfigState config;
   private final StructureNames names;
   private final FeatureAccess access;
-  private final ServerGuesses guesses;
+  private final ServerEstimates estimates;
   private final KeyMapping toggleKey;
 
   // Everything below is read and written on the client thread only.
@@ -73,12 +73,12 @@ public final class StructureStack {
       ConfigState config,
       StructureNames names,
       FeatureAccess access,
-      ServerGuesses guesses,
+      ServerEstimates estimates,
       KeyMapping.Category keys) {
     this.config = config;
     this.names = names;
     this.access = access;
-    this.guesses = guesses;
+    this.estimates = estimates;
     this.toggleKey =
         new KeyMapping("key.mcbi.toggle_structure_stack", InputConstants.UNKNOWN.getValue(), keys);
   }
@@ -121,7 +121,7 @@ public final class StructureStack {
       toggle(minecraft);
     }
     final IntegratedServer server = minecraft.getSingleplayerServer();
-    final boolean hasSource = server != null || guesses.canGuess();
+    final boolean hasSource = server != null || estimates.canEstimate();
     if (!config.current().isStructureStackShown() || !hasSource || minecraft.player == null) {
       clear();
       return;
@@ -141,7 +141,7 @@ public final class StructureStack {
       scannedChunk = Optional.of(chunk);
       ticksSinceScan = 0;
       if (server == null) {
-        guess(minecraft, chunk);
+        estimate(minecraft, chunk);
       } else {
         scan(minecraft, server);
       }
@@ -183,13 +183,13 @@ public final class StructureStack {
     isScanning = false;
   }
 
-  private void guess(Minecraft minecraft, ChunkPos chunk) {
+  private void estimate(Minecraft minecraft, ChunkPos chunk) {
     final ClientLevel level = minecraft.level;
-    guesses.guess(
-        level, chunk, keys -> showGuesses(minecraft, new GuessedChunk(level, chunk), keys));
+    estimates.estimate(
+        level, chunk, keys -> showEstimates(minecraft, new EstimatedChunk(level, chunk), keys));
   }
 
-  private record GuessedChunk(ClientLevel level, ChunkPos position) {
+  private record EstimatedChunk(ClientLevel level, ChunkPos position) {
     boolean isAround(Minecraft minecraft) {
       return minecraft.level == level
           && minecraft.player != null
@@ -197,18 +197,13 @@ public final class StructureStack {
     }
   }
 
-  private void showGuesses(Minecraft minecraft, GuessedChunk chunk, Set<String> keys) {
+  private void showEstimates(Minecraft minecraft, EstimatedChunk chunk, Set<String> keys) {
     isScanning = false;
     if (config.current().isStructureStackShown()
-        && guesses.canGuess()
+        && estimates.canEstimate()
         && chunk.isAround(minecraft)) {
-      show(minecraft, keys.stream().map(names::lineOfGroup).map(StructureStack::guessed));
+      show(minecraft, keys.stream().map(names::lineOfGroup));
     }
-  }
-
-  private static StructureLine guessed(StructureLine line) {
-    final Component name = Component.translatable("mcbi.structure_stack.guess", line.name());
-    return new StructureLine(name.getString(), line.itemId());
   }
 
   private void scan(Minecraft minecraft, IntegratedServer server) {

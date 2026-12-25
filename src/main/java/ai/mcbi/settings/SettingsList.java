@@ -38,12 +38,14 @@ public final class SettingsList {
                   config -> config.withStructureStackShown(!config.isStructureStackShown())),
               new SettingRow.ServerValue(
                   new SettingRow.Value(
-                      "mcbi.settings.guess_on_servers",
-                      Optional.of("mcbi.settings.guess_on_servers.description"),
-                      config -> onOrOff(config.isGuessingOnServers()),
-                      config -> config.withGuessingOnServers(!config.isGuessingOnServers())),
+                      "mcbi.settings.structure_stack_shown_on_servers",
+                      Optional.of("mcbi.settings.structure_stack_shown_on_servers.description"),
+                      config -> onOrOff(config.isStructureStackShownOnServers()),
+                      config ->
+                          config.withStructureStackShownOnServers(
+                              !config.isStructureStackShownOnServers())),
                   "mcbi.settings.off",
-                  "mcbi.settings.guess_on_servers.off_by_server"),
+                  "mcbi.structure_stack.off_by_server"),
               new SettingRow.Value(
                   "mcbi.settings.structure_stack_corner",
                   Optional.of("mcbi.settings.structure_stack_corner.description"),

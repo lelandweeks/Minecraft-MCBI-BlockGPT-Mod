@@ -28,7 +28,8 @@ import net.minecraft.network.chat.Component;
 // The settings screen, opened with /mcbi settings. A row is known by what the narrator reads for
 // its button: the row's name and the button's text.
 final class SettingsPage {
-  static final String GUESS_ON_SERVERS = "mcbi.settings.guess_on_servers";
+  static final String STRUCTURE_STACK_SHOWN_ON_SERVERS =
+      "mcbi.settings.structure_stack_shown_on_servers";
 
   private static final InputWithModifiers LEFT_CLICK = new MouseButtonInfo(0, 0);
 
