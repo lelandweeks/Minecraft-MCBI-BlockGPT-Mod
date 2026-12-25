@@ -1,6 +1,7 @@
 package ai.mcbi.gametest.mixin;
 
 import ai.mcbi.gametest.DrawnStack;
+import ai.mcbi.structures.DrawnLine;
 import ai.mcbi.structures.StructureStack;
 import java.util.List;
 import org.spongepowered.asm.mixin.Mixin;
@@ -13,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 // lines.
 @Mixin(value = StructureStack.class, remap = false)
 abstract class StructureStackMixin {
-  @Shadow private List<?> lines;
+  @Shadow private List<DrawnLine> lines;
 
   @Inject(method = "register", at = @At("TAIL"))
   private void mcbi$follow(CallbackInfo callback) {

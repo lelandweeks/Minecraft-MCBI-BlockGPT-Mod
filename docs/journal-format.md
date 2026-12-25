@@ -16,8 +16,8 @@ written as `%` and two hex digits for each of its UTF-8 bytes, so `play.example.
 becomes `server_play.example.com%3A25566`.
 
 Each folder holds two files, [`place_names.json`](#place-names) once names were asked for,
-[`sync.json`](#sync) once the world was synced, and [`portal-pictures/`](#portal-pictures) once a
-picture was saved:
+[`sync.json`](#sync) once the world was synced, [`dropped_items.json`](#dropped-items) while the
+player has items on the ground, and [`portal-pictures/`](#portal-pictures) once a picture was saved:
 
 | File | Holds |
 | --- | --- |
@@ -365,6 +365,32 @@ A line sent is numbered by how many this computer sent before it. An `ender_ches
 holds, and the mod goes on from there. A 0 where there were some means the world was deleted. Any
 other number the mod's own sends do not explain starts the sync over.
 
+## Dropped items
+
+`dropped_items.json` holds the items the player's deaths left on the ground in a single-player
+world, for the timer that counts down the time they have left. It is never sent. The mod writes it
+each time the game saves the world, also when the world closes, and there is no file while no items
+are left. It is one JSON object:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `schema_version` | integer | `1`. |
+| `deaths` | list | One object for each death that still has items, the newest first. |
+
+| Field of a death | Type | Meaning |
+| --- | --- | --- |
+| `place` | place | Where the player died. |
+| `items` | list | One object for each stack on the ground. |
+
+| Field of an item | Type | Meaning |
+| --- | --- | --- |
+| `uuid` | string | The id of the stack's entity, by which the mod finds it in the world. |
+| `id` | string | Item id, such as `minecraft:diamond`. |
+| `place` | place | Where it was last seen. |
+| `age` | integer | How many ticks the game has counted for it. It disappears at 6000. |
+
+A file that is broken, or has another `schema_version`, counts as no items.
+
 ## Portal pictures
 
 `portal-pictures/` holds at most one picture for each nether portal the player went through, as a PNG
@@ -387,7 +413,7 @@ write it, replacing edits made by hand while the game runs.
 | `structure_stack_shown` | boolean | `true` | Whether the structure stack is shown. "Show the stack" on the settings screen. The toggle key also changes it. |
 | `structure_stack_shown_on_servers` | boolean | `false` | Whether the structure stack also shows on servers, where its lines are estimates. "Show on servers" on the settings screen. A server can turn the stack off whatever this says. |
 | `world_history` | boolean | `false` | Whether the mod syncs world memory with mcbi.ai and asks it to name favorite places. "Back up your worlds to mcbi.ai" on the settings screen, shown only while signed in. Signing in sets it to what the player chose when approving the code. Signing out sets it to `false`, and so does starting the game signed out. |
-| `death_line_shown` | boolean | `true` | Whether a line in chat says where the player died after they respawn, while the mod keeps world memory. "Show where you died" on the settings screen. |
+| `death_line_shown` | boolean | `true` | Whether a line in chat says where the player died after they respawn, and in single-player a timer counts down the time their items have left, while the mod keeps world memory. "Show where you died" on the settings screen. |
 
 The mod writes the file with the defaults when it is missing. A missing setting takes its default.
 When the file is not a JSON object, or a setting has the wrong type or an unknown value, every

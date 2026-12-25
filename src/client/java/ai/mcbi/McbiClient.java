@@ -8,6 +8,7 @@ import ai.mcbi.account.AccountState;
 import ai.mcbi.account.StartupAccount;
 import ai.mcbi.answers.DeathLine;
 import ai.mcbi.answers.DroppedItems;
+import ai.mcbi.answers.ItemsTimerLines;
 import ai.mcbi.answers.WorldAnswers;
 import ai.mcbi.ask.AskCommand;
 import ai.mcbi.ask.OracleClient;
@@ -31,6 +32,7 @@ import ai.mcbi.sync.SyncClient;
 import ai.mcbi.sync.WorldHistory;
 import ai.mcbi.sync.WorldSync;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -72,8 +74,10 @@ public final class McbiClient implements ClientModInitializer {
         new JournalRecorder(journal, items, gameFolder().resolve("journal"), config);
     recorder.register();
     new PortalPictures(journal, config).register(recorder);
-    final var droppedItems = new DroppedItems();
+    final var droppedItems = new DroppedItems(config);
     droppedItems.register();
+    final var itemsTimers = new ItemsTimerLines(config, access, droppedItems);
+    itemsTimers.register();
     recorder.onRespawn(new DeathLine(config, access, droppedItems)::show);
     final var sync = new WorldSync(journal, new SyncClient(site, headers, account::tokenRefused));
     sync.register();
@@ -124,7 +128,11 @@ public final class McbiClient implements ClientModInitializer {
                 settings,
                 account))
         .register();
-    new StructureStack(config, names, access, estimates, keys).register();
+    new StructureStack(
+            new StructureStack.Sources(
+                config, names, access, estimates, List.of(itemsTimers::lines)),
+            keys)
+        .register();
   }
 
   // The mod's folder in the game folder.

@@ -138,7 +138,12 @@ Ask to see your stats, your portals or the settings, and the mod opens that tab 
 close it.
 
 After you respawn, a line in chat says where you died. In single-player it also says how long your
-items have left. Turn it off with "Show where you died" in the settings.
+items have left, and a line with a compass in the corner of the [structure stack](#structure-stack)
+counts that time down, even with the stack hidden. The compass points at your items. The timer stops
+while their chunk is not loaded, and it is still there when you open the world again. Turn both off
+with "Show where you died" in the settings.
+
+![After a respawn, the line in chat, and a compass with the time left in the lower left corner](docs/screenshots/items-timer.png)
 
 These short commands answer from the memory of the world you are in, in chat. They know only the
 parts of the world you have been near with the mod installed.
@@ -263,7 +268,7 @@ Configure button opens it too; the mod works without Mod Menu. It has three tabs
 every setting the mod has:
 
 - Your world: "Remember your worlds" turns world memory on or off. "Show where you died" turns the
-  line after you respawn on or off. While you are signed in,
+  line after you respawn and the timer for your items on or off. While you are signed in,
   [Back up your worlds to mcbi.ai](#back-up-your-worlds-to-mcbiai) is below it. Inside a world,
   while you are signed in and world memory is on, it also says whether the world is synced, with
   "Delete this world from mcbi.ai".
