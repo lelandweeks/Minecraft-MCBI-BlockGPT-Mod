@@ -18,24 +18,24 @@ final class KindTally {
   private final Map<String, Integer> othersInWrong = new HashMap<>();
   private final Map<String, Integer> blocksInWrong = new HashMap<>();
 
-  void addChunk(boolean isHeld, boolean isGuessed) {
+  void addChunk(boolean isHeld, boolean isEstimated) {
     if (isHeld) {
       ownChunks++;
-      right += isGuessed ? 1 : 0;
+      right += isEstimated ? 1 : 0;
     } else {
       otherChunks++;
-      wrong += isGuessed ? 1 : 0;
+      wrong += isEstimated ? 1 : 0;
     }
   }
 
   // others are the structures in the chunk, and blocks those in it that the rules count.
-  void addWrongGuess(Set<String> others, Set<String> blocks) {
+  void addWrongEstimate(Set<String> others, Set<String> blocks) {
     others.forEach(other -> othersInWrong.merge(other, 1, Integer::sum));
     blocks.forEach(id -> blocksInWrong.merge(id.substring(id.indexOf(':') + 1), 1, Integer::sum));
   }
 
-  void addStructureChunk(String structure, boolean isGuessed) {
-    structuresFound.merge(structure, isGuessed, Boolean::logicalOr);
+  void addStructureChunk(String structure, boolean isEstimated) {
+    structuresFound.merge(structure, isEstimated, Boolean::logicalOr);
   }
 
   String toRow() {
@@ -50,7 +50,7 @@ final class KindTally {
         mostCommon(blocksInWrong));
   }
 
-  // Each with the number of wrong guesses it was there for.
+  // Each with the number of wrong estimates it was there for.
   private static String mostCommon(Map<String, Integer> causes) {
     return causes.entrySet().stream()
         .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())

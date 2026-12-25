@@ -3,13 +3,15 @@ package ai.mcbi.settings;
 import ai.mcbi.answers.ChatComponents;
 import ai.mcbi.config.Config;
 import ai.mcbi.journal.Place;
+import ai.mcbi.journal.PortalStar;
+import ai.mcbi.pictures.SavedPicture;
 import ai.mcbi.port.ClientGameCalls;
 import ai.mcbi.port.TabBar;
 import ai.mcbi.port.TabPage;
 import ai.mcbi.portals.PortalPage;
 import ai.mcbi.portals.PortalRow;
 import ai.mcbi.yourworld.WorldPage;
-import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -169,12 +171,16 @@ public final class SettingsScreen extends Screen {
     rebuildInPlace();
   }
 
-  // Keeps the scroll position, and the focus on the tab bar, a page or a footer button.
+  // Keeps the scroll position, and the focus on the tab bar, a page, a portal or a footer button.
   private void rebuildInPlace() {
     final Map<ScreenTab, Double> scrolls = new EnumMap<>(ScreenTab.class);
     columns.forEach((tab, column) -> scrolls.put(tab, column.scrollAmount()));
     final boolean isOnTabBar = tabBar.filter(bar -> getFocused() == bar.widget()).isPresent();
     final boolean isOnPage = getFocused() instanceof PageColumn;
+    final Optional<Place> focusedPortal =
+        Optional.ofNullable(columns.get(shownTab))
+            .filter(column -> getFocused() == column)
+            .flatMap(SettingsColumn::focusedPortal);
     final boolean isOnCancel = cancel.filter(button -> getFocused() == button).isPresent();
     final boolean isOnDone = done.filter(button -> getFocused() == button).isPresent();
     rebuildWidgets();
@@ -186,6 +192,9 @@ public final class SettingsScreen extends Screen {
       bar.setFocused(bar.children().get(shownTab.ordinal()));
     } else if (isOnPage) {
       setFocused(columns.get(shownTab));
+    } else if (focusedPortal.isPresent()) {
+      setFocused(columns.get(shownTab));
+      columns.get(shownTab).focusPortal(focusedPortal.get());
     } else if (isOnCancel) {
       setFocused(cancel.orElseThrow());
     } else if (isOnDone) {
@@ -283,8 +292,6 @@ public final class SettingsScreen extends Screen {
     final SettingsColumn column =
         switch (state) {
           case TabState.World world -> new PageColumn(minecraft, size, PageText.of(world.page()));
-          case TabState.Portals portals when !portals.page().rows().isEmpty() ->
-              new PageColumn(minecraft, size, PageText.of(portals.page()));
           default -> new SettingsColumn(minecraft, size);
         };
     if (tab == ScreenTab.SETTINGS) {
@@ -330,19 +337,43 @@ public final class SettingsScreen extends Screen {
     for (PortalRow row : page.rows()) {
       final var line =
           new PortalRowLine(
-              font, new PortalRowLine.Shown(row, pictures(row, portals)), grid, columnWidth);
+              font,
+              new PortalRowLine.Shown(
+                  row,
+                  row.overworld().portal().map(portal -> side(portal, portals, grid)),
+                  row.nether().portal().map(portal -> side(portal, portals, grid)),
+                  () -> pressStar(row.star())),
+              grid,
+              columnWidth);
       column.addLine(line, line.height() + SPACE_BELOW_LINE);
     }
   }
 
-  private PortalRowLine.Pictures pictures(PortalRow row, TabState.Portals portals) {
-    return new PortalRowLine.Pictures(
-        new PortalPicture(font, textures, picture(portals, row.overworld())),
-        new PortalPicture(font, textures, picture(portals, row.nether())));
+  private PortalSide.Shown side(Place portal, TabState.Portals portals, PortalGrid grid) {
+    final List<SavedPicture> pictures = portals.pictures().getOrDefault(portal, List.of());
+    final Optional<PortalPicture> picture =
+        grid.hasPictures()
+            ? Optional.of(
+                new PortalPicture(
+                    font, textures, pictures.stream().findFirst().map(SavedPicture::file)))
+            : Optional.empty();
+    return new PortalSide.Shown(
+        portal,
+        picture,
+        pictures.isEmpty()
+            ? Optional.empty()
+            : Optional.of(
+                () -> sources.pictures().remove(pictures, () -> load(ScreenTab.PORTALS))));
   }
 
-  private static Optional<Path> picture(TabState.Portals portals, Place portal) {
-    return Optional.ofNullable(portals.pictures().get(portal));
+  private void pressStar(PortalRow.Star star) {
+    final Instant now = Instant.now();
+    if (star.isOn()) {
+      star.starred().forEach(place -> sources.store().record(new PortalStar(now, place, false)));
+    } else {
+      sources.store().record(new PortalStar(now, star.place(), true));
+    }
+    load(ScreenTab.PORTALS);
   }
 
   // The narrator reads it with the tab's name.

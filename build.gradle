@@ -89,7 +89,7 @@ subprojects {
 			resources.srcDir rootProject.file('src/gametest/resources')
 			resources.srcDir rootProject.file('src/test/resources')
 		}
-		// Measures the structure guesses. See docs/structure-guesses.md. CI only compiles it.
+		// Measures the structure estimates. See docs/structure-estimates.md. CI only compiles it.
 		measurement {
 			java.srcDir rootProject.file('src/measurement/java')
 			resources.srcDir rootProject.file('src/measurement/resources')
@@ -109,7 +109,7 @@ subprojects {
 		runDirectory.set(gameTest.runDirectory)
 		source sourceSets.measurement
 		property 'fabric.client.gametest.modid', 'mcbi-measurement'
-		property 'mcbi.measurement.folder', layout.buildDirectory.dir('structure-guesses').get().asFile.path
+		property 'mcbi.measurement.folder', layout.buildDirectory.dir('structure-estimates').get().asFile.path
 		property 'mcbi.measurement.seeds', project.findProperty('seeds') ?: '1,2,3,4,5,6,7,8'
 		if (project.hasProperty('world')) {
 			property 'mcbi.measurement.world', file(project.property('world')).absolutePath

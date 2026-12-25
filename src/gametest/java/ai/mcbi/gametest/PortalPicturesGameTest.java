@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -21,9 +22,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
-// Walks up to a nether portal, goes through and looks back at the one on the other side, then asks
-// a question and turns the backup on. Each portal gets a picture, and no request has one. None is
-// taken with world memory off.
+// Holds still in front of a nether portal for a picture, goes through and takes one of the portal
+// on the other side, then asks a question and turns the backup on. No picture is taken while the
+// player moves or with world memory off, and no request has one. A removed picture can be taken
+// again.
 public final class PortalPicturesGameTest implements FabricClientGameTest {
   // The size of the design's pictures.
   private static final int WINDOW_WIDTH = 960;
@@ -38,10 +40,24 @@ public final class PortalPicturesGameTest implements FabricClientGameTest {
   // In blocks. A picture is taken from 3 to 12 blocks away, and the player reaches 4.5 in survival.
   private static final int VIEW_DISTANCE = 4;
 
-  // Longer than the 5 s between two pictures and the second between two searches.
-  private static final int PICTURE_TICKS = 7 * 20;
+  // Longer than the second between two searches and the 3 s to a picture, on a slow CI runner.
+  private static final int PICTURE_TICKS = 10 * 20;
+  // Chosen: 5 seconds, longer than a picture takes, a few sneaked steps to each side in turn.
+  private static final int TIMES_MOVED = 10;
+  private static final int SIDE_TICKS = 5;
+
+  private static final String PAINTING = "minecraft:painting";
+  private static final Pattern LOOK = PlayerText.exactly("mcbi.portal_picture.look");
+  private static final Pattern STEP_BACK = PlayerText.exactly("mcbi.portal_picture.step_back");
+  private static final Pattern HOLD_STILL_3 =
+      PlayerText.exactly("mcbi.portal_picture.hold_still", "3");
+  private static final Pattern HOLD_STILL_1 =
+      PlayerText.exactly("mcbi.portal_picture.hold_still", "1");
+  private static final Pattern TAKEN = PlayerText.exactly("mcbi.portal_picture.taken");
   // Chosen: as in BackupGameTest, long enough for a request after the backup's first.
   private static final int LATER_REQUEST_TICKS = 5 * 20;
+  // Chosen: a few more than the one the game takes.
+  private static final int MOUSE_TICKS = 5;
   // Chosen: two seconds to read which pictures there are.
   private static final int READ_TICKS = 2 * 20;
   // Chosen: a minute for a slow CI runner to make the Nether.
@@ -54,15 +70,15 @@ public final class PortalPicturesGameTest implements FabricClientGameTest {
       List.of("PNG\r\n", "iVBORw0KGgo", PictureFolder.NAME);
 
   // At two pixels to a GUI unit, where the Portals tab shows the picture of its first portal.
-  private static final int FIRST_PICTURE_X = 82;
-  private static final int FIRST_PICTURE_Y = 122;
-  private static final int PICTURE_WIDTH = 72 * 2;
-  private static final int PICTURE_HEIGHT = 40 * 2;
+  private static final int FIRST_PICTURE_X = 140;
+  private static final int FIRST_PICTURE_Y = 146;
+  private static final int PICTURE_WIDTH = 104 * 2;
+  private static final int PICTURE_HEIGHT = 58 * 2;
 
   // The area of a portal without a picture. No other part of the tab has its color.
   private static final int NO_PICTURE_COLOR = 0xFF111111;
-  // Chosen: "No picture yet" covers a twentieth of the area.
-  private static final double TEXT_SHARE = 0.1;
+  // Chosen: the text on how to take one covers about a twentieth of the area.
+  private static final double TEXT_SHARE = 0.2;
   // Chosen: a picture can have a few pixels of that color.
   private static final double STRAY_SHARE = 0.01;
 
@@ -82,6 +98,7 @@ public final class PortalPicturesGameTest implements FabricClientGameTest {
       damage(picture(folder, "minecraft:the_nether"));
       showTab(context, player, "portal-pictures-damaged", 1);
       turnMemoryOffAndOn(context, player, folder);
+      removePicture(context, player, folder);
     }
   }
 
@@ -90,18 +107,22 @@ public final class PortalPicturesGameTest implements FabricClientGameTest {
     player.runAsServer("give @a minecraft:diamond_sword");
     final BlockPos portal = player.position().north(VIEW_DISTANCE);
     buildPortal(player, portal);
+    lookAt(context, player.position().south());
+    DrawnStack.waitForLine(context, PAINTING, LOOK);
+    player.takeScreenshot("portal-picture-look");
     lookAt(context, portal.above());
-    context.waitTicks(PICTURE_TICKS);
-    if (!pictures(folder).isEmpty()) {
-      throw new AssertionError("A picture was saved before the player went through the portal");
-    }
+    moveWithoutPicture(context, folder);
+    takePicture(context, player, "overworld");
+    waitForPictures(context, folder, 1);
+    DrawnStack.waitForNoLine(context, PAINTING);
 
     player.runAsServer("tp @a %d %d %d".formatted(portal.getX(), portal.getY(), portal.getZ()));
     context.waitFor(
         client -> client.level != null && client.level.dimension() == Level.NETHER,
         TRIP_TIMEOUT_TICKS);
     player.waitForChunks();
-    waitForPictures(context, folder, 1);
+    DrawnStack.waitForLine(context, PAINTING, STEP_BACK);
+    player.takeScreenshot("portal-picture-step-back");
 
     // The game builds the other portal along the same axis.
     final BlockPos arrival = player.position();
@@ -113,6 +134,26 @@ public final class PortalPicturesGameTest implements FabricClientGameTest {
     context.waitFor(client -> client.player.blockPosition().equals(view));
     lookAt(context, arrival.above());
     waitForPictures(context, folder, 2);
+  }
+
+  private static void moveWithoutPicture(ClientGameTestContext context, Path folder) {
+    context.getInput().holdKey(options -> options.keyShift);
+    for (int i = 0; i < TIMES_MOVED; i++) {
+      context.getInput().holdKeyFor(options -> options.keyLeft, SIDE_TICKS);
+      context.getInput().holdKeyFor(options -> options.keyRight, SIDE_TICKS);
+      DrawnStack.waitForLine(context, PAINTING, HOLD_STILL_3);
+    }
+    context.getInput().releaseKey(options -> options.keyShift);
+    if (!pictures(folder).isEmpty()) {
+      throw new AssertionError("A picture was taken while the player moved");
+    }
+  }
+
+  private static void takePicture(ClientGameTestContext context, TestPlayer player, String name) {
+    DrawnStack.waitForLine(context, PAINTING, HOLD_STILL_1);
+    context.takeScreenshot("portal-picture-hold-still-" + name);
+    DrawnStack.waitForLine(context, PAINTING, TAKEN);
+    context.takeScreenshot("portal-picture-taken-" + name);
   }
 
   // Two blocks wide and three high, from the block given to the east.
@@ -192,8 +233,8 @@ public final class PortalPicturesGameTest implements FabricClientGameTest {
     }
   }
 
-  // Deletes the pictures and lets the mod read that none is left while the player looks away. The
-  // portal they came out of is then due one when world memory is turned off again.
+  // Deletes the pictures and lets the mod read that none is left while the player looks away, so
+  // the portal in front of them has none when world memory is turned off again.
   private static void turnMemoryOffAndOn(
       ClientGameTestContext context, TestPlayer player, Path folder) {
     final BlockPos portal = player.position().north(VIEW_DISTANCE).above();
@@ -209,6 +250,21 @@ public final class PortalPicturesGameTest implements FabricClientGameTest {
       throw new AssertionError("A picture was saved with world memory off");
     }
     SettingsPage.change(context, player, REMEMBER, "mcbi.settings.off");
+    waitForPictures(context, folder, 1);
+  }
+
+  private static void removePicture(ClientGameTestContext context, TestPlayer player, Path folder) {
+    final BlockPos portal = player.position().north(VIEW_DISTANCE).above();
+    final SettingsPage page = SettingsPage.open(context, player);
+    page.openTab(ScreenTab.PORTALS);
+    page.waitForText(ONE_LINK);
+    page.pressAlone("mcbi.portals.remove_picture");
+    waitForPictures(context, folder, 0);
+    page.done();
+    // The mouse was moved to the tab, and the game turns the player for that a tick later.
+    context.waitTicks(MOUSE_TICKS);
+    lookAt(context, portal);
+    takePicture(context, player, "again");
     waitForPictures(context, folder, 1);
   }
 
@@ -228,7 +284,7 @@ public final class PortalPicturesGameTest implements FabricClientGameTest {
     final boolean isAsExpected = withoutPicture == 0 ? pixels < area * STRAY_SHARE : isTextShown;
     if (!isAsExpected) {
       throw new AssertionError(
-          pixels + " pixels are empty, not those of " + withoutPicture + " \"No picture yet\"");
+          pixels + " pixels are empty, not those of " + withoutPicture + " without a picture");
     }
     page.done();
   }
@@ -265,9 +321,22 @@ public final class PortalPicturesGameTest implements FabricClientGameTest {
 
   private static void waitForPictures(ClientGameTestContext context, Path folder, int count) {
     try {
-      context.waitFor(client -> pictures(folder).size() == count, PICTURE_TICKS);
+      context.waitFor(client -> countPictures(folder) == count, PICTURE_TICKS);
     } catch (AssertionError error) {
       throw new AssertionError("There are " + pictures(folder) + " and not " + count, error);
+    }
+  }
+
+  // Only by name, since the mod can delete a file while this looks.
+  private static long countPictures(Path folder) {
+    final Path pictures = folder.resolve(PictureFolder.NAME);
+    if (Files.notExists(pictures)) {
+      return 0;
+    }
+    try (Stream<Path> files = Files.list(pictures)) {
+      return files.filter(file -> file.toString().endsWith(".png")).count();
+    } catch (IOException exception) {
+      throw new UncheckedIOException("Could not list the pictures", exception);
     }
   }
 

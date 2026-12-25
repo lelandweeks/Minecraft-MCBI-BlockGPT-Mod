@@ -1,8 +1,12 @@
 package ai.mcbi.gametest;
 
 import ai.mcbi.journal.JournalStore;
+import ai.mcbi.journal.Place;
+import ai.mcbi.pictures.PictureFolder;
+import ai.mcbi.pictures.PictureSize;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -11,6 +15,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
 // A single-player world's events.jsonl, described in docs/journal-format.md.
@@ -81,6 +86,19 @@ record MemoryLog(Path folder) {
           "{\"schema_version\":1,\"world_id\":\"" + SAMPLE_WORLD_ID + "\"}");
     } catch (IOException exception) {
       throw new UncheckedIOException("Could not write the sample world", exception);
+    }
+  }
+
+  // A plain picture, as if the player had taken it. The world is not open.
+  void addPicture(Place portal) {
+    final var image =
+        new BufferedImage(PictureSize.WIDTH, PictureSize.HEIGHT, BufferedImage.TYPE_INT_RGB);
+    final Path file = new PictureFolder(folder).fileAt(portal);
+    try {
+      Files.createDirectories(file.getParent());
+      ImageIO.write(image, "png", file.toFile());
+    } catch (IOException exception) {
+      throw new UncheckedIOException("Could not write a portal picture", exception);
     }
   }
 

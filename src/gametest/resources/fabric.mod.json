@@ -23,6 +23,7 @@
 			"ai.mcbi.gametest.WorldTabsGameTest",
 			"ai.mcbi.gametest.SampleWorldTabsGameTest",
 			"ai.mcbi.gametest.PortalPicturesGameTest",
+			"ai.mcbi.gametest.WidePortalGameTest",
 			"ai.mcbi.gametest.SignInGameTest",
 			"ai.mcbi.gametest.WholeAnswerGameTest",
 			"ai.mcbi.gametest.AccountSettingsGameTest",

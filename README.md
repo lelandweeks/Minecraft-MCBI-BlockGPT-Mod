@@ -94,8 +94,9 @@ inside your game folder. It records:
   structures you find with `/locate structure`, on servers too
 - where and when you die, and what killed you. On a server, that is the last hit the server told the
   game about.
-- where you leave and arrive when you go through a nether portal, and a small picture of each of those
-  portals. A picture shows only the world, without your hand, chat or the rest of the interface.
+- where you leave and arrive when you go through a nether portal, and which portals you starred
+- a small picture of each nether portal you hold still in front of. It shows only the world, without
+  your hand, chat or the rest of the interface.
 - how long you spend in each chunk, not counting time paused in single-player
 - where you go: your position each time you are 8 blocks from the last one recorded, change
   dimension or teleport
@@ -131,14 +132,19 @@ you:
 - what you did in this session or the last one: time played, new chunks, structures found, deaths and
   portal trips
 - where each nether portal leads, whether it brings you back, and where to build one when two portals
-  share a way back
+  share a way back, or which other portal's link that would move
 
 Ask to see your stats, your portals or the settings, and the mod opens that tab of its
 [screen](#settings). If you have something else open by then, such as a chest, it waits until you
 close it.
 
 After you respawn, a line in chat says where you died. In single-player it also says how long your
-items have left. Turn it off with "Show where you died" in the settings.
+items have left, and a line with a compass in the corner of the [structure stack](#structure-stack)
+counts that time down, even with the stack hidden. The compass points at your items. The timer stops
+while their chunk is not loaded, and it is still there when you open the world again. Turn both off
+with "Show where you died" in the settings.
+
+![After a respawn, the line in chat, and a compass with the time left in the lower left corner](docs/screenshots/items-timer.png)
 
 These short commands answer from the memory of the world you are in, in chat. They know only the
 parts of the world you have been near with the mod installed.
@@ -176,18 +182,20 @@ To turn it on or off with a key, set one for "Show or hide the structure stack" 
 Controls, Key Binds. The mod sets no key for it.
 
 A server does not tell the game which structures it has. On a server, a Realm or a world someone else
-opened to LAN, the stack shows nothing until you turn on "Guess on servers" in the settings. The mod
-then lists the structures that the blocks in your chunk point to, each marked as a guess, such as
-"Mineshaft (guess)". It is off until you turn it on.
+opened to LAN, the stack shows nothing until you turn on "Show on servers" in the settings. The mod
+then estimates the structures from the blocks in your chunk. It is off until you turn it on.
 
-- Some servers forbid mods like this. Check the server's rules first.
-- A guess can be wrong, and a structure can be missing. What players build can look like a structure.
-- The mod can guess these: Abandoned Camp, Ancient City, Bastion Remnant, Desert Temple, End City,
+- Some servers don't allow this. Check the server's rules first.
+- An estimate can be wrong, and a structure can be missing. What players build can look like a structure.
+- The mod can estimate these: Abandoned Camp, Ancient City, Bastion Remnant, Desert Temple, End City,
   Igloo, Jungle Temple, Mineshaft, Nether Fortress, Ocean Monument, Ocean Ruins, Pillager Outpost,
   Ruined Portal, Shipwreck, Stronghold, Trail Ruins, Trial Chamber, Village, Witch Hut and Woodland
-  Mansion. It does not guess Nether Fossils or Buried Treasure, or whether an End City has a ship.
-- Guesses are not kept in world memory or used in answers.
-- A server can turn guesses off for its players. The setting then says so and can't be changed until
+  Mansion. It does not estimate Nether Fossils or Buried Treasure, or whether an End City has a ship.
+- A structure is listed only in the kind of world the game makes it in, so an End City that players
+  built in an Overworld is not listed. A server's extra worlds count by their kind, whatever their
+  names. A world that is not like the Overworld, the Nether or the End lists nothing.
+- Estimates are not kept in world memory or used in answers.
+- A server can turn the stack off for its players. The setting then says so and can't be changed until
   you leave.
 
 The stack sends nothing to mcbi.ai, to the server or anywhere else.
@@ -222,7 +230,8 @@ your sign-in and, for each world you play in:
 - each chunk loaded around you, with its biomes, and the time you spent in it
 - your position over time, one point each time you are 8 blocks from the last, change dimension or
   teleport
-- the structures found, your deaths and your trips through nether portals
+- the structures found, your deaths, your trips through nether portals and the portals you
+  starred
 - the names BlockGPT gave your favorite places
 - when you start and stop playing, and how long the game was paused
 - the villager trades you opened, with who each villager is and where it stands, and whether it is
@@ -261,11 +270,11 @@ Configure button opens it too; the mod works without Mod Menu. It has three tabs
 every setting the mod has:
 
 - Your world: "Remember your worlds" turns world memory on or off. "Show where you died" turns the
-  line after you respawn on or off. While you are signed in,
+  line after you respawn and the timer for your items on or off. While you are signed in,
   [Back up your worlds to mcbi.ai](#back-up-your-worlds-to-mcbiai) is below it. Inside a world,
   while you are signed in and world memory is on, it also says whether the world is synced, with
   "Delete this world from mcbi.ai".
-- Structure stack: "Show the stack", "Guess on servers" and "Corner".
+- Structure stack: "Show the stack", "Show on servers" and "Corner".
 - Controls: "Keys" opens the game's Key Binds screen.
 - Account: "MCBI account" signs you in or out at once, without Done.
 
@@ -281,10 +290,12 @@ favorite places. What it doesn't know is left out. Your ender chest is not shown
 ![The Your world tab, with chunks, time, storage, structures, deaths and favorite places](docs/screenshots/your-world.png)
 
 Portals shows where each nether portal you used leads: both ways, or one way when coming back takes
-you to a different portal, and then where to build one of its own. In a window that is wide enough,
-it also shows a picture of each portal, or "No picture yet". The mod takes the picture in
-first person, as you walk up to a portal you go through, or when you look back at the one you came
-out of from 3 to 12 blocks away. It takes a new one at most once a day.
+you to a different portal, and then where to build one of its own. The star on a row
+keeps it at the top. In a window that is wide enough, the tab also shows a picture of each portal.
+
+To take a picture, look at a portal from 3 to 12 blocks away in first person and hold still for 3
+seconds. A line in the structure stack's corner tells you how. The portal keeps its picture until
+you press "Remove picture", and then you can take a new one.
 
 ![The Portals tab, listing where portals lead, with pictures of them](docs/screenshots/portals.png)
 
@@ -316,7 +327,7 @@ mod then gives the copy its own entry. To remove mixed data, use "Delete this wo
 Yes. The mod runs on your computer only, so it works in single-player and on any server, and the
 server does not need it installed.
 
-### I run a server. How do I turn structure guesses off for my players?
+### I run a server. How do I turn the structure stack off for my players?
 
 Send each player this text when they join, in a chat message of its own:
 
@@ -328,7 +339,7 @@ With [EssentialsX](https://essentialsx.net), put it on a line of its own in
 `plugins/Essentials/motd.txt`, and give your players the `essentials.motd` permission. EssentialsX
 sends that file only to players who have it.
 
-The mod shows no guesses until the player leaves your server, and leaves the message out of their
+The mod lists no structures until the player leaves your server, and leaves the message out of their
 chat. Players without the mod see it. To try it, run `/tellraw @a "mcbi:no-structure-guesses"`.
 
 ### How can I check what the mod does?

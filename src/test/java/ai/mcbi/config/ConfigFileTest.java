@@ -36,9 +36,10 @@ class ConfigFileTest {
   }
 
   @Test
-  void guessingOnServersIsReadAndIsOffWhenMissing() throws IOException {
-    assertTrue(load("{\"guess_on_servers\": true}").isGuessingOnServers());
-    assertFalse(load("{}").isGuessingOnServers());
+  void theStackOnServersIsReadAndIsOffWhenMissing() throws IOException {
+    assertTrue(
+        load("{\"structure_stack_shown_on_servers\": true}").isStructureStackShownOnServers());
+    assertFalse(load("{}").isStructureStackShownOnServers());
   }
 
   @Test

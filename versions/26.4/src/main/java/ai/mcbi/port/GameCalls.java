@@ -2,6 +2,7 @@ package ai.mcbi.port;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.repository.ServerPacksSource;
 import net.minecraft.world.level.ChunkPos;
@@ -15,6 +16,10 @@ public final class GameCalls {
 
   public static ChunkPos chunkContaining(BlockPos position) {
     return ChunkPos.containing(position);
+  }
+
+  public static boolean areEntitiesLoaded(ServerLevel level, BlockPos position) {
+    return level.areEntitiesLoaded(chunkContaining(position).pack());
   }
 
   public static int chunkX(ChunkPos chunk) {

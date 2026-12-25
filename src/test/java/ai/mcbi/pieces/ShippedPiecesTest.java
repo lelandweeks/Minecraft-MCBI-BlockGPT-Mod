@@ -21,6 +21,9 @@ import org.junit.jupiter.api.Test;
 class ShippedPiecesTest {
   private static final String A_TEMPLATE = "/data/minecraft/structure/igloo/top.nbt";
 
+  private static final String OVERWORLD = "minecraft:overworld";
+  private static final String END = "minecraft:the_end";
+
   // Chosen: all of them would take seconds.
   private static final int PIECES_TRIED = 5;
 
@@ -34,8 +37,7 @@ class ShippedPiecesTest {
     piecesByKind()
         .forEach((kind, ofKind) ->
             assertTrue(
-                ofKind.stream().anyMatch(piece -> keysFound(built(piece, 0)).contains(kind)),
-                kind));
+                ofKind.stream().anyMatch(piece -> keysFoundAtHome(piece, 0).contains(kind)), kind));
   }
 
   @Test
@@ -45,7 +47,7 @@ class ShippedPiecesTest {
             ofKind.stream()
                 .limit(PIECES_TRIED)
                 .forEach(
-                    piece -> assertFalse(keysFound(built(piece, 2)).contains(kind), piece.name())));
+                    piece -> assertFalse(keysFoundAtHome(piece, 2).contains(kind), piece.name())));
   }
 
   @Test
@@ -62,7 +64,22 @@ class ShippedPiecesTest {
     }
     room.put(4, 1, 4, "minecraft:spawner");
     room.put(1, 1, 4, "minecraft:chest");
-    assertEquals(Set.of(), finder.find(room));
+    assertEquals(Set.of(), finder.find(room, OVERWORLD));
+  }
+
+  @Test
+  void anEndCityIsFoundInTheEndAndNotInTheOverworld() {
+    final List<Piece> endCity = piecesByKind().get("end-city");
+    assertTrue(endCity.stream().anyMatch(piece -> !finder.find(built(piece, 0), END).isEmpty()));
+    endCity.forEach(piece ->
+        assertFalse(keysFound(built(piece, 0), OVERWORLD).contains("end-city"), piece.name()));
+  }
+
+  // As in a world of a server's own type.
+  @Test
+  void nothingIsFoundInAnyOtherTypeOfDimension() {
+    pieces.forEach(piece ->
+        assertEquals(Set.of(), keysFound(built(piece, 0), "server:own_type"), piece.name()));
   }
 
   @Test
@@ -77,8 +94,16 @@ class ShippedPiecesTest {
     return pieces.stream().collect(Collectors.groupingBy(Piece::key));
   }
 
-  private Set<String> keysFound(PlacedBlocks world) {
-    return finder.find(world).stream().map(PieceMatch::key).collect(Collectors.toSet());
+  // In a type of dimension the game generates the piece in.
+  private Set<String> keysFoundAtHome(Piece piece, int missingEach) {
+    final String home = needs.get(piece.key()).dimensionTypes().iterator().next();
+    return keysFound(built(piece, missingEach), home);
+  }
+
+  private Set<String> keysFound(PlacedBlocks world, String dimensionType) {
+    return finder.find(world, dimensionType).stream()
+        .map(PieceMatch::key)
+        .collect(Collectors.toSet());
   }
 
   // Leaves out every block whose number divides by missingEach. 0 leaves out none.

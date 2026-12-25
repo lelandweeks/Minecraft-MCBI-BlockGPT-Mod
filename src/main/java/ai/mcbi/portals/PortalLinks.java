@@ -1,7 +1,9 @@
 package ai.mcbi.portals;
 
 import ai.mcbi.journal.Place;
+import ai.mcbi.journal.PortalStar;
 import ai.mcbi.journal.PortalTrip;
+import ai.mcbi.pictures.SavedPicture;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -12,12 +14,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 // Works out the portals and their links from the recorded trips between the Overworld and the
-// Nether.
+// Nether, and finds the portals that only have a picture.
 public final class PortalLinks {
-  // Chosen: a player stands anywhere in a portal, usually two blocks wide, so its trips start and
-  // end a block or two apart.
+  // Chosen: some trips have the player's position in place of the portal's middle, usually a block
+  // or two away.
   private static final int SAME_PORTAL_DISTANCE = 3;
 
   private static final Set<String> LINKED_DIMENSIONS =
@@ -28,24 +31,27 @@ public final class PortalLinks {
   // The newest trip from each portal, by the portal's position.
   private final Map<Place, PortalTrip> newestFrom = new LinkedHashMap<>();
   private final Set<Place> portals;
+  private final Set<Place> starred;
   private final Map<Place, Place> portalByPosition;
 
-  private PortalLinks(List<PortalTrip> trips, Map<Place, Place> portalByPosition) {
+  private PortalLinks(
+      List<PortalTrip> trips, Set<Place> starred, Map<Place, Place> portalByPosition) {
     this.trips = List.copyOf(trips);
+    this.starred = Set.copyOf(starred);
     this.portalByPosition = Map.copyOf(portalByPosition);
     this.portals = Set.copyOf(portalByPosition.values());
     trips.forEach(trip -> newestFrom.put(trip.from(), trip));
   }
 
-  public static PortalLinks from(List<PortalTrip> recorded) {
+  public static PortalLinks from(PortalRecords records) {
     final List<PortalTrip> trips =
-        recorded.stream()
+        records.trips().stream()
             .filter(trip ->
                 Set.copyOf(List.of(trip.from().dimension(), trip.to().dimension()))
                     .equals(LINKED_DIMENSIONS))
             .sorted(Comparator.comparing(PortalTrip::time))
             .toList();
-    final Map<Place, Place> portalByPosition = groupPositions(trips);
+    final Map<Place, Place> portalByPosition = groupPositions(trips, records);
     final List<PortalTrip> moved =
         trips.stream()
             .map(trip ->
@@ -54,14 +60,17 @@ public final class PortalLinks {
                     portalByPosition.get(trip.from()),
                     portalByPosition.get(trip.to())))
             .toList();
-    return new PortalLinks(moved, portalByPosition);
+    return new PortalLinks(
+        moved,
+        findStarred(records.stars(), Set.copyOf(portalByPosition.values())),
+        portalByPosition);
   }
 
   public boolean isEmpty() {
     return trips.isEmpty();
   }
 
-  // The portal a recorded trip started or ended in at this position.
+  // The portal at a position of a trip or a picture.
   public Optional<Place> portalAt(Place position) {
     return Optional.ofNullable(portalByPosition.get(position));
   }
@@ -75,6 +84,58 @@ public final class PortalLinks {
             !(link.back() instanceof PortalLink.Return.BothWays)
                 || !PortalRules.isNether(link.from()))
         .toList();
+  }
+
+  // The portals with a picture and no trip.
+  public List<Place> unused() {
+    return portals.stream()
+        .filter(portal -> trips.stream().noneMatch(trip -> touches(trip, portal)))
+        .sorted(Comparator.comparing(Place::toString))
+        .toList();
+  }
+
+  // Of the portals the link stands for, the starred ones: the one it starts from, and the other
+  // one unless that has a link of its own.
+  public List<Place> stars(PortalLink link) {
+    final boolean hasOwnLink =
+        !(link.back() instanceof PortalLink.Return.BothWays) && newestFrom.containsKey(link.to());
+    final List<Place> own = hasOwnLink ? List.of(link.from()) : List.of(link.from(), link.to());
+    return own.stream().filter(starred::contains).toList();
+  }
+
+  public List<Place> stars(Place portal) {
+    return starred.contains(portal) ? List.of(portal) : List.of();
+  }
+
+  // The newest line of a portal says whether it is starred, and of two with the same time, the
+  // later one in the log. A star with no portal near it shows nowhere.
+  private static Set<Place> findStarred(List<PortalStar> stars, Set<Place> portals) {
+    final Map<Place, PortalStar> newest = new HashMap<>();
+    for (PortalStar star : stars) {
+      nearestPortal(star.place(), portals)
+          .ifPresent(portal -> newest.merge(portal, star, PortalLinks::newer));
+    }
+    return newest.entrySet().stream()
+        .filter(entry -> entry.getValue().isStarred())
+        .map(Map.Entry::getKey)
+        .collect(Collectors.toSet());
+  }
+
+  // A portal's place can shift a block or two as it is used.
+  private static Optional<Place> nearestPortal(Place star, Set<Place> portals) {
+    return portals.stream()
+        .filter(portal -> isSamePortal(portal, star))
+        .min(
+            Comparator.comparingLong((Place portal) -> PortalRules.distanceSquared(portal, star))
+                .thenComparing(Place::toString));
+  }
+
+  private static PortalStar newer(PortalStar earlierInLog, PortalStar laterInLog) {
+    return laterInLog.time().isBefore(earlierInLog.time()) ? earlierInLog : laterInLog;
+  }
+
+  private static boolean touches(PortalTrip trip, Place portal) {
+    return trip.from().equals(portal) || trip.to().equals(portal);
   }
 
   // The link of each portal in the dimension. A portal the player only arrived at has the link of
@@ -129,11 +190,11 @@ public final class PortalLinks {
     }
     return back.to().equals(trip.from())
         ? new PortalLink.Return.BothWays()
-        : new PortalLink.Return.Elsewhere(back.to(), placeToBuild(trip.from()));
+        : new PortalLink.Return.Elsewhere(back.to(), advise(trip.from()));
   }
 
   // Empty when the game would not link a portal there both ways with this one, or one stands there.
-  private Optional<Place> placeToBuild(Place portal) {
+  private Optional<BuildAdvice> advise(Place portal) {
     final Place target = PortalRules.otherSide(portal);
     final Place built = PortalRules.withinHeights(target);
     final List<Place> withBuilt = new ArrayList<>(portals);
@@ -142,18 +203,43 @@ public final class PortalLinks {
     final boolean leadsBack =
         PortalRules.closest(PortalRules.otherSide(built), portals).equals(Optional.of(portal));
     final boolean isFree = portals.stream().noneMatch(other -> isSamePortal(other, built));
-    return leadsThere && leadsBack && isFree ? Optional.of(built) : Optional.empty();
+    return leadsThere && leadsBack && isFree
+        ? Optional.of(new BuildAdvice(built, findMoved(portal, built)))
+        : Optional.empty();
   }
 
-  // The portal each position belongs to, named by the position of its newest trip. trips are
-  // oldest first. Positions a few blocks apart join groups, so a wide portal is one.
-  private static Map<Place, Place> groupPositions(List<PortalTrip> trips) {
+  // Another portal that leads to a known one now and would lead to the built one. The nearest to
+  // the portal the advice is for.
+  private Optional<Place> findMoved(Place portal, Place built) {
+    return portals.stream()
+        .filter(other -> !other.equals(portal) && other.dimension().equals(portal.dimension()))
+        .filter(other -> isMovedBy(built, PortalRules.otherSide(other)))
+        .min(
+            Comparator.comparingLong((Place other) -> PortalRules.distanceSquared(other, portal))
+                .thenComparing(Place::toString));
+  }
+
+  private boolean isMovedBy(Place built, Place target) {
+    final List<Place> withBuilt = new ArrayList<>(portals);
+    withBuilt.add(built);
+    return PortalRules.closest(target, portals).isPresent()
+        && PortalRules.closest(target, withBuilt).equals(Optional.of(built));
+  }
+
+  // The portal each position belongs to, named by the position of its newest trip, or of its
+  // picture when it has none. trips are oldest first. Positions a few blocks apart join groups, so
+  // a wide portal is one.
+  private static Map<Place, Place> groupPositions(List<PortalTrip> trips, PortalRecords records) {
     final Map<Place, List<Place>> groupByPosition = new HashMap<>();
     for (PortalTrip trip : trips) {
       join(groupByPosition, trip.from());
       join(groupByPosition, trip.to());
     }
+    records.pictures().forEach(picture -> join(groupByPosition, picture.position()));
     final Map<Place, Place> portalByPosition = new HashMap<>();
+    for (SavedPicture picture : records.pictures()) {
+      name(portalByPosition, groupByPosition.get(picture.position()), picture.position());
+    }
     for (PortalTrip trip : trips) {
       name(portalByPosition, groupByPosition.get(trip.from()), trip.from());
       name(portalByPosition, groupByPosition.get(trip.to()), trip.to());

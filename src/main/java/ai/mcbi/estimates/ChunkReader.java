@@ -1,4 +1,4 @@
-package ai.mcbi.guesses;
+package ai.mcbi.estimates;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -44,7 +44,8 @@ public final class ChunkReader {
     }
     final Map<String, Map<Integer, Integer>> blocks = new HashMap<>();
     counts.forEach((block, heights) -> blocks.put(id(block), heights));
-    return new ChunkContents(chunk.getLevel().dimension().identifier().toString(), biomes, blocks);
+    return new ChunkContents(
+        chunk.getLevel().dimensionTypeRegistration().getRegisteredName(), biomes, blocks);
   }
 
   private void count(

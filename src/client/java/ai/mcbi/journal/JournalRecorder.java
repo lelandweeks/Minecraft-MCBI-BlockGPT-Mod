@@ -50,6 +50,7 @@ import net.minecraft.world.inventory.AbstractMountInventoryMenu;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Portal;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -82,6 +83,7 @@ public final class JournalRecorder {
   private final VillagerScreens villagerScreens = new VillagerScreens();
   private final VillagerFollower villagerFollower = new VillagerFollower();
   private final PlacedContainers placedContainers = new PlacedContainers();
+  private final TripFollower tripFollower = new TripFollower();
   // Empty once the player is known to have put an item into it.
   private Optional<OpenContainer> openContainer = Optional.empty();
   // What killed trackedPlayer on a server, from the moment they die.
@@ -89,16 +91,12 @@ public final class JournalRecorder {
   private boolean isRecording;
   private boolean isJournalEnabled;
   private Optional<LocalPlayer> trackedPlayer = Optional.empty();
-  // The place a nether portal trip left from, until the new dimension has loaded.
-  private Optional<Place> tripStart = Optional.empty();
   private Optional<BlockClick> lastClick = Optional.empty();
   private Optional<Screen> watchedScreen = Optional.empty();
   private long lastCheckNanos = System.nanoTime();
   private final LocateRequests locateRequests = new LocateRequests();
   // Takes where the player died and where they are now.
   private BiConsumer<Place, Place> respawnListener = (death, player) -> {};
-  // Takes both ends of a trip through a nether portal.
-  private BiConsumer<Place, Place> portalTripListener = (from, to) -> {};
   // Where the player died, from the respawn until the world has loaded around them.
   private Optional<Place> respawnedFrom = Optional.empty();
 
@@ -132,11 +130,6 @@ public final class JournalRecorder {
   // world opens.
   public void onRespawn(BiConsumer<Place, Place> listener) {
     respawnListener = listener;
-  }
-
-  // Called on the client thread after each recorded trip. Set before the first world opens.
-  public void onPortalTrip(BiConsumer<Place, Place> listener) {
-    portalTripListener = listener;
   }
 
   // Where world memory of the open world is kept, whether it is on or not. Client thread only.
@@ -215,6 +208,7 @@ public final class JournalRecorder {
         placedContainers.takeAll(level).forEach(store::record);
       }
       villagerFollower.takeAll(store.villagerPlaces()).forEach(store::record);
+      tripFollower.finish().ifPresent(store::record);
       recordRemainingTime();
       store.record(new SessionEnd(Instant.now(), pauseTimer.wholeSeconds()));
     }
@@ -234,11 +228,11 @@ public final class JournalRecorder {
     villagerScreens.forgetWorld();
     villagerFollower.forgetWorld();
     placedContainers.forgetWorld();
+    tripFollower.forgetWorld();
     openContainer = Optional.empty();
     deathSource = Optional.empty();
     trackedPlayer = Optional.empty();
     newChunks.clear();
-    tripStart = Optional.empty();
     respawnedFrom = Optional.empty();
     lastClick = Optional.empty();
     watchedScreen = Optional.empty();
@@ -280,12 +274,7 @@ public final class JournalRecorder {
     if (openContainer.isPresent() && openContainer.get().look(player)) {
       recordFilled(openContainer.get());
     }
-    if (tripStart.isPresent()) {
-      final Place tripEnd = place(player.level().dimension(), player.blockPosition());
-      store.record(new PortalTrip(Instant.now(), tripStart.get(), tripEnd));
-      portalTripListener.accept(tripStart.get(), tripEnd);
-      tripStart = Optional.empty();
-    }
+    tripFollower.arrive(player).ifPresent(store::record);
     if (respawnedFrom.isPresent()) {
       respawnListener.accept(
           respawnedFrom.get(), place(player.level().dimension(), player.blockPosition()));
@@ -336,6 +325,7 @@ public final class JournalRecorder {
   }
 
   private void playerReplaced(LocalPlayer oldPlayer, LocalPlayer newPlayer) {
+    tripFollower.finish().ifPresent(store::record);
     if (oldPlayer.isDeadOrDying()) {
       // The server sends the death's place with the respawn, as it does for the recovery compass.
       respawnedFrom =
@@ -348,7 +338,7 @@ public final class JournalRecorder {
       return;
     }
     if (isNetherPortalTrip(oldPlayer, newPlayer)) {
-      tripStart = Optional.of(place(oldPlayer.level().dimension(), oldPlayer.blockPosition()));
+      tripFollower.leave(oldPlayer);
     }
   }
 
@@ -392,11 +382,24 @@ public final class JournalRecorder {
     final ResourceKey<Level> from = oldPlayer.level().dimension();
     final ResourceKey<Level> to = newPlayer.level().dimension();
     final boolean touchesNether = from == Level.NETHER || to == Level.NETHER;
-    // The intensity rises only while the player stands in a portal and falls within a second after.
-    final boolean wasInNetherPortal =
-        oldPlayer.getActivePortalLocalTransition() == Portal.Transition.CONFUSION
-            && oldPlayer.portalEffectIntensity > 0;
-    return from != to && touchesNether && wasInNetherPortal;
+    return from != to
+        && touchesNether
+        && (hadPortalEffect(oldPlayer) || touchesNetherPortal(oldPlayer));
+  }
+
+  // The intensity rises only while the player stands in a portal and falls within a second after.
+  private static boolean hadPortalEffect(LocalPlayer player) {
+    return player.getActivePortalLocalTransition() == Portal.Transition.CONFUSION
+        && player.portalEffectIntensity > 0;
+  }
+
+  // In creative mode the server can move the player before the client's first tick in the portal,
+  // which starts the effect.
+  private static boolean touchesNetherPortal(LocalPlayer player) {
+    return player
+        .level()
+        .getBlockStates(player.getBoundingBox())
+        .anyMatch(state -> state.is(Blocks.NETHER_PORTAL));
   }
 
   // Each chunk the server sends, the whole render distance, not only the ones the player enters.
@@ -636,7 +639,7 @@ public final class JournalRecorder {
     }
   }
 
-  private static Place place(ResourceKey<Level> dimension, BlockPos pos) {
+  static Place place(ResourceKey<Level> dimension, BlockPos pos) {
     return new Place(id(dimension), pos.getX(), pos.getY(), pos.getZ());
   }
 

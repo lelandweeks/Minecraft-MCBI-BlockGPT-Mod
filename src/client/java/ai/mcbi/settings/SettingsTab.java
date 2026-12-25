@@ -2,7 +2,7 @@ package ai.mcbi.settings;
 
 import ai.mcbi.account.AccountLink;
 import ai.mcbi.config.ConfigState;
-import ai.mcbi.guesses.ServerGuesses;
+import ai.mcbi.estimates.ServerEstimates;
 import ai.mcbi.port.ClientGameCalls;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
@@ -37,7 +37,7 @@ final class SettingsTab {
   private final ConfigState config;
   private final AccountLink account;
   private final StoredWorldRow storedWorld;
-  private final ServerGuesses guesses;
+  private final ServerEstimates estimates;
 
   SettingsTab(Screen screen, SettingsDraft draft, Settings.Sources sources) {
     this.screen = screen;
@@ -45,7 +45,7 @@ final class SettingsTab {
     this.config = sources.config();
     this.account = sources.account();
     this.storedWorld = new StoredWorldRow(sources.sync(), sources.account());
-    this.guesses = sources.guesses();
+    this.estimates = sources.estimates();
   }
 
   void fill(SettingsColumn column, Font font, int columnWidth) {
@@ -117,7 +117,7 @@ final class SettingsTab {
   }
 
   private boolean isOffByServer(SettingRow row) {
-    return row instanceof SettingRow.ServerValue && guesses.isOffByServer();
+    return row instanceof SettingRow.ServerValue && estimates.isOffByServer();
   }
 
   // Narrated with the row's name, since the button shows only the value.

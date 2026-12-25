@@ -16,8 +16,8 @@ written as `%` and two hex digits for each of its UTF-8 bytes, so `play.example.
 becomes `server_play.example.com%3A25566`.
 
 Each folder holds two files, [`place_names.json`](#place-names) once names were asked for,
-[`sync.json`](#sync) once the world was synced, and [`portal-pictures/`](#portal-pictures) once a
-picture was saved:
+[`sync.json`](#sync) once the world was synced, [`dropped_items.json`](#dropped-items) while the
+player has items on the ground, and [`portal-pictures/`](#portal-pictures) once a picture was saved:
 
 | File | Holds |
 | --- | --- |
@@ -45,10 +45,11 @@ versions.
 | 5 | `structure_located`, `world`, `trail` and `favorite_place` lines, and the state's `located_structures`, `world` and `favorite_places` | None of these is recorded. One of these lines makes the world memory invalid. A version 4 world memory gets its `world` line the next time the world is opened. |
 | 6 | `session_start`, `session_end`, `villager_trades`, `container_placed` and `container_filled` lines, the state's `villager_trades`, `placed_containers` and `filled_containers`, and `cause` and `killer` on a death on a server | None of these is recorded. One of these lines makes the world memory invalid. On a server, whose a recorded container is is not known. |
 
-Version 0.2.0 of the mod writes version 6 without `villager_seen` and `villager_gone` lines, and
-leaves `villager_sightings` out of a state it writes. It refuses a log in which it finds one of these
-lines after those its state reflects. When the field is missing, the mod reads the lines the state
-reflects again for them.
+Version 0.2.0 of the mod writes version 6 without `villager_seen`, `villager_gone` and `portal_star`
+lines, and leaves `villager_sightings` and `portal_stars` out of a state it writes. It refuses a log
+in which it finds one of these lines after those its state reflects, and stops downloading a world
+from mcbi.ai at one. When one of the fields is missing, the mod reads the lines the state reflects
+again for its lines.
 
 ## Event lines
 
@@ -68,6 +69,7 @@ Every line has these fields, followed by the fields of its type:
 | `structure_located` | `id`, `dimension`, `x`, `z`, `source` | The game names a structure and gives its position. No line is written when one with the same `id`, `dimension`, `x` and `z` is recorded. |
 | `death` | `place`, `cause` and `killer` | The player dies. |
 | `portal_trip` | `from`, `to` | The player travels through a nether portal. |
+| `portal_star` | `place`, `starred` | The player presses a portal's star on the Portals tab. |
 | `container_seen` | `places`, `block`, `items` | The player closes a container whose contents differ from its record. On a shared world, only when the container is the player's. See [Containers](#containers). |
 | `container_placed` | `place`, `other_half` and `block` | The player places a container's block. `other_half` only when it is a chest that joined another. |
 | `container_filled` | `places` | The player puts an item into a container that has a place not recorded as filled. |
@@ -97,6 +99,7 @@ Every line has these fields, followed by the fields of its type:
 | `located_structures` | list | One `structure_located` object per `id`, `dimension`, `x` and `z`, with the time and source it was first recorded from. |
 | `deaths` | list | Every `death`. |
 | `portal_trips` | list | Every `portal_trip`. |
+| `portal_stars` | list | The latest `portal_star` of each `place`, also where the star was taken away, in the log's order. |
 | `containers` | list | The current `container_seen` record of each container. |
 | `ender_chest` | object | The `ender_chest_seen` record with the newest `time`, from any computer. Missing until the player opens one. |
 | `chunk_seconds` | list | The total `seconds` spent in each chunk, one chunk time object per chunk. |
@@ -179,16 +182,24 @@ server sent before the death, which can be an earlier hit, since a stronger hit 
 of another is not sent. Both are missing on a server that did not send the damage, and on every
 death on a server before version 6.
 
-A portal trip's `from` is the player's block position just before the trip, and `to` their block
-position once the new dimension has loaded. A trip is recorded when the player, standing in a
-nether portal, moves into or out of the Nether alive.
+A portal trip's `from` and `to` are the places of the portals the player left and arrived in. A
+portal's place is its middle: the lowest block in the middle of its connected portal blocks. When
+those blocks cannot be read, it is the player's block position in the portal instead, as in every trip
+that version 0.2.0 of the mod recorded. A trip is recorded when the player, standing in a nether
+portal, moves into or out of the Nether alive.
+
+A `portal_star` line's `place` is the starred portal's place, and `starred` is `true` or `false`. The
+place can differ by a block or two from one trip to another when the player's position stands in for
+the middle, so a star belongs to the nearest portal in its dimension that is within 3 blocks. With none, the line stays and no star shows. The
+newest line of a portal says whether it is starred, and of two with the same `time`, the later one in
+the log.
 
 ## Sessions
 
 A session runs from a `session_start` line to the next `session_end` line of the same computer. A
 session that ended in a crash has no `session_end`. Read as its end the time of the last line that
 computer recorded before its next `session_start`, other than a `world` or `ender_chest_seen` line,
-which can be written just before the `session_start` of the next session.
+which can be written just before the `session_start` of the next session, or a `portal_star` line.
 
 Time counts as paused while the game itself stops: in single-player, not open to LAN, with a screen
 that pauses it, such as the pause menu.
@@ -350,7 +361,7 @@ computer's own events included, and adds what the log lacks. The log's first lin
 the ones already sent. A world marked deleted stays so until the player lets it sync again.
 
 The mod sends lines of the types `chunk_loaded`, `structure_seen`, `structure_located`, `death`,
-`portal_trip`, `chunk_time`, `trail`, `favorite_place`, `session_start`, `session_end`,
+`portal_trip`, `portal_star`, `chunk_time`, `trail`, `favorite_place`, `session_start`, `session_end`,
 `villager_trades`, `villager_seen` and `villager_gone`, as they are in the log, and only those this
 computer recorded. It also sends its
 `ender_chest_seen` lines that have `sent_items`, which go as the line's `items`, and in a copied
@@ -365,12 +376,38 @@ A line sent is numbered by how many this computer sent before it. An `ender_ches
 holds, and the mod goes on from there. A 0 where there were some means the world was deleted. Any
 other number the mod's own sends do not explain starts the sync over.
 
+## Dropped items
+
+`dropped_items.json` holds the items the player's deaths left on the ground in a single-player
+world, for the timer that counts down the time they have left. It is never sent. The mod writes it
+each time the game saves the world, also when the world closes, and there is no file while no items
+are left. It is one JSON object:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `schema_version` | integer | `1`. |
+| `deaths` | list | One object for each death that still has items, the newest first. |
+
+| Field of a death | Type | Meaning |
+| --- | --- | --- |
+| `place` | place | Where the player died. |
+| `items` | list | One object for each stack on the ground. |
+
+| Field of an item | Type | Meaning |
+| --- | --- | --- |
+| `uuid` | string | The id of the stack's entity, by which the mod finds it in the world. |
+| `id` | string | Item id, such as `minecraft:diamond`. |
+| `place` | place | Where it was last seen. |
+| `age` | integer | How many ticks the game has counted for it. It disappears at 6000. |
+
+A file that is broken, or has another `schema_version`, counts as no items.
+
 ## Portal pictures
 
-`portal-pictures/` holds at most one picture for each nether portal the player went through, as a PNG
-of 288 by 162 pixels. It is never sent. A file is named
+`portal-pictures/` holds at most one picture for each nether portal, as a PNG of 288 by 162 pixels.
+It stays until the player removes it, and is never sent. A file is named
 `<dimension>.<x>.<y>.<z>.png`, such as `the_nether.13.70.-27.png`. The dimension is `overworld` or
-`the_nether`, and the position is where a `portal_trip` left or arrived. The file's last change is
+`the_nether`, and the position is the portal's place, its middle. The file's last change is
 when the picture was taken. A file that cannot be read, or has another size, counts as no picture.
 
 ## Settings
@@ -385,8 +422,9 @@ write it, replacing edits made by hand while the game runs.
 | `journal_enabled` | boolean | `true` | Whether the mod keeps world memory. "Remember your worlds" on the settings screen. |
 | `structure_stack_corner` | string | `lower_left` | The screen corner the structure stack is drawn in: `lower_left`, `lower_right`, `upper_left` or `upper_right`. "Corner" on the settings screen. |
 | `structure_stack_shown` | boolean | `true` | Whether the structure stack is shown. "Show the stack" on the settings screen. The toggle key also changes it. |
+| `structure_stack_shown_on_servers` | boolean | `false` | Whether the structure stack also shows on servers, where its lines are estimates. "Show on servers" on the settings screen. A server can turn the stack off whatever this says. |
 | `world_history` | boolean | `false` | Whether the mod syncs world memory with mcbi.ai and asks it to name favorite places. "Back up your worlds to mcbi.ai" on the settings screen, shown only while signed in. Signing in sets it to what the player chose when approving the code. Signing out sets it to `false`, and so does starting the game signed out. |
-| `death_line_shown` | boolean | `true` | Whether a line in chat says where the player died after they respawn, while the mod keeps world memory. "Show where you died" on the settings screen. |
+| `death_line_shown` | boolean | `true` | Whether a line in chat says where the player died after they respawn, and in single-player a timer counts down the time their items have left, while the mod keeps world memory. "Show where you died" on the settings screen. |
 
 The mod writes the file with the defaults when it is missing. A missing setting takes its default.
 When the file is not a JSON object, or a setting has the wrong type or an unknown value, every

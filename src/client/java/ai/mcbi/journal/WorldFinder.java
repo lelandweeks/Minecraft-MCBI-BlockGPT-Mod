@@ -9,10 +9,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.chat.report.ReportEnvironment;
 import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
 
-// Finds which world, server or Realm the player has joined. Client thread only.
-final class WorldFinder {
+// Finds which world, server or Realm the player has joined.
+public final class WorldFinder {
   // Inside a world's save folder, the folder that holds its journal.
   private static final Path SAVE_JOURNAL_FOLDER = Path.of("mcbi", "journal");
 
@@ -23,15 +24,23 @@ final class WorldFinder {
     this.gameJournalFolder = gameJournalFolder;
   }
 
-  // Empty when the game does not say, as during a replay.
+  // The folder in the save that holds the world's journal.
+  public static Path journalFolder(MinecraftServer server) {
+    return saveFolder(server).resolve(SAVE_JOURNAL_FOLDER);
+  }
+
+  private static Path saveFolder(MinecraftServer server) {
+    return server.getWorldPath(LevelResource.ROOT).normalize();
+  }
+
+  // Empty when the game does not say, as during a replay. Client thread only.
   Optional<WorldToOpen> find(Minecraft minecraft) {
     final IntegratedServer server = minecraft.getSingleplayerServer();
     if (server != null) {
-      final Path save = server.getWorldPath(LevelResource.ROOT).normalize();
       return Optional.of(
           world(
-              save.resolve(SAVE_JOURNAL_FOLDER),
-              new WorldSource.Save(save, GameCalls.seed(server)),
+              journalFolder(server),
+              new WorldSource.Save(saveFolder(server), GameCalls.seed(server)),
               server.getWorldData().getLevelName()));
     }
     final ServerData serverData = minecraft.getCurrentServer();

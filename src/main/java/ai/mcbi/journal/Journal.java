@@ -21,6 +21,7 @@ public final class Journal {
   private final Map<LocatedKey, LocatedStructure> locatedStructures = new LinkedHashMap<>();
   private final List<Death> deaths = new ArrayList<>();
   private final List<PortalTrip> portalTrips = new ArrayList<>();
+  private final Map<Place, PortalStar> portalStars = new LinkedHashMap<>();
   private final List<ContainerContents> containers = new ArrayList<>();
   private final Map<ChunkPosition, Integer> secondsByChunk = new LinkedHashMap<>();
   private final Map<ChunkPosition, NamedPlace> namedPlaces = new LinkedHashMap<>();
@@ -47,6 +48,7 @@ public final class Journal {
               == null;
       case Death death -> deaths.add(death);
       case PortalTrip trip -> portalTrips.add(trip);
+      case PortalStar star -> putPortalStar(star);
       case ContainerContents contents -> putContainer(contents);
       case ContainerGone gone -> removeContainer(gone.places());
       case ContainerPlaced placed -> putPlacedContainer(placed);
@@ -87,6 +89,11 @@ public final class Journal {
 
   public List<PortalTrip> portalTrips() {
     return List.copyOf(portalTrips);
+  }
+
+  // The latest line of each place, also where the star was taken away. In the log's order.
+  public List<PortalStar> portalStars() {
+    return List.copyOf(portalStars.values());
   }
 
   public List<ContainerContents> containers() {
@@ -352,6 +359,17 @@ public final class Journal {
       return false;
     }
     namedPlaces.put(place.chunk(), place);
+    return true;
+  }
+
+  // A line from another computer can be older than the one held. Of two with the same time, the
+  // later one in the log counts, so the latest goes last.
+  private boolean putPortalStar(PortalStar star) {
+    final PortalStar recorded = portalStars.get(star.place());
+    if (recorded == null || !star.time().isBefore(recorded.time())) {
+      portalStars.remove(star.place());
+      portalStars.put(star.place(), star);
+    }
     return true;
   }
 

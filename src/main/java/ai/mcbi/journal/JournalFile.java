@@ -14,6 +14,7 @@ import com.google.gson.JsonPrimitive;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -47,13 +48,15 @@ public final class JournalFile {
           "container_placed",
           "container_filled",
           "villager_seen",
-          "villager_gone");
+          "villager_gone",
+          "portal_star");
 
   static final String CHUNK_LOADED = "chunk_loaded";
   static final String STRUCTURE_SEEN = "structure_seen";
   static final String STRUCTURE_LOCATED = "structure_located";
   static final String DEATH = "death";
   static final String PORTAL_TRIP = "portal_trip";
+  static final String PORTAL_STAR = "portal_star";
   private static final String CONTAINER_SEEN = "container_seen";
   private static final String CONTAINER_GONE = "container_gone";
   static final String ENDER_CHEST_SEEN = "ender_chest_seen";
@@ -71,6 +74,7 @@ public final class JournalFile {
 
   // Not in a state version 0.2.0 writes.
   private static final String VILLAGER_SIGHTINGS = "villager_sightings";
+  private static final String PORTAL_STARS = "portal_stars";
 
   // The items of an ender chest line in the form mcbi.ai is sent.
   private static final String SENT_ITEMS = "sent_items";
@@ -86,6 +90,7 @@ public final class JournalFile {
           STRUCTURE_LOCATED,
           DEATH,
           PORTAL_TRIP,
+          PORTAL_STAR,
           CHUNK_TIME,
           TRAIL,
           FAVORITE_PLACE,
@@ -169,6 +174,7 @@ public final class JournalFile {
     root.add("located_structures", arrayOf(journal.locatedStructures(), JournalFile::located));
     root.add("deaths", arrayOf(journal.deaths(), JournalFile::death));
     root.add("portal_trips", arrayOf(journal.portalTrips(), JournalFile::portalTrip));
+    root.add(PORTAL_STARS, arrayOf(journal.portalStars(), JournalFile::portalStar));
     root.add("containers", arrayOf(journal.containers(), JournalFile::container));
     journal.enderChest().ifPresent(contents -> root.add("ender_chest", enderChest(contents)));
     root.add("chunk_seconds", arrayOf(journal.chunkSeconds(), JournalFile::chunkSeconds));
@@ -187,7 +193,7 @@ public final class JournalFile {
   // rebuilds the journal from every event when it cannot.
   public static JournalRead read(
       Optional<String> stateText, List<String> eventLines, ItemVersions items) {
-    var start = new JournalRead.Loaded(new Journal(), 0, false);
+    var start = new JournalRead.Loaded(new Journal(), 0, Set.of());
     if (stateText.isPresent()) {
       switch (readState(stateText.get(), items)) {
         case JournalRead.Loaded loaded -> start = loaded;
@@ -205,9 +211,8 @@ public final class JournalFile {
     if (journal.enderChest().stream().anyMatch(contents -> contents.sentItems().isEmpty())) {
       applyAgain(journal, eventLines.subList(0, reflected), Set.of(ENDER_CHEST_SEEN), items);
     }
-    if (start.isWithoutSightings()) {
-      applyAgain(
-          journal, eventLines.subList(0, reflected), Set.of(VILLAGER_SEEN, VILLAGER_GONE), items);
+    if (!start.leftOut().isEmpty()) {
+      applyAgain(journal, eventLines.subList(0, reflected), start.leftOut(), items);
     }
     for (int i = reflected; i < eventLines.size(); i++) {
       try {
@@ -225,10 +230,11 @@ public final class JournalFile {
             "events.jsonl line " + (i + 1) + ": " + exception.getMessage());
       }
     }
-    return new JournalRead.Loaded(journal, start.eventCount(), false);
+    return new JournalRead.Loaded(journal, start.eventCount(), Set.of());
   }
 
-  // Version 0.2.0 leaves sent_items, complete and the villager sightings out of a state it writes,
+  // Version 0.2.0 leaves sent_items, complete, the villager sightings and the portal stars out of a
+  // state it writes,
   // and the lines the state reflects still have them. The journal opens without a line that cannot
   // be read here.
   private static void applyAgain(
@@ -253,6 +259,7 @@ public final class JournalFile {
       case LocatedStructure located -> STRUCTURE_LOCATED;
       case Death death -> DEATH;
       case PortalTrip trip -> PORTAL_TRIP;
+      case PortalStar star -> PORTAL_STAR;
       case ContainerContents contents -> CONTAINER_SEEN;
       case ContainerGone gone -> CONTAINER_GONE;
       case EnderChestContents contents -> ENDER_CHEST_SEEN;
@@ -277,6 +284,7 @@ public final class JournalFile {
       case LocatedStructure located -> located(located);
       case Death death -> death(death);
       case PortalTrip trip -> portalTrip(trip);
+      case PortalStar star -> portalStar(star);
       case ContainerContents contents -> container(contents);
       case ContainerGone gone -> containerGone(gone);
       case EnderChestContents contents -> enderChest(contents);
@@ -324,6 +332,7 @@ public final class JournalFile {
       case STRUCTURE_LOCATED -> readLocated(line);
       case DEATH -> readDeath(line);
       case PORTAL_TRIP -> readPortalTrip(line);
+      case PORTAL_STAR -> readPortalStar(line);
       case CHUNK_TIME -> readChunkTime(line);
       case TRAIL -> new TrailPoint(instant(line, "time"), readPlace(object(line, "place")));
       case FAVORITE_PLACE -> readNamedPlace(line);
@@ -382,11 +391,24 @@ public final class JournalFile {
       if (root.has("world")) {
         journal.apply(readWorld(object(root, "world")));
       }
-      return new JournalRead.Loaded(
-          journal, integer(root, "event_count"), !root.has(VILLAGER_SIGHTINGS));
+      if (root.has(PORTAL_STARS)) {
+        list(root, PORTAL_STARS, JournalFile::readPortalStar).forEach(journal::apply);
+      }
+      return new JournalRead.Loaded(journal, integer(root, "event_count"), leftOut(root));
     } catch (JsonParseException exception) {
       return new JournalRead.Unreadable(exception.getMessage());
     }
+  }
+
+  private static Set<String> leftOut(JsonObject state) {
+    final Set<String> types = new HashSet<>();
+    if (!state.has(VILLAGER_SIGHTINGS)) {
+      types.addAll(Set.of(VILLAGER_SEEN, VILLAGER_GONE));
+    }
+    if (!state.has(PORTAL_STARS)) {
+      types.add(PORTAL_STAR);
+    }
+    return types;
   }
 
   private static <T> JsonArray arrayOf(List<T> values, Function<T, JsonObject> writer) {
@@ -454,6 +476,13 @@ public final class JournalFile {
     final var object = timed(trip);
     object.add("from", place(trip.from()));
     object.add("to", place(trip.to()));
+    return object;
+  }
+
+  private static JsonObject portalStar(PortalStar star) {
+    final JsonObject object = timed(star);
+    object.add("place", place(star.place()));
+    object.addProperty("starred", star.isStarred());
     return object;
   }
 
@@ -677,6 +706,14 @@ public final class JournalFile {
         instant(object, "time"),
         readPlace(object(object, "from")),
         readPlace(object(object, "to")));
+  }
+
+  private static PortalStar readPortalStar(JsonObject object) {
+    return new PortalStar(
+        instant(object, "time"),
+        readPlace(object(object, "place")),
+        optionalBoolean(object, "starred")
+            .orElseThrow(() -> new JsonParseException("starred is missing")));
   }
 
   private static ContainerContents readContainer(

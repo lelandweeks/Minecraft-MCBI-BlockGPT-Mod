@@ -4,9 +4,10 @@ import ai.mcbi.access.FeatureAccess;
 import ai.mcbi.account.AccountLink;
 import ai.mcbi.config.Config;
 import ai.mcbi.config.ConfigState;
-import ai.mcbi.guesses.ServerGuesses;
+import ai.mcbi.estimates.ServerEstimates;
 import ai.mcbi.journal.JournalRecorder;
 import ai.mcbi.journal.JournalStore;
+import ai.mcbi.pictures.PortalPictures;
 import ai.mcbi.port.ClientGameCalls;
 import ai.mcbi.structures.StructureNames;
 import ai.mcbi.sync.WorldSync;
@@ -136,5 +137,6 @@ public final class Settings {
       WorldSync sync,
       FeatureAccess access,
       StructureNames names,
-      ServerGuesses guesses) {}
+      ServerEstimates estimates,
+      PortalPictures pictures) {}
 }
