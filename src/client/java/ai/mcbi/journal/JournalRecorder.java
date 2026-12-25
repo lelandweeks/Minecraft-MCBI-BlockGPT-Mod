@@ -82,6 +82,7 @@ public final class JournalRecorder {
   private final VillagerScreens villagerScreens = new VillagerScreens();
   private final VillagerFollower villagerFollower = new VillagerFollower();
   private final PlacedContainers placedContainers = new PlacedContainers();
+  private final TripFollower tripFollower = new TripFollower();
   // Empty once the player is known to have put an item into it.
   private Optional<OpenContainer> openContainer = Optional.empty();
   // What killed trackedPlayer on a server, from the moment they die.
@@ -89,8 +90,6 @@ public final class JournalRecorder {
   private boolean isRecording;
   private boolean isJournalEnabled;
   private Optional<LocalPlayer> trackedPlayer = Optional.empty();
-  // The place a nether portal trip left from, until the new dimension has loaded.
-  private Optional<Place> tripStart = Optional.empty();
   private Optional<BlockClick> lastClick = Optional.empty();
   private Optional<Screen> watchedScreen = Optional.empty();
   private long lastCheckNanos = System.nanoTime();
@@ -208,6 +207,7 @@ public final class JournalRecorder {
         placedContainers.takeAll(level).forEach(store::record);
       }
       villagerFollower.takeAll(store.villagerPlaces()).forEach(store::record);
+      tripFollower.finish().ifPresent(store::record);
       recordRemainingTime();
       store.record(new SessionEnd(Instant.now(), pauseTimer.wholeSeconds()));
     }
@@ -227,11 +227,11 @@ public final class JournalRecorder {
     villagerScreens.forgetWorld();
     villagerFollower.forgetWorld();
     placedContainers.forgetWorld();
+    tripFollower.forgetWorld();
     openContainer = Optional.empty();
     deathSource = Optional.empty();
     trackedPlayer = Optional.empty();
     newChunks.clear();
-    tripStart = Optional.empty();
     respawnedFrom = Optional.empty();
     lastClick = Optional.empty();
     watchedScreen = Optional.empty();
@@ -273,11 +273,7 @@ public final class JournalRecorder {
     if (openContainer.isPresent() && openContainer.get().look(player)) {
       recordFilled(openContainer.get());
     }
-    if (tripStart.isPresent()) {
-      final Place tripEnd = place(player.level().dimension(), player.blockPosition());
-      store.record(new PortalTrip(Instant.now(), tripStart.get(), tripEnd));
-      tripStart = Optional.empty();
-    }
+    tripFollower.arrive(player).ifPresent(store::record);
     if (respawnedFrom.isPresent()) {
       respawnListener.accept(
           respawnedFrom.get(), place(player.level().dimension(), player.blockPosition()));
@@ -328,6 +324,7 @@ public final class JournalRecorder {
   }
 
   private void playerReplaced(LocalPlayer oldPlayer, LocalPlayer newPlayer) {
+    tripFollower.finish().ifPresent(store::record);
     if (oldPlayer.isDeadOrDying()) {
       // The server sends the death's place with the respawn, as it does for the recovery compass.
       respawnedFrom =
@@ -340,7 +337,7 @@ public final class JournalRecorder {
       return;
     }
     if (isNetherPortalTrip(oldPlayer, newPlayer)) {
-      tripStart = Optional.of(place(oldPlayer.level().dimension(), oldPlayer.blockPosition()));
+      tripFollower.leave(oldPlayer);
     }
   }
 
@@ -628,7 +625,7 @@ public final class JournalRecorder {
     }
   }
 
-  private static Place place(ResourceKey<Level> dimension, BlockPos pos) {
+  static Place place(ResourceKey<Level> dimension, BlockPos pos) {
     return new Place(id(dimension), pos.getX(), pos.getY(), pos.getZ());
   }
 

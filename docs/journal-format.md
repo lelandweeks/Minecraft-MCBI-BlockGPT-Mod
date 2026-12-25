@@ -182,13 +182,15 @@ server sent before the death, which can be an earlier hit, since a stronger hit 
 of another is not sent. Both are missing on a server that did not send the damage, and on every
 death on a server before version 6.
 
-A portal trip's `from` is the player's block position just before the trip, and `to` their block
-position once the new dimension has loaded. A trip is recorded when the player, standing in a
-nether portal, moves into or out of the Nether alive.
+A portal trip's `from` and `to` are the places of the portals the player left and arrived in. A
+portal's place is its middle: the lowest block in the middle of its connected portal blocks. When
+those blocks cannot be read, it is the player's block position in the portal instead, as in every trip
+that version 0.2.0 of the mod recorded. A trip is recorded when the player, standing in a nether
+portal, moves into or out of the Nether alive.
 
-A `portal_star` line's `place` is the position of the starred portal, and `starred` is `true` or
-`false`. The position can shift a block or two as the portal is used, so a star belongs to the nearest
-portal in its dimension that is within 3 blocks. With none, the line stays and no star shows. The
+A `portal_star` line's `place` is the starred portal's place, and `starred` is `true` or `false`. The
+place can differ by a block or two from one trip to another when the player's position stands in for
+the middle, so a star belongs to the nearest portal in its dimension that is within 3 blocks. With none, the line stays and no star shows. The
 newest line of a portal says whether it is starred, and of two with the same `time`, the later one in
 the log.
 
@@ -405,7 +407,7 @@ A file that is broken, or has another `schema_version`, counts as no items.
 `portal-pictures/` holds at most one picture for each nether portal, as a PNG of 288 by 162 pixels.
 It stays until the player removes it, and is never sent. A file is named
 `<dimension>.<x>.<y>.<z>.png`, such as `the_nether.13.70.-27.png`. The dimension is `overworld` or
-`the_nether`, and the position is the lowest block in the middle of the portal. The file's last change is
+`the_nether`, and the position is the portal's place, its middle. The file's last change is
 when the picture was taken. A file that cannot be read, or has another size, counts as no picture.
 
 ## Settings

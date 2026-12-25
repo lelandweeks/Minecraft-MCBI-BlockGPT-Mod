@@ -19,8 +19,8 @@ import java.util.stream.Collectors;
 // Works out the portals and their links from the recorded trips between the Overworld and the
 // Nether, and finds the portals that only have a picture.
 public final class PortalLinks {
-  // Chosen: a player stands anywhere in a portal, usually two blocks wide, so its trips start and
-  // end a block or two apart.
+  // Chosen: some trips have the player's position in place of the portal's middle, usually a block
+  // or two away.
   private static final int SAME_PORTAL_DISTANCE = 3;
 
   private static final Set<String> LINKED_DIMENSIONS =
