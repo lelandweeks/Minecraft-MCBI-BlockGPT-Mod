@@ -393,10 +393,10 @@ A file that is broken, or has another `schema_version`, counts as no items.
 
 ## Portal pictures
 
-`portal-pictures/` holds at most one picture for each nether portal the player went through, as a PNG
-of 288 by 162 pixels. It is never sent. A file is named
+`portal-pictures/` holds at most one picture for each nether portal, as a PNG of 288 by 162 pixels.
+It stays until the player removes it, and is never sent. A file is named
 `<dimension>.<x>.<y>.<z>.png`, such as `the_nether.13.70.-27.png`. The dimension is `overworld` or
-`the_nether`, and the position is where a `portal_trip` left or arrived. The file's last change is
+`the_nether`, and the position is the lowest block in the middle of the portal. The file's last change is
 when the picture was taken. A file that cannot be read, or has another size, counts as no picture.
 
 ## Settings

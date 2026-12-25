@@ -17,6 +17,11 @@ public record PortalBox(
         && isWithin(place.z(), minZ, maxZ);
   }
 
+  // The lowest block in the middle, where a player usually walks through.
+  public Place middle() {
+    return new Place(dimension, (minX + maxX) / 2, minY, (minZ + maxZ) / 2);
+  }
+
   private static boolean isWithin(int value, int min, int max) {
     return value >= min - REACH && value <= max + REACH;
   }

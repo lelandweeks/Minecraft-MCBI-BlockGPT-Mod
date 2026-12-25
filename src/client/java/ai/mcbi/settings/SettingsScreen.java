@@ -3,13 +3,13 @@ package ai.mcbi.settings;
 import ai.mcbi.answers.ChatComponents;
 import ai.mcbi.config.Config;
 import ai.mcbi.journal.Place;
+import ai.mcbi.pictures.SavedPicture;
 import ai.mcbi.port.ClientGameCalls;
 import ai.mcbi.port.TabBar;
 import ai.mcbi.port.TabPage;
 import ai.mcbi.portals.PortalPage;
 import ai.mcbi.portals.PortalRow;
 import ai.mcbi.yourworld.WorldPage;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -283,8 +283,6 @@ public final class SettingsScreen extends Screen {
     final SettingsColumn column =
         switch (state) {
           case TabState.World world -> new PageColumn(minecraft, size, PageText.of(world.page()));
-          case TabState.Portals portals when !portals.page().rows().isEmpty() ->
-              new PageColumn(minecraft, size, PageText.of(portals.page()));
           default -> new SettingsColumn(minecraft, size);
         };
     if (tab == ScreenTab.SETTINGS) {
@@ -330,19 +328,30 @@ public final class SettingsScreen extends Screen {
     for (PortalRow row : page.rows()) {
       final var line =
           new PortalRowLine(
-              font, new PortalRowLine.Shown(row, pictures(row, portals)), grid, columnWidth);
+              font,
+              new PortalRowLine.Shown(
+                  row, side(row.overworld(), portals, grid), side(row.nether(), portals, grid)),
+              grid,
+              columnWidth);
       column.addLine(line, line.height() + SPACE_BELOW_LINE);
     }
   }
 
-  private PortalRowLine.Pictures pictures(PortalRow row, TabState.Portals portals) {
-    return new PortalRowLine.Pictures(
-        new PortalPicture(font, textures, picture(portals, row.overworld())),
-        new PortalPicture(font, textures, picture(portals, row.nether())));
-  }
-
-  private static Optional<Path> picture(TabState.Portals portals, Place portal) {
-    return Optional.ofNullable(portals.pictures().get(portal));
+  private PortalSide.Shown side(Place portal, TabState.Portals portals, PortalGrid grid) {
+    final List<SavedPicture> pictures = portals.pictures().getOrDefault(portal, List.of());
+    final Optional<PortalPicture> picture =
+        grid.hasPictures()
+            ? Optional.of(
+                new PortalPicture(
+                    font, textures, pictures.stream().findFirst().map(SavedPicture::file)))
+            : Optional.empty();
+    return new PortalSide.Shown(
+        portal,
+        picture,
+        pictures.isEmpty()
+            ? Optional.empty()
+            : Optional.of(
+                () -> sources.pictures().remove(pictures, () -> load(ScreenTab.PORTALS))));
   }
 
   // The narrator reads it with the tab's name.

@@ -22,12 +22,13 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.BinaryOperator;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -129,25 +130,22 @@ final class TabLoader {
         findPictures(new PictureFolder(open.folder()), links));
   }
 
-  // The newest picture of each portal, by the position the links give the portal.
-  private static Map<Place, Path> findPictures(PictureFolder folder, PortalLinks links) {
-    final Map<Place, SavedPicture> newest = new HashMap<>();
+  // The pictures of each portal, newest first, by the position the links give the portal.
+  private static Map<Place, List<SavedPicture>> findPictures(
+      PictureFolder folder, PortalLinks links) {
+    final Map<Place, List<SavedPicture>> pictures = new HashMap<>();
     try {
-      for (SavedPicture picture : folder.list()) {
-        links
-            .portalAt(picture.position())
-            .ifPresent(portal ->
-                newest.merge(
-                    portal,
-                    picture,
-                    BinaryOperator.maxBy(Comparator.comparing(SavedPicture::takenAt))));
-      }
+      folder.list().stream()
+          .sorted(Comparator.comparing(SavedPicture::takenAt).reversed())
+          .forEach(picture ->
+              links
+                  .portalAt(picture.position())
+                  .ifPresent(portal ->
+                      pictures.computeIfAbsent(portal, key -> new ArrayList<>()).add(picture)));
     } catch (IOException exception) {
       Mcbi.LOGGER.warn("Could not list the portal pictures", exception);
     }
-    final Map<Place, Path> files = new HashMap<>();
-    newest.forEach((portal, picture) -> files.put(portal, picture.file()));
-    return files;
+    return pictures;
   }
 
   private static GameFacts gameFacts(ClientLevel level) {

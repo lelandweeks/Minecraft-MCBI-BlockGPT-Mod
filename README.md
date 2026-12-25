@@ -94,8 +94,9 @@ inside your game folder. It records:
   structures you find with `/locate structure`, on servers too
 - where and when you die, and what killed you. On a server, that is the last hit the server told the
   game about.
-- where you leave and arrive when you go through a nether portal, and a small picture of each of those
-  portals. A picture shows only the world, without your hand, chat or the rest of the interface.
+- where you leave and arrive when you go through a nether portal
+- a small picture of each nether portal you hold still in front of. It shows only the world, without
+  your hand, chat or the rest of the interface.
 - how long you spend in each chunk, not counting time paused in single-player
 - where you go: your position each time you are 8 blocks from the last one recorded, change
   dimension or teleport
@@ -289,9 +290,11 @@ favorite places. What it doesn't know is left out. Your ender chest is not shown
 
 Portals shows where each nether portal you used leads: both ways, or one way when coming back takes
 you to a different portal, and then where to build one of its own. In a window that is wide enough,
-it also shows a picture of each portal, or "No picture yet". The mod takes the picture in
-first person, as you walk up to a portal you go through, or when you look back at the one you came
-out of from 3 to 12 blocks away. It takes a new one at most once a day.
+it also shows a picture of each portal.
+
+To take a picture, look at a portal from 3 to 12 blocks away in first person and hold still for 3
+seconds. A line in the structure stack's corner tells you how. The portal keeps its picture until
+you press "Remove picture", and then you can take a new one.
 
 ![The Portals tab, listing where portals lead, with pictures of them](docs/screenshots/portals.png)
 

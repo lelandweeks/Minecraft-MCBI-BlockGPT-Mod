@@ -73,7 +73,8 @@ public final class McbiClient implements ClientModInitializer {
     final var recorder =
         new JournalRecorder(journal, items, gameFolder().resolve("journal"), config);
     recorder.register();
-    new PortalPictures(journal, config).register(recorder);
+    final var pictures = new PortalPictures(journal, config);
+    pictures.register();
     final var droppedItems = new DroppedItems(config);
     droppedItems.register();
     final var itemsTimers = new ItemsTimerLines(config, access, droppedItems);
@@ -98,7 +99,7 @@ public final class McbiClient implements ClientModInitializer {
     final var settings =
         new Settings(
             new Settings.Sources(
-                config, journal, recorder, account, sync, access, names, estimates),
+                config, journal, recorder, account, sync, access, names, estimates, pictures),
             keys);
     settings.register();
     final var worldAnswers =
@@ -130,7 +131,7 @@ public final class McbiClient implements ClientModInitializer {
         .register();
     new StructureStack(
             new StructureStack.Sources(
-                config, names, access, estimates, List.of(itemsTimers::lines)),
+                config, names, access, estimates, List.of(itemsTimers::lines, pictures::lines)),
             keys)
         .register();
   }
