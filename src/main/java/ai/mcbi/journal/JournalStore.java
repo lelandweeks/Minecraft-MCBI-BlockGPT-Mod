@@ -53,6 +53,8 @@ public final class JournalStore {
   private final List<JournalListener> listeners = new ArrayList<>();
   private final ScheduledThreadPoolExecutor thread;
   // Written on the journal thread, read on the client thread.
+  private volatile Optional<Path> openFolder = Optional.empty();
+  // Written on the journal thread, read on the client thread.
   private volatile List<List<Place>> containerPlaces = List.of();
   // Written on the journal thread, read on the client thread.
   private volatile Map<String, LastPlace> villagerPlaces = Map.of();
@@ -116,6 +118,12 @@ public final class JournalStore {
             listeners.forEach(listener -> listener.opened(world.journalFolder(), opened)));
       }
     });
+  }
+
+  // Writes the first line of a journal that does not exist yet, and leaves the open one open. reply
+  // runs on the journal thread, with false when the journal could not be written.
+  public void create(WorldToOpen world, Consumer<Boolean> reply) {
+    onJournalThread(() -> reply.accept(hasCreated(world)));
   }
 
   public void close() {
@@ -195,6 +203,11 @@ public final class JournalStore {
       return Optional.empty();
     }
     return reader.sessions(thisDevice);
+  }
+
+  // The open journal's folder.
+  public Optional<Path> openFolder() {
+    return openFolder;
   }
 
   // As Journal.containerPlaces for the open journal, empty while none is open.
@@ -285,9 +298,50 @@ public final class JournalStore {
     scheduleWrite();
   }
 
+  private boolean hasCreated(WorldToOpen world) {
+    final Optional<WorldRecord> record = worldRecord(world);
+    if (record.isEmpty()) {
+      return false;
+    }
+    final Path folder = world.journalFolder();
+    try {
+      Files.createDirectories(folder.getParent());
+      Files.createDirectory(folder);
+    } catch (IOException exception) {
+      Mcbi.LOGGER.warn("Could not create the journal {}: {}", folder, exception.toString());
+      return false;
+    }
+    final Path log = folder.resolve(EVENTS_FILE);
+    try {
+      Files.writeString(
+          log, JournalFile.eventLine(record.get(), items.current()) + (char) LINE_BREAK);
+      return true;
+    } catch (IOException exception) {
+      Mcbi.LOGGER.warn("Could not create the journal {}: {}", folder, exception.toString());
+      deleteUnfinished(log);
+      deleteUnfinished(folder);
+      return false;
+    }
+  }
+
+  // A folder left behind would be the one opened next time.
+  private static void deleteUnfinished(Path path) {
+    try {
+      Files.deleteIfExists(path);
+    } catch (IOException exception) {
+      Mcbi.LOGGER.warn("Could not delete {}: {}", path, exception.toString());
+    }
+  }
+
   // Runs before any other event of the visit, so the world's record comes before every line this
   // computer writes. Empty when the world could not be given an id.
   private Optional<WorldRecord> recordWorld(WorldToOpen world) {
+    final Optional<WorldRecord> record = worldRecord(world);
+    record.ifPresent(this::recordNow);
+    return record;
+  }
+
+  private Optional<WorldRecord> worldRecord(WorldToOpen world) {
     final Optional<String> deviceId = readDeviceId();
     final Optional<String> worldId = worldIds.worldId(world.source());
     if (deviceId.isEmpty() || worldId.isEmpty()) {
@@ -296,9 +350,7 @@ public final class JournalStore {
     final WorldInfo info =
         new WorldInfo(
             worldId.get(), kind(world.source()), world.name(), world.gameVersion(), seed(world));
-    final var changed = new WorldRecord(Instant.now(), deviceId.get(), info);
-    recordNow(changed);
-    return Optional.of(changed);
+    return Optional.of(new WorldRecord(Instant.now(), deviceId.get(), info));
   }
 
   // The sync does not count ender chest lines from 0.2.0, so the latest one is added to the end of
@@ -373,6 +425,7 @@ public final class JournalStore {
     switch (JournalFile.read(state, lines, items)) {
       case JournalRead.Loaded loaded -> {
         open = Optional.of(new OpenJournal(folder, loaded.journal()));
+        openFolder = Optional.of(folder);
         containerPlaces = loaded.journal().containerPlaces();
         villagerPlaces = loaded.journal().lastPlaces();
         eventCount = lines.size();
@@ -432,6 +485,7 @@ public final class JournalStore {
       listeners.forEach(JournalListener::closed);
     }
     open = Optional.empty();
+    openFolder = Optional.empty();
     containerPlaces = List.of();
     villagerPlaces = Map.of();
     closedStatus = new JournalStatus.NotOpen();

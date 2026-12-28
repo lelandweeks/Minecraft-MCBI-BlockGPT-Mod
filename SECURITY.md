@@ -32,7 +32,8 @@ check it yourself. The [README](README.md#what-the-mod-sends) lists every detail
 ## What someone with your sign-in file could do
 
 - They could ask BlockGPT questions as you, unlink the mod, and add to, download or delete a stored
-  world if they know its ID. A server world's ID is the server's address.
+  world if they know its ID. A server world's ID is the server's address, with a number
+  after it, such as `#2`, once you start a new history there.
 - They could not sign in to mcbi.ai, Discord or Google as you.
 - To stop them, press Unlink on your mcbi.ai account page.
 

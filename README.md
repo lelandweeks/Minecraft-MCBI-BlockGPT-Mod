@@ -114,6 +114,13 @@ saved for the world you are in, and where.
 To pause world history, type `/mcbi settings`, set "World history" to Paused and press Done. You keep
 everything already saved, and nothing new is added until you turn it back on.
 
+### When a server starts a new map
+
+On a server or Realm, type `/mcbi settings` and press "Start new" next to "Start a new history". You
+get an empty history for the new map. Your old history is kept, but you can't switch back to it. If you
+play there on another computer too, press "Start new" on that one as well, so both add to the same
+new history.
+
 ## World answers
 
 Ask about your world in your own words, as in the questions [above](#ask-a-question). mcbi.ai gets
@@ -203,7 +210,8 @@ world you play in:
 
 - the world's name, its Minecraft version, whether it is single-player, a server or a Realm, and in
   single-player its seed
-- an id for the world: a random one kept in the save folder, the server's address, or the Realm's id
+- an id for the world: a random one kept in the save folder, or the server's address or the Realm's id,
+  with a number after it once you start a new history
 - a random id for your computer
 - each chunk loaded around you, with its biomes, and the time you spent in it
 - your position over time, one point each time you are 8 blocks from the last, change dimension or
@@ -245,8 +253,8 @@ sending it again.
 Type `/mcbi settings`, pick a key for "Open the MCBI BlockGPT settings" in Key Binds, or press Configure
 in [Mod Menu](https://modrinth.com/mod/modmenu) if you have it.
 
-Press Done to save your changes. Cancel and Escape discard them. Signing in or out and deleting your
-history from mcbi.ai work right away, without Done.
+Press Done to save your changes. Cancel and Escape discard them. Signing in or out, starting a new
+history and deleting your history from mcbi.ai work right away, without Done.
 
 ![The settings screen, signed in, with "Sync history with mcbi.ai" on](docs/screenshots/settings.png)
 

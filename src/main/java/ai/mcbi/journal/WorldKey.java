@@ -15,16 +15,20 @@ public record WorldKey(String folderName) {
   private static final char[] HEX_DIGITS = "0123456789ABCDEF".toCharArray();
 
   // Host names ignore case, so play.example.com and Play.Example.com share a journal.
-  public static WorldKey forServer(String address) {
-    return new WorldKey(SERVER_PREFIX + encode(serverId(address)));
+  public static WorldKey forServer(String address, int historyNumber) {
+    return new WorldKey(SERVER_PREFIX + encode(serverId(address, historyNumber)));
   }
 
-  public static String serverId(String address) {
-    return address.strip().toLowerCase(Locale.ROOT);
+  public static String serverId(String address, int historyNumber) {
+    return HistoryNumber.addToId(address.strip().toLowerCase(Locale.ROOT), historyNumber);
   }
 
-  public static WorldKey forRealm(long id) {
-    return new WorldKey(REALM_PREFIX + id);
+  public static WorldKey forRealm(long id, int historyNumber) {
+    return new WorldKey(REALM_PREFIX + encode(realmId(id, historyNumber)));
+  }
+
+  public static String realmId(long id, int historyNumber) {
+    return HistoryNumber.addToId(Long.toString(id), historyNumber);
   }
 
   private static String encode(String name) {

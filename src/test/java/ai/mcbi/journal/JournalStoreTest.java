@@ -1,6 +1,7 @@
 package ai.mcbi.journal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
@@ -73,6 +74,47 @@ class JournalStoreTest {
         types(folder.resolve("journal")));
   }
 
+  @Test
+  void aNewJournalIsWrittenWhileTheOpenOneStaysOpen(@TempDir Path folder) throws Exception {
+    final Path first = folder.resolve("first");
+    final Path second = folder.resolve("second");
+    final var store = openStore(folder, first);
+
+    assertTrue(create(store, second));
+
+    assertEquals(Optional.of(first), store.openFolder());
+    assertEquals(List.of("world"), types(second));
+    store.shutdown();
+  }
+
+  @Test
+  void aJournalThatCannotBeWrittenLeavesEverythingAsItWas(@TempDir Path folder) throws Exception {
+    final Path first = folder.resolve("first");
+    final Path second = folder.resolve("second");
+    Files.writeString(second, "a file where the folder should be");
+    final var store = openStore(folder, first);
+
+    assertFalse(create(store, second));
+
+    assertEquals(Optional.of(first), store.openFolder());
+    assertEquals("a file where the folder should be", Files.readString(second));
+    store.shutdown();
+  }
+
+  private static JournalStore openStore(Path folder, Path journal) {
+    final var store =
+        new JournalStore(
+            new CurrentItemVersions(), new WorldIds(folder.resolve(WorldIds.COMPUTER_FILE)));
+    store.open(world(journal));
+    return store;
+  }
+
+  private static boolean create(JournalStore store, Path journal) throws Exception {
+    final var created = new CompletableFuture<Boolean>();
+    store.create(world(journal), created::complete);
+    return created.get();
+  }
+
   private static ContainerContents contents(Place place) {
     return new ContainerContents(Instant.now(), List.of(place), "minecraft:chest", List.of());
   }
@@ -84,7 +126,8 @@ class JournalStoreTest {
   }
 
   private static WorldToOpen world(Path folder) {
-    return new WorldToOpen(folder, new WorldSource.Realm(1), "Our Realm", "26.4");
+    return new WorldToOpen(
+        folder, new WorldSource.Realm(1, HistoryNumber.FIRST), "Our Realm", "26.4");
   }
 
   private static final class CurrentItemVersions implements ItemVersions {

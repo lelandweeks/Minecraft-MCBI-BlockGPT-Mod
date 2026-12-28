@@ -51,8 +51,10 @@ public final class WorldIds {
   // Empty when the id could not be read or saved; the reason is logged.
   public Optional<String> worldId(WorldSource source) {
     return switch (source) {
-      case WorldSource.Server server -> Optional.of(WorldKey.serverId(server.address()));
-      case WorldSource.Realm realm -> Optional.of(Long.toString(realm.id()));
+      case WorldSource.Server server ->
+          Optional.of(WorldKey.serverId(server.address(), server.historyNumber()));
+      case WorldSource.Realm realm ->
+          Optional.of(WorldKey.realmId(realm.id(), realm.historyNumber()));
       case WorldSource.Save save -> saveId(save.folder().toAbsolutePath().normalize());
     };
   }

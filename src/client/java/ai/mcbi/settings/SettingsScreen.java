@@ -100,7 +100,7 @@ public final class SettingsScreen extends Screen {
     tabBar.orElseThrow().widget().selectTab(tab.ordinal(), false);
   }
 
-  // After the player signed in or out, which can change what the tabs may show.
+  // After the player signed in or out or started a new history, which changes what the tabs show.
   void reload() {
     states.clear();
     load(shownTab);

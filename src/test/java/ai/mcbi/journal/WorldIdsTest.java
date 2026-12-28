@@ -102,8 +102,9 @@ class WorldIdsTest {
 
     assertEquals(
         Optional.of("play.example.com:25566"),
-        ids.worldId(new WorldSource.Server(" Play.Example.com:25566")));
-    assertEquals(Optional.of("8123456"), ids.worldId(new WorldSource.Realm(8123456)));
+        ids.worldId(new WorldSource.Server(" Play.Example.com:25566", HistoryNumber.FIRST)));
+    assertEquals(
+        Optional.of("8123456"), ids.worldId(new WorldSource.Realm(8123456, HistoryNumber.FIRST)));
   }
 
   private WorldIds computer(String name) {

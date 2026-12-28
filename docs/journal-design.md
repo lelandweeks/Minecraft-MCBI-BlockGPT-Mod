@@ -49,6 +49,7 @@ Favorite places are worked out from the time in each chunk when asked for, and a
 | `JournalFile` | Reads and writes the lines of `events.jsonl` and `state.json`. |
 | `WorldFinder` | Finds which world, server or Realm the player joined. |
 | `WorldKey` | Names the folder of a server or Realm. All worlds behind one server address share a journal. |
+| `HistoryNumber` | Tells the histories of one server or Realm apart, and which one is in use. |
 | `WorldIds` | Keeps this computer's id and the ids of single-player worlds. |
 | `VillagerScreens`, `TradeOffers` | Match a trade screen to its villager and read its offers. |
 | `VillagerFollower`, `MissingVillagers` | Follow the villagers with recorded trades and tell which are gone. |

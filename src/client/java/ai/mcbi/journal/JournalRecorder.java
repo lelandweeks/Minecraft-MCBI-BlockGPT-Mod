@@ -14,6 +14,7 @@ import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -137,6 +138,34 @@ public final class JournalRecorder {
     return worldFinder.find(Minecraft.getInstance()).map(WorldToOpen::journalFolder);
   }
 
+  // Leaves the open history of the server or Realm the player is on as it is, and starts an empty
+  // one. reply runs on the client thread, with false when the new one could not be written and the
+  // old one stays open. Client thread only.
+  public void startNewHistory(Consumer<Boolean> reply) {
+    final Minecraft minecraft = Minecraft.getInstance();
+    worldFinder
+        .findNewHistory(minecraft)
+        .ifPresent(world ->
+            store.create(
+                world,
+                isCreated ->
+                    minecraft.execute(() -> {
+                      if (isCreated) {
+                        openNewHistory(minecraft, world);
+                      }
+                      // After the new history has opened.
+                      store.run(() -> minecraft.execute(() -> reply.accept(isCreated)));
+                    })));
+  }
+
+  private void openNewHistory(Minecraft minecraft, WorldToOpen world) {
+    // The player can have left meanwhile. The new history then opens when they come back.
+    if (isRecording && worldFinder.find(minecraft).equals(Optional.of(world))) {
+      join(minecraft);
+      recordHeldChunks(minecraft);
+    }
+  }
+
   // How long the game was paused in the session being played. Client thread only.
   public int pausedSeconds() {
     return pauseTimer.wholeSeconds();
@@ -178,7 +207,7 @@ public final class JournalRecorder {
     }
   }
 
-  // Chunks the client loaded while the journal was off do not load again, so each one it still
+  // Chunks the client loaded before the journal opened do not load again, so each one it still
   // holds is recorded as if it had just loaded.
   private void recordHeldChunks(Minecraft minecraft) {
     final ClientLevel level = minecraft.level;

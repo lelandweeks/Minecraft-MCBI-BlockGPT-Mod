@@ -1,7 +1,7 @@
 # World history format
 
 World history is called the journal in the mod's code, folders and files. The mod keeps one folder per
-world. This page describes schema version 6.
+world, and one more for each [new history](#new-histories) of a server or Realm. This page describes schema version 6.
 
 ## Folders
 
@@ -14,6 +14,24 @@ world. This page describes schema version 6.
 In folder names, letters, digits, `.`, `_` and `-` are kept as they are. Every other character is
 written as `%` and two hex digits for each of its UTF-8 bytes, so `play.example.com:25566`
 becomes `server_play.example.com%3A25566`.
+
+### New histories
+
+A server or Realm can start a new map and keep its address, so the player can start a new history
+there. The first history has the folder above and the `world_id` under
+[World identity](#world-identity). The next one's `world_id` has `#2` after it, then `#3` and so on,
+and its folder is named from that id:
+
+| History | `world_id` | Folder |
+| --- | --- | --- |
+| First of a server | `play.example.com:25566` | `server_play.example.com%3A25566` |
+| Second of a server | `play.example.com:25566#2` | `server_play.example.com%3A25566%232` |
+| Second of a Realm | `8123456#2` | `realm_8123456%232` |
+
+The history in use is the one with the highest number whose folder exists. Nothing else stores which
+one it is. The `name` in its `world` line has the number too, as in `CommunityCraft (2)`.
+
+### Files
 
 Each folder holds two files, [`place_names.json`](#place-names) once names were asked for,
 [`sync.json`](#sync) once the world was synced, [`dropped_items.json`](#dropped-items) while the
@@ -64,7 +82,7 @@ Every line has these fields, followed by the fields of its type:
 
 | Type | Fields | Written when |
 | --- | --- | --- |
-| `chunk_loaded` | `dimension`, `x`, `z`, `biomes` | The client loads a chunk for the first time: every chunk within render distance, not only those the player enters. When world history is turned on in a world, every chunk the client already holds counts as loaded then. |
+| `chunk_loaded` | `dimension`, `x`, `z`, `biomes` | The client loads a chunk for the first time: every chunk within render distance, not only those the player enters. When world history is turned on in a world, or a new history is started, every chunk the client already holds counts as loaded then. |
 | `structure_seen` | `id`, `dimension`, `start_chunk`, `box`, and `has_ship` on an End City | A structure's piece first reaches a chunk the client loaded, or an End City recorded without `has_ship` has a piece in a chunk the client loads. Single-player only. |
 | `structure_located` | `id`, `dimension`, `x`, `z`, `source` | The game names a structure and gives its position. No line is written when one with the same `id`, `dimension`, `x` and `z` is recorded. |
 | `death` | `place`, `cause` and `killer` | The player dies. |
@@ -78,8 +96,8 @@ Every line has these fields, followed by the fields of its type:
 | `world` | `world_id`, `name`, `kind`, `game_version`, `seed` in single-player, and `device_id` | The world is opened and one of these differs from the last `world` line. |
 | `trail` | `place` | The player joins the world, is 8 blocks or more in a straight line from the last `trail` line's place, changes dimension, or is moved by the server, as in a teleport. |
 | `favorite_place` | `dimension`, `x`, `z`, `name`, `kind` | BlockGPT names a favorite place. `x` and `z` are the chunk the place had the most time in. |
-| `session_start` | | The mod opens the world history: the player joins the world, or turns world history on in it. |
-| `session_end` | `paused_seconds` | The mod closes the world history: the player leaves the world, closes the game or turns world history off. |
+| `session_start` | | The mod opens the world history: the player joins the world, turns world history on in it, or starts a new history. |
+| `session_end` | `paused_seconds` | The mod closes the world history: the player leaves the world, closes the game, turns world history off or starts a new history. |
 | `villager_trades` | `villager_id`, `profession`, `level`, `place`, `offers` | The player opens a villager's trade screen, every time. |
 | `villager_seen` | `villager_id`, `place` | A villager with recorded trades stops being loaded, or the player leaves, and it is 16 blocks or more from its last place. Also when one recorded as gone is seen again. |
 | `villager_gone` | `villager_id` | A villager with recorded trades dies while loaded, or is not there: for 5 seconds the player is within 16 blocks of its last place, the chunks around it are loaded and the villager is not. |
@@ -147,7 +165,7 @@ Fields, and `filled_containers`, a list of places.
 | trade item | object | `id`, an item id, and `count`. |
 | `chunk_seconds` | list of chunk time | In a `chunk_time` line, the chunks the player spent time in since the last such line. In the state, the totals. |
 | `world_id` | string | Which world this is. See [World identity](#world-identity). |
-| `name` on a `world` line | string | The world's name in the world list, or the server's or Realm's in the server list. |
+| `name` on a `world` line | string | The world's name in the world list, or the server's or Realm's in the server list, with the number of its [history](#new-histories) from the second on. |
 | `kind` on a `world` line | string | `single_player`, `server` or `realm`. |
 | `game_version` | string | The game's version, such as `26.4.1`. |
 | `seed` | string | The world's seed, a whole number written as text, since a JSON number cannot hold every seed exactly. |
@@ -222,8 +240,8 @@ villager turned into a zombie villager is gone, and the one it is cured into has
 | World | `world_id` |
 | --- | --- |
 | Single-player | A random id in `mcbi/world.json` inside the save folder, so it moves with the save |
-| Server | The server's address as it is saved in the server list, lowercased |
-| Realm | The Realm's id |
+| Server | The server's address as it is saved in the server list, lowercased, and `#` and a number from its second [history](#new-histories) on |
+| Realm | The Realm's id, and `#` and a number from its second [history](#new-histories) on |
 
 `mcbi/world.json` holds `schema_version`, `1`, and `world_id`. `mcbi/computer.json` in the game
 folder holds:

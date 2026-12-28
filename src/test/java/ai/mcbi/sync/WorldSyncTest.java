@@ -21,6 +21,7 @@ import ai.mcbi.journal.ContainerPlaced;
 import ai.mcbi.journal.Death;
 import ai.mcbi.journal.DeviceEvent;
 import ai.mcbi.journal.EnderChestContents;
+import ai.mcbi.journal.HistoryNumber;
 import ai.mcbi.journal.ItemVersions;
 import ai.mcbi.journal.JournalEvent;
 import ai.mcbi.journal.JournalFile;
@@ -271,6 +272,28 @@ class WorldSyncTest {
 
     assertEquals(1, visit(LINKED, true, List.of(death()), UNKNOWN_WORLD, confirmed(2)).size());
     assertEquals(List.of(), visit(LINKED, true, List.of(death()), UNKNOWN_WORLD, confirmed(2)));
+  }
+
+  @Test
+  void aNewHistorySyncsWhenTheOldOneWasDeleted() throws Exception {
+    visit(LINKED, true, List.of(death()), UNKNOWN_WORLD, confirmed(1));
+    visit(LINKED, true, List.of(), UNKNOWN_WORLD);
+
+    try (var server = new RecordingServer(UNKNOWN_WORLD, confirmed(1))) {
+      final var game = new Game(server, LINKED, true);
+      game.store.open(world());
+      game.store.open(history("journal-2", 2));
+      game.waitForSync();
+      game.store.record(death());
+      game.quit();
+
+      final List<String> requests = server.requests();
+      assertEquals(2, requests.size(), requests.toString());
+      assertTrue(requests.getFirst().contains("/play.example.com%3A25566%232/memory"));
+      final JsonObject body = body(requests.getLast());
+      assertEquals("play.example.com:25566#2", body.get("world_key").getAsString());
+      assertEquals(List.of("death"), types(body));
+    }
   }
 
   @Test
@@ -588,9 +611,13 @@ class WorldSyncTest {
   }
 
   private WorldToOpen world() {
+    return history("journal", HistoryNumber.FIRST);
+  }
+
+  private WorldToOpen history(String folderName, int number) {
     return new WorldToOpen(
-        folder.resolve("journal"),
-        new WorldSource.Server("play.example.com:25566"),
+        folder.resolve(folderName),
+        new WorldSource.Server("play.example.com:25566", number),
         "Example",
         "26.4.1");
   }

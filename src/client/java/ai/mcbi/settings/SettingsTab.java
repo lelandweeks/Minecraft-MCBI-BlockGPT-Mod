@@ -8,7 +8,6 @@ import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -32,18 +31,20 @@ final class SettingsTab {
   // The mouse wheel scrolls half of it for each step.
   static final int SCROLL_STEP_HEIGHT = ROW_MIN_HEIGHT + SPACE_BETWEEN_ROWS;
 
-  private final Screen screen;
+  private final SettingsScreen screen;
   private final SettingsDraft draft;
   private final ConfigState config;
   private final AccountLink account;
+  private final NewHistoryRow newHistory;
   private final StoredWorldRow storedWorld;
   private final ServerEstimates estimates;
 
-  SettingsTab(Screen screen, SettingsDraft draft, Settings.Sources sources) {
+  SettingsTab(SettingsScreen screen, SettingsDraft draft, Settings.Sources sources) {
     this.screen = screen;
     this.draft = draft;
     this.config = sources.config();
     this.account = sources.account();
+    this.newHistory = new NewHistoryRow(sources.recorder(), sources.store());
     this.storedWorld = new StoredWorldRow(sources.sync(), sources.account());
     this.estimates = sources.estimates();
   }
@@ -54,11 +55,19 @@ final class SettingsTab {
       addHeading(column, font, section, new HeadingSize(columnWidth, spaceAboveHeading));
       spaceAboveHeading = SPACE_ABOVE_HEADING;
       for (SettingRow row : section.rows()) {
-        if (!(row instanceof SettingRow.StoredWorld) || storedWorld.isShown()) {
+        if (isShown(row)) {
           addRow(column, font, row, columnWidth);
         }
       }
     }
+  }
+
+  private boolean isShown(SettingRow row) {
+    return switch (row) {
+      case SettingRow.NewHistory history -> newHistory.isShown();
+      case SettingRow.StoredWorld world -> storedWorld.isShown();
+      default -> true;
+    };
   }
 
   private boolean isLinked() {
@@ -102,6 +111,7 @@ final class SettingsTab {
               ? Component.translatable(serverValue.offDescriptionKey())
               : valueDescription(serverValue.value());
       case SettingRow.Keys keys -> Component.translatable(keys.descriptionKey());
+      case SettingRow.NewHistory history -> Component.translatable(history.descriptionKey());
       case SettingRow.StoredWorld world ->
           storedWorld.description(config.current().isWorldHistoryOn());
       case SettingRow.Account accountRow ->
@@ -137,6 +147,9 @@ final class SettingsTab {
                       ClientGameCalls.setScreen(
                           Optional.of(
                               new KeyBindsScreen(screen, Minecraft.getInstance().options))));
+          case SettingRow.NewHistory history ->
+              new ButtonAction(
+                  Component.translatable(history.buttonKey()), button -> newHistory.press(screen));
           case SettingRow.StoredWorld world ->
               new ButtonAction(storedWorld.buttonText(), button -> storedWorld.press(screen));
           case SettingRow.Account accountRow -> accountAction(accountRow);
