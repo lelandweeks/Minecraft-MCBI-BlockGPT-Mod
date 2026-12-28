@@ -72,13 +72,13 @@ Signing in sends your operating system (Windows, macOS or Linux) and the random 
 computer. From then on, the id goes wherever your sign-in does, so your account page on mcbi.ai can
 tell your computers apart.
 
-While you are signed in with "Back up your worlds to mcbi.ai" on, the mod also sends your
-[world history](#back-up-your-worlds-to-mcbiai). It is on once you sign in, unless you turn it off
+While you are signed in with "Sync history with mcbi.ai" on, the mod also sends your
+[world history](#sync-history-with-mcbiai). It is on once you sign in, unless you turn it off
 when you approve the sign-in or in the settings.
 
 Your ender chest is part of that history. What is in other containers is not stored on mcbi.ai. Naming
 your favorite places sends how many containers each place has and the most common items in them, for
-that request only. See [Back up your worlds to mcbi.ai](#back-up-your-worlds-to-mcbiai). The mod never
+that request only. See [Sync history with mcbi.ai](#sync-history-with-mcbiai). The mod never
 sends your player name, your items' custom names, or the enchantments on items you carry or keep in
 other containers.
 
@@ -111,7 +111,7 @@ inside your game folder. It holds:
 
 A question you ask sends what your ender chest held. The pictures of portals never leave your
 computer. The rest of world history stays there too, unless you are signed in with
-[Back up your worlds to mcbi.ai](#back-up-your-worlds-to-mcbiai) on. Type `/mcbi memory` to see what
+[Sync history with mcbi.ai](#sync-history-with-mcbiai) on. Type `/mcbi history` to see what
 it holds for the world you are in and where its folder is.
 
 To pause world history, open the settings with `/mcbi settings`, set "World history" to Paused and
@@ -163,7 +163,7 @@ parts of the world you have been near with the mod installed.
   dimension. Containers in world history count, and those you placed even before you open them.
   On a server or Realm, only those you placed or put an item into count. A chunk counts once you
   have spent 10 minutes in it, and chunks that touch form one place. While you are signed in with
-  [Back up your worlds to mcbi.ai](#back-up-your-worlds-to-mcbiai) on, a place can also show a name
+  [Sync history with mcbi.ai](#sync-history-with-mcbiai) on, a place can also show a name
   and a kind that BlockGPT suggested, such as "Main base (base)".
 
 Type the word alone. With more words after it, or with capital letters, it is a question for
@@ -207,18 +207,18 @@ The stack sends nothing to mcbi.ai, to the server or anywhere else.
 ## MCBI account
 
 When you are signed in, you see whole answers in chat, and
-"[Back up your worlds to mcbi.ai](#back-up-your-worlds-to-mcbiai)" is on unless you turn it off.
+"[Sync history with mcbi.ai](#sync-history-with-mcbiai)" is on unless you turn it off.
 BlockGPT questions and world history never need an account.
 
 - `/mcbi signin` shows a code and a link. Approve the code on mcbi.ai to sign in.
-- `/mcbi signout` signs you out and turns "Back up your worlds to mcbi.ai" off. Worlds already
-  stored on mcbi.ai stay until you delete them.
+- `/mcbi signout` signs you out and turns "Sync history with mcbi.ai" off. History
+  already on mcbi.ai stays until you delete it.
 
 The settings have a button for both. The mod keeps your sign-in in the `.mcbi` folder in your home
 folder, outside Minecraft, and sends it only to mcbi.ai. Do not share that folder: anyone who has
 your sign-in can use the mod as you. If you shared it, press Unlink on your mcbi.ai account page.
 
-## Back up your worlds to mcbi.ai
+## Sync history with mcbi.ai
 
 While you are signed in, this switch in the settings keeps your world history on mcbi.ai. It is on
 once you sign in, unless you turn it off when you approve the sign-in. Your world history follows you
@@ -248,11 +248,11 @@ world. What does not arrive is sent again later. The other containers world hist
 them are yours and what is in them are not stored on mcbi.ai. Neither are the pictures of your
 portals: they never leave your computer.
 
-What the backup includes can change without notice. The current list is at https://mcbi.ai/privacy.
+What is synced can change without notice. The current list is at https://mcbi.ai/privacy.
 
 When you open a world, the mod downloads what your other computers added there and adds it to the
-world history on this computer. Answers about your world, and the
-Your world and Portals tabs, then use all of them.
+world history on this computer. Answers about your world, and the World history and Portals tabs,
+then use all of them.
 
 When one of your favorite places has no name, the mod also asks BlockGPT to name them, at most once
 a day for each world. It looks for such a place when you open a world, every 10 minutes while you
@@ -263,8 +263,9 @@ put an item into count. For a container you placed and have not opened, only its
 mcbi.ai does not keep these.
 
 Turning the switch off, or signing out, stops all of this at once. What is already on mcbi.ai stays
-until you delete it. "Delete this world from mcbi.ai" in the settings deletes the world you are in
-from mcbi.ai for every computer. "Sync again" starts sending it again.
+until you delete it. "Delete this history from mcbi.ai" in the settings deletes the history of the
+world you are in from mcbi.ai, for every computer. Your Minecraft world stays. "Sync again" starts
+sending it again.
 
 ## Settings
 
@@ -273,11 +274,11 @@ to open the mod's screen. With [Mod Menu](https://modrinth.com/mod/modmenu) inst
 Configure button opens it too; the mod works without Mod Menu. It has three tabs. Settings holds
 every setting the mod has:
 
-- Your world: "World history" is On or Paused. "Show where you died" turns the
+- History: "World history" is On or Paused. "Show where you died" turns the
   line after you respawn and the timer for your items on or off. While you are signed in,
-  [Back up your worlds to mcbi.ai](#back-up-your-worlds-to-mcbiai) is below it. Inside a world,
-  while you are signed in and world history is on, it also says whether the world is synced, with
-  "Delete this world from mcbi.ai".
+  [Sync history with mcbi.ai](#sync-history-with-mcbiai) is below it. Inside a world,
+  while you are signed in and world history is on, it also says whether the world's history is
+  synced, with "Delete this history from mcbi.ai".
 - Structure stack: "Show the stack", "Show on servers" and "Corner".
 - Controls: "Keys" opens the game's Key Binds screen.
 - Account: "MCBI account" signs you in or out at once, without Done.
@@ -285,13 +286,13 @@ every setting the mod has:
 Done saves your changes and applies them at once, on any tab. Cancel and Escape
 change nothing. "Turn on world history", which the other tabs show while it is paused, saves at once.
 
-![The settings screen, signed in, with "Back up your worlds to mcbi.ai" on](docs/screenshots/settings.png)
+![The settings screen, signed in, with "Sync history with mcbi.ai" on](docs/screenshots/settings.png)
 
-Your world shows what world history holds about the world you are in: how far you explored and how
+The World history tab shows what it holds about the world you are in: how far you explored and how
 long you played in each dimension, what your containers hold, what you found, how you died and your
 favorite places. What it doesn't know is left out. Your ender chest is not shown or counted.
 
-![The Your world tab, with chunks, time, storage, structures, deaths and favorite places](docs/screenshots/your-world.png)
+![The World history tab, with chunks, time, storage, structures, deaths and favorite places](docs/screenshots/your-world.png)
 
 Portals shows where each nether portal you used leads: both ways, or one way when coming back takes
 you to a different portal, and then where to build one of its own. The star on a row

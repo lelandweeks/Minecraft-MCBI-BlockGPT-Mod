@@ -34,7 +34,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.storage.LevelData;
 
-// Works out what the Your world and Portals tabs show. Client thread only; the replies come on it
+// Works out what the World history and Portals tabs show. Client thread only; the replies come on
+// it
 // too.
 final class TabLoader {
   // The game's ClientLevel starts with this spawn, in the player's own dimension.

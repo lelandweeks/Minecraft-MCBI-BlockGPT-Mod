@@ -306,7 +306,7 @@ The format changes between game versions, and `data_version` says which one wrot
 upgrades items from an older data version through the game's data fixer, and keeps items from a
 newer one as they are.
 
-A sent item is everything mcbi.ai is sent about an item in the ender chest, in the backup and with a
+A sent item is everything mcbi.ai is sent about an item in the ender chest, in the sync and with a
 question:
 
 | Field | Type | Meaning |
@@ -341,8 +341,8 @@ id, so a place in any other dimension is sent only while the player is in that d
 ## Sync
 
 `sync.json` in a world history folder holds how far the world is synced with mcbi.ai. It is not part of the
-world history. The mod writes it only while "Back up your worlds to mcbi.ai" is on, or when the player
-deletes the world from mcbi.ai.
+world history. The mod writes it only while "Sync history with mcbi.ai" is on, or when the player
+deletes the world's history from mcbi.ai.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -423,7 +423,7 @@ write it, replacing edits made by hand while the game runs.
 | `structure_stack_corner` | string | `lower_left` | The screen corner the structure stack is drawn in: `lower_left`, `lower_right`, `upper_left` or `upper_right`. "Corner" on the settings screen. |
 | `structure_stack_shown` | boolean | `true` | Whether the structure stack is shown. "Show the stack" on the settings screen. The toggle key also changes it. |
 | `structure_stack_shown_on_servers` | boolean | `false` | Whether the structure stack also shows on servers, where its lines are estimates. "Show on servers" on the settings screen. A server can turn the stack off whatever this says. |
-| `world_history` | boolean | `false` | Whether the mod syncs world history with mcbi.ai and asks it to name favorite places. "Back up your worlds to mcbi.ai" on the settings screen, shown only while signed in. Signing in sets it to what the player chose when approving the code. Signing out sets it to `false`, and so does starting the game signed out. |
+| `world_history` | boolean | `false` | Whether the mod syncs world history with mcbi.ai and asks it to name favorite places. "Sync history with mcbi.ai" on the settings screen, shown only while signed in. Signing in sets it to what the player chose when approving the code. Signing out sets it to `false`, and so does starting the game signed out. |
 | `death_line_shown` | boolean | `true` | Whether a line in chat says where the player died after they respawn, and in single-player a timer counts down the time their items have left, while the mod keeps world history. "Show where you died" on the settings screen. |
 
 The mod writes the file with the defaults when it is missing. A missing setting takes its default.

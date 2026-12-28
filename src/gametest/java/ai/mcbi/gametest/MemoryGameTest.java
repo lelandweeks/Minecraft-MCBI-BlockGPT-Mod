@@ -5,7 +5,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 
-// Shows the world memory counts with /mcbi memory and /mcbi journal.
+// Shows the world history counts with /mcbi history.
 public final class MemoryGameTest implements FabricClientGameTest {
   // Chosen: twice the 5 s after which JournalStore writes what it has recorded.
   private static final int ALL_WRITTEN_TICKS = 2 * 5 * 20;
@@ -24,9 +24,7 @@ public final class MemoryGameTest implements FabricClientGameTest {
           List.of(
               PlayerText.of("mcbi.journal.counts", chunks, 1, 0, 0, 0, 0),
               PlayerText.of("mcbi.journal.folder", log.folder()));
-      player.type("/mcbi memory");
-      player.waitForChat(expected);
-      player.type("/mcbi journal");
+      player.type("/mcbi history");
       player.waitForChat(expected);
       player.takeScreenshot("memory");
     }

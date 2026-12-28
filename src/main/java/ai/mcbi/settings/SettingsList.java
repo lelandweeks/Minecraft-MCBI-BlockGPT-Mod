@@ -20,7 +20,7 @@ public final class SettingsList {
           config -> onOrOff(config.isDeathLineShown()),
           config -> config.withDeathLineShown(!config.isDeathLineShown()));
 
-  private static final SettingRow BACK_UP_YOUR_WORLDS =
+  private static final SettingRow SYNC_HISTORY =
       new SettingRow.Value(
           "mcbi.settings.world_history",
           Optional.empty(),
@@ -75,11 +75,11 @@ public final class SettingsList {
 
   public static final List<SettingSection> LINKED =
       List.of(
-          yourWorld(
+          history(
               List.of(
                   WORLD_HISTORY,
                   SHOW_WHERE_YOU_DIED,
-                  BACK_UP_YOUR_WORLDS,
+                  SYNC_HISTORY,
                   new SettingRow.StoredWorld("mcbi.settings.stored_world"))),
           STRUCTURE_STACK,
           CONTROLS,
@@ -87,15 +87,12 @@ public final class SettingsList {
 
   public static final List<SettingSection> NOT_LINKED =
       List.of(
-          yourWorld(List.of(WORLD_HISTORY, SHOW_WHERE_YOU_DIED)),
-          STRUCTURE_STACK,
-          CONTROLS,
-          ACCOUNT);
+          history(List.of(WORLD_HISTORY, SHOW_WHERE_YOU_DIED)), STRUCTURE_STACK, CONTROLS, ACCOUNT);
 
   private SettingsList() {}
 
-  private static SettingSection yourWorld(List<SettingRow> rows) {
-    return new SettingSection("mcbi.settings.your_world", rows);
+  private static SettingSection history(List<SettingRow> rows) {
+    return new SettingSection("mcbi.settings.history", rows);
   }
 
   private static String onOrOff(boolean isOn) {

@@ -8,7 +8,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 
-// Opens the Your world and Portals tabs from the title screen, then in a new world with world
+// Opens the World history and Portals tabs from the title screen, then in a new world with world
 // history paused, and turns it on from the tab. A setting changed meanwhile stays unsaved.
 public final class WorldTabsGameTest implements FabricClientGameTest {
   // The size of the design's pictures.

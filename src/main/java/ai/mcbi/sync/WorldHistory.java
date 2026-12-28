@@ -6,7 +6,7 @@ import ai.mcbi.config.ConfigState;
 import java.util.Optional;
 import java.util.function.Consumer;
 
-// The one check for everything "Back up your worlds to mcbi.ai" allows: sending and fetching world
+// The one check for everything "Sync history with mcbi.ai" allows: sending and fetching world
 // memory and naming favorite places. Client thread only.
 public final class WorldHistory {
   private final AccountState account;

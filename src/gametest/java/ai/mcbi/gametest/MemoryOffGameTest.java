@@ -14,7 +14,7 @@ public final class MemoryOffGameTest implements FabricClientGameTest {
     try (TestSingleplayerContext world = context.worldBuilder().create()) {
       final var player = new TestPlayer(context, world.getServer());
       SettingsPage.change(context, player, WORLD_HISTORY, "mcbi.settings.on");
-      player.type("/mcbi memory");
+      player.type("/mcbi history");
       player.waitForChat(List.of(PlayerText.of("mcbi.journal.off")));
       player.takeScreenshot("memory-off");
       SettingsPage.change(context, player, WORLD_HISTORY, "mcbi.settings.paused");

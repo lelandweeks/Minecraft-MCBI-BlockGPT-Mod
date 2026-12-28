@@ -36,7 +36,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
-// Works out what the Your world tab shows from world memory.
+// Works out what the World history tab shows from world memory.
 public final class YourWorld {
   // The mod's texts are English only, so the month's name is too.
   private static final DateTimeFormatter DAY =

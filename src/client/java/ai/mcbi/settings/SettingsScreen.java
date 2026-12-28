@@ -30,7 +30,8 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
-// The mod's screen: the Settings, Your world and Portals tabs. Sizes are in GUI units, the game's
+// The mod's screen: the Settings, World history and Portals tabs. Sizes are in GUI units, the
+// game's
 // scaled pixels.
 public final class SettingsScreen extends Screen {
   // The sizes and spaces below are the designs'.

@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 import net.minecraft.network.chat.Component;
 
-// What the Your world or the Portals tab shows.
+// What the World history or the Portals tab shows.
 sealed interface TabState {
   record Loading() implements TabState {}
 
