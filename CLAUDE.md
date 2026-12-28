@@ -13,10 +13,10 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - A question about the player's own world is answered on their computer from world history: the least and most explored directions, the nearest recorded biome, villager trades, a recap of a session, and where portals lead. mcbi.ai answers the question with a world action, and the mod looks it up.
 - World history follows each villager whose trades the player opened: where it was last seen, and whether it is gone.
 - The mod's screen has three tabs: Settings, World history and Portals. The last two show what world history holds about the open world, worked out on the journal thread when the tab opens. A question can open a tab.
-- The mod takes a small picture of a nether portal that has none when the player looks at it from 3 to 12 blocks away and holds still for 3 seconds. A line in the structure stack's corner says how. The Portals tab shows the pictures, and a button there removes one. A mixin takes the picture before the game draws the hand and its interface.
-- In single-player, a line in chat says when the game made the nether portal the player arrives at. A mixin tells, and nothing is stored or sent.
+- The mod takes a small picture of a nether portal that has none when the player looks at it from 3 to 12 blocks away and holds still for 3 seconds. The structure stack's corner shows "Look at the portal", "Step back from the portal" or "Hold still 3". The Portals tab shows the pictures, and a button there removes one. A mixin takes the picture before the game draws the hand and its interface.
+- In single-player, chat shows "The game made a new portal here." when the game creates a portal for the player's trip. A mixin detects it, and nothing is stored or sent.
 - A star on a row of the Portals tab keeps the row at the top. It is part of world history and is synced.
-- After a respawn, a line in chat says where the player died, and in single-player how long their items have left. There a line above the structure stack counts that time down for each of the last deaths, with a compass that points at the items, and shows with the stack hidden too. The time is kept with the world. One setting turns off both.
+- After a respawn, chat shows where the player died, and in single-player how long until their items despawn. In single-player, a timer above the structure stack counts that down for each of the last deaths, with a compass that points at the items, and shows with the stack hidden too. The time is kept with the world. One setting turns off both.
 - "Sync history with mcbi.ai" sends the journal's world history to mcbi.ai and fetches it back, for a player who is signed in. It is on once they sign in, unless they turn it off.
 - A stack in the lower-left corner of the screen lists every structure whose pieces touch the player's current chunk: one line per structure, the game's icon and the structure's name, no distances. In single-player it reads the structure data from the game running on the player's computer, never from the seed. On a server it estimates them from the blocks in the chunk, only while "Show on servers" is on. That setting is off by default, and a server can turn the stack off. Estimates never go into world history, an answer or a request. See `docs/structure-estimates.md`. It moves up or hides while chat is open. A key turns it on or off, and its corner can be changed in the config.
 
@@ -66,6 +66,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 ## Player-visible text
 - Every message the player can see is a key in `assets/mcbi/lang/en_us.json`, never a string in code.
 - Sentence case. Plain words. No "please", no exclamation marks, no "successfully".
+- Say what the player gets or should do, in words players use: "You dropped your stuff. It despawns in 4 min 59 s." Do not explain how the mod works. The same goes for the README and pull request descriptions.
 - Every failure shows the player a short message that says what happened and what to do: rate limited, daily limit reached, busy, offline, timed out. Never a stack trace or a raw error string. Log the details at warn.
 - A failed startup request or sync with mcbi.ai is logged at warn and shows the player nothing.
 
