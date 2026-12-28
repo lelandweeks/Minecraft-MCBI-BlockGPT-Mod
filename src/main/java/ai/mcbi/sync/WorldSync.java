@@ -47,6 +47,7 @@ public final class WorldSync implements JournalListener {
   private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
   // Written on the sync thread, read on any.
   private volatile SyncStatus status = SyncStatus.NO_WORLD;
+  private volatile Optional<Path> syncedWorld = Optional.empty();
 
   // Everything below is read and written on the sync thread only.
   private Optional<OpenWorld> world = Optional.empty();
@@ -91,6 +92,12 @@ public final class WorldSync implements JournalListener {
   // Any thread.
   public SyncStatus status() {
     return status;
+  }
+
+  // The journal folder of the open world while mcbi.ai and this computer hold the same of it, which
+  // is never so for a world deleted from mcbi.ai. Any thread.
+  public Optional<Path> syncedWorld() {
+    return syncedWorld;
   }
 
   // listener runs on the sync thread after each change of status.
@@ -383,6 +390,8 @@ public final class WorldSync implements JournalListener {
   private void changeStatus(SyncStatus changed) {
     if (status != changed) {
       status = changed;
+      syncedWorld =
+          changed == SyncStatus.SYNCED ? world.map(open -> open.folder) : Optional.empty();
       listeners.forEach(Runnable::run);
     }
   }

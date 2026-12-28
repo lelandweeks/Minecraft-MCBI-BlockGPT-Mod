@@ -327,16 +327,16 @@ Sent items are never upgraded or read as items in the game's format.
 
 A `favorite_place` line holds a name BlockGPT suggested. `place_names.json` holds `schema_version`,
 `1`, and `last_request`, the time the mod last asked mcbi.ai to name places in this world, whether
-or not an answer came. The mod asks at most once a day. A missing or broken file means it never
-asked.
+or not an answer came. The mod asks when a favorite place has no name: it looks once the world is
+synced after it opens, every 10 minutes while it is played, and when the player lists their places.
+It asks at most once a day. A missing or broken file means it never asked.
 
 A `name` is 1 to 24 letters, digits, spaces, hyphens and apostrophes, and not only spaces. A `kind` is one of `base`,
 `mine`, `farm`, `storage`, `village`, `portal`, `outpost` and `other`.
 
 The game tells the client the type of only the dimension the player is in. The Overworld, the Nether
 and the End have types with their own ids. mcbi.ai is sent a place's dimension type and never its
-id, so a place in any other dimension is sent only when the player lists their places from inside
-that dimension. Once it has a name, the name shows from anywhere.
+id, so a place in any other dimension is sent only while the player is in that dimension. Once it has a name, the name shows from anywhere.
 
 ## Sync
 

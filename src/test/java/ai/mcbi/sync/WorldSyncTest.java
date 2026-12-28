@@ -274,6 +274,15 @@ class WorldSyncTest {
   }
 
   @Test
+  void aWorldIsSyncedUntilItIsDeletedOnTheSite() throws Exception {
+    visit(LINKED, true, List.of(death()), UNKNOWN_WORLD, confirmed(1));
+
+    assertEquals(
+        Optional.of(folder.resolve("journal")), syncedWorld(page("c.1", "other-computer")));
+    assertEquals(Optional.empty(), syncedWorld(UNKNOWN_WORLD));
+  }
+
+  @Test
   void anotherAccountGetsTheWholeWorld() throws Exception {
     visit(LINKED, true, List.of(death()), UNKNOWN_WORLD, confirmed(1));
 
@@ -528,6 +537,17 @@ class WorldSyncTest {
     final Optional<EnderChestContents> enderChest = game.store.enderChest().get();
     game.quit();
     return enderChest;
+  }
+
+  private Optional<Path> syncedWorld(String... answers) throws Exception {
+    try (var server = new RecordingServer(answers)) {
+      final var game = new Game(server, LINKED, true);
+      game.store.open(world());
+      game.waitForSync();
+      final Optional<Path> synced = game.sync.syncedWorld();
+      game.quit();
+      return synced;
+    }
   }
 
   private static SyncScope scope(Game game) throws Exception {

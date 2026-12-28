@@ -251,11 +251,13 @@ When you open a world, the mod downloads what your other computers added there a
 world history on this computer. Answers about your world, and the
 Your world and Portals tabs, then use all of them.
 
-When you list your favorite places, at most once a day for each world, the mod also asks BlockGPT to
-name them. It sends each place's dimension, the time you spent there, how many containers of each
-kind stand there, the 20 most common items in them with their counts, its biomes and its kinds of
-structure. On a server or Realm, only containers you placed or put an item into count. For a
-container you placed and have not opened, only its kind is sent. mcbi.ai does not keep these.
+When one of your favorite places has no name, the mod also asks BlockGPT to name them, at most once
+a day for each world. It looks for such a place when you open a world, every 10 minutes while you
+play, and when you list your favorite places. It sends each place's dimension, the time you spent
+there, how many containers of each kind stand there, the 20 most common items in them with their
+counts, its biomes and its kinds of structure. On a server or Realm, only containers you placed or
+put an item into count. For a container you placed and have not opened, only its kind is sent.
+mcbi.ai does not keep these.
 
 Turning the switch off, or signing out, stops all of this at once. What is already on mcbi.ai stays
 until you delete it. "Delete this world from mcbi.ai" in the settings deletes the world you are in

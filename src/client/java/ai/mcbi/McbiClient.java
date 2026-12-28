@@ -94,6 +94,7 @@ public final class McbiClient implements ClientModInitializer {
     final var placeNaming =
         new PlaceNaming(
             new PlaceNaming.Services(journal, history, sync, accountClient, account, names));
+    placeNaming.register();
     final var estimates = new ServerEstimates(config);
     estimates.register();
     final var settings =
