@@ -55,7 +55,7 @@ public final class McbiClient implements ClientModInitializer {
     final Path configPath = configFolder.resolve(ConfigFile.NAME);
     final var config = new ConfigState(configPath, ConfigFile.load(configPath));
     // Read before the journal's thread gets worldIds, so the two threads never use it at once.
-    final var worldIds = new WorldIds(gameFolder().resolve(WorldIds.COMPUTER_FILE));
+    final var worldIds = new WorldIds(FabricLoader.getInstance().getGameDir());
     final Path homeFolder = Path.of(System.getProperty("user.home"));
     final Optional<Path> accountPath =
         worldIds.deviceId().map(deviceId -> AccountFile.path(homeFolder, deviceId));

@@ -22,7 +22,6 @@ import java.util.Optional;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
-import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
@@ -48,8 +47,8 @@ public final class PortalPictures {
   private final PictureSaver saver;
   private final PictureCount count = new PictureCount();
 
-  // The connection of the world below, which is empty until its journal has been read.
-  private Optional<ClientPacketListener> connection = Optional.empty();
+  // The journal folder of the world below, which is empty until its journal has been read.
+  private Optional<Path> openFolder = Optional.empty();
   private Optional<World> world = Optional.empty();
   private List<PortalBox> nearby = List.of();
   private Vec3 lastPosition = Vec3.ZERO;
@@ -71,7 +70,6 @@ public final class PortalPictures {
     this.saver = new PictureSaver(store);
   }
 
-  // After the recorder has registered, so that it opens a world's journal before this reads it.
   public void register() {
     ClientTickEvents.END_CLIENT_TICK.register(this::tick);
     PlayerMovedByServer.EVENT.register(this::movedByServer);
@@ -105,11 +103,10 @@ public final class PortalPictures {
 
   private void tick(Minecraft minecraft) {
     clearRequest(minecraft);
-    final Optional<ClientPacketListener> current =
-        Optional.ofNullable(minecraft.getConnection())
-            .filter(open -> config.current().isJournalEnabled());
-    if (!current.equals(connection)) {
-      connection = current;
+    final Optional<Path> current =
+        store.openFolder().filter(open -> config.current().isJournalEnabled());
+    if (!current.equals(openFolder)) {
+      openFolder = current;
       changeWorld(minecraft);
     }
     if (world.isEmpty() || !canTake(minecraft) || !isDrawn(minecraft)) {
@@ -144,17 +141,19 @@ public final class PortalPictures {
     world = Optional.empty();
     nearby = List.of();
     taken = Optional.empty();
-    connection.ifPresent(joined ->
-        store.read(
-            open -> {
-              final World read = read(open);
-              minecraft.execute(() -> {
-                if (connection.equals(Optional.of(joined))) {
-                  world = Optional.of(read);
-                }
-              });
-            },
-            closed -> {}));
+    if (openFolder.isEmpty()) {
+      return;
+    }
+    store.read(
+        open -> {
+          final World read = read(open);
+          minecraft.execute(() -> {
+            if (openFolder.equals(Optional.of(read.folder()))) {
+              world = Optional.of(read);
+            }
+          });
+        },
+        closed -> {});
   }
 
   // Journal thread. A damaged file counts as no picture.

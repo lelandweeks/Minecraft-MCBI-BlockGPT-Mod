@@ -3,6 +3,7 @@ package ai.mcbi.account;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import ai.mcbi.journal.WorldIds;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -79,6 +80,31 @@ class StartupAccountTest {
 
     assertFalse(Files.exists(oldPath));
     assertFalse(Files.exists(path));
+  }
+
+  @Test
+  void aCopiedGameFolderIsSignedOutAndTheOriginalStaysSignedIn() throws IOException {
+    final Path original = home.resolve("original");
+    final Path copy = home.resolve("copy");
+    AccountFile.save(accountPath(original), NEW_ACCOUNT);
+    Files.createDirectories(copy.resolve(WorldIds.COMPUTER_FILE).getParent());
+    Files.copy(original.resolve(WorldIds.COMPUTER_FILE), copy.resolve(WorldIds.COMPUTER_FILE));
+
+    assertEquals(SavedAccount.NONE, StartupAccount.load(Optional.of(accountPath(copy)), oldPath));
+    assertEquals(NEW_ACCOUNT, StartupAccount.load(Optional.of(accountPath(original)), oldPath));
+  }
+
+  @Test
+  void aRenamedGameFolderStaysSignedIn() throws IOException {
+    final Path original = home.resolve("original");
+    AccountFile.save(accountPath(original), NEW_ACCOUNT);
+    final Path renamed = Files.move(original, home.resolve("renamed"));
+
+    assertEquals(NEW_ACCOUNT, StartupAccount.load(Optional.of(accountPath(renamed)), oldPath));
+  }
+
+  private Path accountPath(Path gameFolder) {
+    return AccountFile.path(home, new WorldIds(gameFolder).deviceId().orElseThrow());
   }
 
   private SavedAccount load() {

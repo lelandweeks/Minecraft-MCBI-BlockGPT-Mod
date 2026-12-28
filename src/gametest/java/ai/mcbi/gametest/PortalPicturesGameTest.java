@@ -157,7 +157,7 @@ public final class PortalPicturesGameTest implements FabricClientGameTest {
   }
 
   // Two blocks wide and three high, from the block given to the east.
-  private static void buildPortal(TestPlayer player, BlockPos block) {
+  static void buildPortal(TestPlayer player, BlockPos block) {
     fill(player, "overworld", block.offset(-1, -1, 0), block.offset(2, 3, 0), "obsidian");
     fill(player, "overworld", block, block.offset(1, 2, 0), "nether_portal[axis=x]");
   }
@@ -184,7 +184,7 @@ public final class PortalPicturesGameTest implements FabricClientGameTest {
                 block));
   }
 
-  private static void lookAt(ClientGameTestContext context, BlockPos block) {
+  static void lookAt(ClientGameTestContext context, BlockPos block) {
     context.runOnClient(
         client -> client.player.lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(block)));
   }
@@ -319,7 +319,7 @@ public final class PortalPicturesGameTest implements FabricClientGameTest {
     }
   }
 
-  private static void waitForPictures(ClientGameTestContext context, Path folder, int count) {
+  static void waitForPictures(ClientGameTestContext context, Path folder, int count) {
     try {
       context.waitFor(client -> countPictures(folder) == count, PICTURE_TICKS);
     } catch (AssertionError error) {

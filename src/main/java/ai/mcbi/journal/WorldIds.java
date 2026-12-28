@@ -22,7 +22,8 @@ import java.util.regex.Pattern;
 // describes; change both together. Client thread until a JournalStore has it, then journal thread
 // only.
 public final class WorldIds {
-  public static final String COMPUTER_FILE = "computer.json";
+  // Inside the game folder.
+  public static final Path COMPUTER_FILE = Path.of("mcbi", "computer.json");
 
   // Inside a world's save folder.
   public static final Path WORLD_FILE = Path.of("mcbi", "world.json");
@@ -30,12 +31,14 @@ public final class WorldIds {
   private static final int SCHEMA_VERSION = 1;
   private static final Pattern ID = Pattern.compile("[0-9a-f-]{36}");
 
+  private final Path gameFolder;
   private final Path computerFile;
   // Empty until first read.
   private Optional<Computer> computer = Optional.empty();
 
-  public WorldIds(Path computerFile) {
-    this.computerFile = computerFile;
+  public WorldIds(Path gameFolder) {
+    this.gameFolder = gameFolder.toAbsolutePath().normalize();
+    this.computerFile = this.gameFolder.resolve(COMPUTER_FILE);
   }
 
   // Empty when the id could not be read or saved; the reason is logged.
@@ -51,8 +54,10 @@ public final class WorldIds {
   // Empty when the id could not be read or saved; the reason is logged.
   public Optional<String> worldId(WorldSource source) {
     return switch (source) {
-      case WorldSource.Server server -> Optional.of(WorldKey.serverId(server.address()));
-      case WorldSource.Realm realm -> Optional.of(Long.toString(realm.id()));
+      case WorldSource.Server server ->
+          Optional.of(WorldKey.serverId(server.address(), server.historyNumber()));
+      case WorldSource.Realm realm ->
+          Optional.of(WorldKey.realmId(realm.id(), realm.historyNumber()));
       case WorldSource.Save save -> saveId(save.folder().toAbsolutePath().normalize());
     };
   }
@@ -102,13 +107,51 @@ public final class WorldIds {
   private Computer computer() throws IOException {
     if (computer.isEmpty()) {
       final Optional<Computer> read = readComputer();
-      if (read.isPresent()) {
-        computer = read;
+      if (read.isEmpty() || isCopy(read.get())) {
+        // The worlds stay, so that a world copied with the game folder is known as a copy.
+        saveComputer(
+            new Computer(
+                UUID.randomUUID().toString(),
+                Optional.of(gameFolder),
+                read.map(Computer::saves).orElse(Map.of())));
       } else {
-        saveComputer(new Computer(UUID.randomUUID().toString(), Map.of()));
+        computer = read;
+        keepGameFolder(read.get());
       }
     }
     return computer.orElseThrow();
+  }
+
+  // The file was made in another game folder, and that folder still holds the same id. When it no
+  // longer does, the game folder was moved.
+  private boolean isCopy(Computer read) {
+    if (read.gameFolder().isEmpty()) {
+      return false;
+    }
+    final Path original = read.gameFolder().get();
+    final Path originalFile = original.resolve(COMPUTER_FILE);
+    try {
+      return Files.exists(originalFile)
+          && parseObject(Files.readString(originalFile))
+              .flatMap(root -> id(root, "device_id"))
+              .equals(Optional.of(read.deviceId()))
+          && !Files.isSameFile(original, gameFolder);
+    } catch (IOException exception) {
+      Mcbi.LOGGER.warn("Could not read {}: {}", originalFile, exception.toString());
+      return false;
+    }
+  }
+
+  // The id is known already, so it is used also when the file cannot be written.
+  private void keepGameFolder(Computer read) {
+    if (read.gameFolder().equals(Optional.of(gameFolder))) {
+      return;
+    }
+    try {
+      saveComputer(new Computer(read.deviceId(), Optional.of(gameFolder), read.saves()));
+    } catch (IOException exception) {
+      warn(exception);
+    }
   }
 
   private Optional<Computer> readComputer() throws IOException {
@@ -141,7 +184,9 @@ public final class WorldIds {
       }
       saves.put(id.get(), folder.get());
     }
-    return Optional.of(new Computer(deviceId.get(), saves));
+    // Missing in a file from version 0.2.0.
+    final Optional<Path> gameFolder = stringField(root, "game_folder").flatMap(WorldIds::path);
+    return Optional.of(new Computer(deviceId.get(), gameFolder, saves));
   }
 
   private void saveComputer(Computer changed) throws IOException {
@@ -157,6 +202,7 @@ public final class WorldIds {
     final var root = new JsonObject();
     root.addProperty("schema_version", SCHEMA_VERSION);
     root.addProperty("device_id", changed.deviceId());
+    changed.gameFolder().ifPresent(folder -> root.addProperty("game_folder", folder.toString()));
     root.add("worlds", worlds);
     write(computerFile, root);
     computer = Optional.of(changed);
@@ -184,8 +230,9 @@ public final class WorldIds {
         "Could not read or save the ids of this computer and its worlds: {}", exception.toString());
   }
 
-  // saves holds the save folder each world was last opened in, by world id.
-  private record Computer(String deviceId, Map<String, Path> saves) {
+  // gameFolder is the one the id was last used in. saves holds the save folder each world was last
+  // opened in, by world id.
+  private record Computer(String deviceId, Optional<Path> gameFolder, Map<String, Path> saves) {
     Computer {
       saves = Map.copyOf(saves);
     }
@@ -193,7 +240,7 @@ public final class WorldIds {
     Computer withSave(String id, Path folder) {
       final Map<String, Path> changed = new LinkedHashMap<>(saves);
       changed.put(id, folder);
-      return new Computer(deviceId, changed);
+      return new Computer(deviceId, gameFolder, changed);
     }
   }
 }

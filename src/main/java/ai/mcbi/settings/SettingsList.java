@@ -27,6 +27,12 @@ public final class SettingsList {
           config -> onOrOff(config.isWorldHistoryOn()),
           config -> config.withWorldHistoryOn(!config.isWorldHistoryOn()));
 
+  private static final SettingRow NEW_HISTORY =
+      new SettingRow.NewHistory(
+          "mcbi.settings.new_history",
+          "mcbi.settings.new_history.description",
+          "mcbi.settings.new_history.start");
+
   private static final SettingSection STRUCTURE_STACK =
       new SettingSection(
           "mcbi.settings.structure_stack",
@@ -80,6 +86,7 @@ public final class SettingsList {
                   WORLD_HISTORY,
                   SHOW_WHERE_YOU_DIED,
                   SYNC_HISTORY,
+                  NEW_HISTORY,
                   new SettingRow.StoredWorld("mcbi.settings.stored_world"))),
           STRUCTURE_STACK,
           CONTROLS,
@@ -87,7 +94,10 @@ public final class SettingsList {
 
   public static final List<SettingSection> NOT_LINKED =
       List.of(
-          history(List.of(WORLD_HISTORY, SHOW_WHERE_YOU_DIED)), STRUCTURE_STACK, CONTROLS, ACCOUNT);
+          history(List.of(WORLD_HISTORY, SHOW_WHERE_YOU_DIED, NEW_HISTORY)),
+          STRUCTURE_STACK,
+          CONTROLS,
+          ACCOUNT);
 
   private SettingsList() {}
 

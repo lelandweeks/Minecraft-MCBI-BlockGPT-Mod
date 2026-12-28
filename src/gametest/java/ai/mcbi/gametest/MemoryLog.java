@@ -18,7 +18,7 @@ import java.util.stream.Collectors;
 import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
-// A single-player world's events.jsonl, described in docs/journal-format.md.
+// A world's events.jsonl, described in docs/journal-format.md.
 record MemoryLog(Path folder) {
   // Chosen: four times the 5 s after which JournalStore writes what it has recorded.
   private static final int WRITE_TIMEOUT_TICKS = 4 * 5 * 20;
@@ -40,16 +40,18 @@ record MemoryLog(Path folder) {
 
   // Whole lines only: the mod may be writing the last one.
   List<JsonObject> lines() {
+    final String text = text();
+    return text.substring(0, text.lastIndexOf('\n') + 1)
+        .lines()
+        .map(line -> JsonParser.parseString(line).getAsJsonObject())
+        .toList();
+  }
+
+  // Empty before the mod has written anything.
+  String text() {
     final Path log = folder.resolve(JournalStore.EVENTS_FILE);
-    if (Files.notExists(log)) {
-      return List.of();
-    }
     try {
-      final String text = Files.readString(log);
-      return text.substring(0, text.lastIndexOf('\n') + 1)
-          .lines()
-          .map(line -> JsonParser.parseString(line).getAsJsonObject())
-          .toList();
+      return Files.exists(log) ? Files.readString(log) : "";
     } catch (IOException exception) {
       throw new UncheckedIOException("Could not read the world memory", exception);
     }

@@ -30,7 +30,8 @@
 			"ai.mcbi.gametest.BackupGameTest",
 			"ai.mcbi.gametest.PlaceNamesGameTest",
 			"ai.mcbi.gametest.SignOutGameTest",
-			"ai.mcbi.gametest.ServerGameTest"
+			"ai.mcbi.gametest.ServerGameTest",
+			"ai.mcbi.gametest.NewHistoryGameTest"
 		]
 	},
 	"mixins": [

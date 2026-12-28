@@ -21,6 +21,7 @@ import ai.mcbi.journal.ContainerPlaced;
 import ai.mcbi.journal.Death;
 import ai.mcbi.journal.DeviceEvent;
 import ai.mcbi.journal.EnderChestContents;
+import ai.mcbi.journal.HistoryNumber;
 import ai.mcbi.journal.ItemVersions;
 import ai.mcbi.journal.JournalEvent;
 import ai.mcbi.journal.JournalFile;
@@ -274,6 +275,28 @@ class WorldSyncTest {
   }
 
   @Test
+  void aNewHistorySyncsWhenTheOldOneWasDeleted() throws Exception {
+    visit(LINKED, true, List.of(death()), UNKNOWN_WORLD, confirmed(1));
+    visit(LINKED, true, List.of(), UNKNOWN_WORLD);
+
+    try (var server = new RecordingServer(UNKNOWN_WORLD, confirmed(1))) {
+      final var game = new Game(server, LINKED, true);
+      game.store.open(world());
+      game.store.open(history("journal-2", 2));
+      game.waitForSync();
+      game.store.record(death());
+      game.quit();
+
+      final List<String> requests = server.requests();
+      assertEquals(2, requests.size(), requests.toString());
+      assertTrue(requests.getFirst().contains("/play.example.com%3A25566%232/memory"));
+      final JsonObject body = body(requests.getLast());
+      assertEquals("play.example.com:25566#2", body.get("world_key").getAsString());
+      assertEquals(List.of("death"), types(body));
+    }
+  }
+
+  @Test
   void aWorldIsSyncedUntilItIsDeletedOnTheSite() throws Exception {
     visit(LINKED, true, List.of(death()), UNKNOWN_WORLD, confirmed(1));
 
@@ -351,6 +374,18 @@ class WorldSyncTest {
       assertEquals(List.of("death"), types(body));
       assertFalse(body.getAsJsonArray("events").get(0).getAsJsonObject().has("device_id"));
     }
+  }
+
+  @Test
+  void aCopiedGameFolderDoesNotSendTheLinesItInheritedAgain() throws Exception {
+    visit(LINKED, true, List.of(death()), UNKNOWN_WORLD, confirmed(1));
+    // As in a copied game folder, whose journals name the original's id.
+    Files.delete(folder.resolve(WorldIds.COMPUTER_FILE));
+
+    final List<String> requests =
+        visit(LINKED, true, List.of(new TrailPoint(TIME, HOME)), UNKNOWN_WORLD, confirmed(1));
+
+    assertEquals(List.of("trail"), types(body(requests.getLast())));
   }
 
   @Test
@@ -580,7 +615,7 @@ class WorldSyncTest {
   }
 
   private String thisDevice() {
-    return new WorldIds(folder.resolve(WorldIds.COMPUTER_FILE)).deviceId().orElseThrow();
+    return new WorldIds(folder).deviceId().orElseThrow();
   }
 
   private List<String> logLines() throws IOException {
@@ -588,9 +623,13 @@ class WorldSyncTest {
   }
 
   private WorldToOpen world() {
+    return history("journal", HistoryNumber.FIRST);
+  }
+
+  private WorldToOpen history(String folderName, int number) {
     return new WorldToOpen(
-        folder.resolve("journal"),
-        new WorldSource.Server("play.example.com:25566"),
+        folder.resolve(folderName),
+        new WorldSource.Server("play.example.com:25566", number),
         "Example",
         "26.4.1");
   }
@@ -634,7 +673,7 @@ class WorldSyncTest {
 
   // One run of the game, wired as McbiClient wires it.
   private final class Game {
-    private final WorldIds worldIds = new WorldIds(folder.resolve(WorldIds.COMPUTER_FILE));
+    private final WorldIds worldIds = new WorldIds(folder);
     private final JournalStore store = new JournalStore(new SameItemVersions(), worldIds);
     private final AccountState account;
     private final ConfigState config;
