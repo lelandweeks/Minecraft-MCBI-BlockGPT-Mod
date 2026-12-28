@@ -1,15 +1,15 @@
-# World memory format
+# World history format
 
-World memory is called the journal in the mod's code, folders and files. The mod keeps one folder per
+World history is called the journal in the mod's code, folders and files. The mod keeps one folder per
 world. This page describes schema version 6.
 
 ## Folders
 
-| World | World memory folder |
+| World | World history folder |
 | --- | --- |
 | Single-player | `mcbi/journal/` inside the world's save folder, so it moves with the world |
 | Server | `mcbi/journal/server_<address>/` in the game folder, the address as it is saved in the server list, lowercased |
-| Realm | `mcbi/journal/realm_<id>/` in the game folder, the id the one the game gives the Realm, so a renamed Realm keeps its world memory |
+| Realm | `mcbi/journal/realm_<id>/` in the game folder, the id the one the game gives the Realm, so a renamed Realm keeps its world history |
 
 In folder names, letters, digits, `.`, `_` and `-` are kept as they are. Every other character is
 written as `%` and two hex digits for each of its UTF-8 bytes, so `play.example.com:25566`
@@ -21,10 +21,10 @@ player has items on the ground, and [`portal-pictures/`](#portal-pictures) once 
 
 | File | Holds |
 | --- | --- |
-| `events.jsonl` | Every change to the world memory, one JSON object per line, oldest first. Lines are only ever added. |
-| `state.json` | The world memory as it stands after the first `event_count` lines of `events.jsonl`. |
+| `events.jsonl` | Every change to the world history, one JSON object per line, oldest first. Lines are only ever added. |
+| `state.json` | The world history as it stands after the first `event_count` lines of `events.jsonl`. |
 
-Applying every line of `events.jsonl` in order gives the same world memory as `state.json`. The state
+Applying every line of `events.jsonl` in order gives the same world history as `state.json`. The state
 leaves out `trail`, `session_start` and `session_end` lines, which are only in `events.jsonl`. When
 `state.json` is missing, cannot be read, or reflects fewer lines than the log holds, the mod applies
 the lines it does not reflect and writes it again. A last line without a line break was cut off
@@ -41,9 +41,9 @@ versions.
 | Version | Adds | In a lower version |
 | --- | --- | --- |
 | 3 | `chunk_time` lines and the state's `chunk_seconds` | No time is recorded. |
-| 4 | `has_ship` on End Cities | Whether an End City has a ship is not known. A `has_ship` makes the world memory invalid. |
-| 5 | `structure_located`, `world`, `trail` and `favorite_place` lines, and the state's `located_structures`, `world` and `favorite_places` | None of these is recorded. One of these lines makes the world memory invalid. A version 4 world memory gets its `world` line the next time the world is opened. |
-| 6 | `session_start`, `session_end`, `villager_trades`, `container_placed` and `container_filled` lines, the state's `villager_trades`, `placed_containers` and `filled_containers`, and `cause` and `killer` on a death on a server | None of these is recorded. One of these lines makes the world memory invalid. On a server, whose a recorded container is is not known. |
+| 4 | `has_ship` on End Cities | Whether an End City has a ship is not known. A `has_ship` makes the world history invalid. |
+| 5 | `structure_located`, `world`, `trail` and `favorite_place` lines, and the state's `located_structures`, `world` and `favorite_places` | None of these is recorded. One of these lines makes the world history invalid. A version 4 world history gets its `world` line the next time the world is opened. |
+| 6 | `session_start`, `session_end`, `villager_trades`, `container_placed` and `container_filled` lines, the state's `villager_trades`, `placed_containers` and `filled_containers`, and `cause` and `killer` on a death on a server | None of these is recorded. One of these lines makes the world history invalid. On a server, whose a recorded container is is not known. |
 
 Version 0.2.0 of the mod writes version 6 without `villager_seen`, `villager_gone` and `portal_star`
 lines, and leaves `villager_sightings` and `portal_stars` out of a state it writes. It refuses a log
@@ -64,7 +64,7 @@ Every line has these fields, followed by the fields of its type:
 
 | Type | Fields | Written when |
 | --- | --- | --- |
-| `chunk_loaded` | `dimension`, `x`, `z`, `biomes` | The client loads a chunk for the first time: every chunk within render distance, not only those the player enters. When world memory is turned on in a world, every chunk the client already holds counts as loaded then. |
+| `chunk_loaded` | `dimension`, `x`, `z`, `biomes` | The client loads a chunk for the first time: every chunk within render distance, not only those the player enters. When world history is turned on in a world, every chunk the client already holds counts as loaded then. |
 | `structure_seen` | `id`, `dimension`, `start_chunk`, `box`, and `has_ship` on an End City | A structure's piece first reaches a chunk the client loaded, or an End City recorded without `has_ship` has a piece in a chunk the client loads. Single-player only. |
 | `structure_located` | `id`, `dimension`, `x`, `z`, `source` | The game names a structure and gives its position. No line is written when one with the same `id`, `dimension`, `x` and `z` is recorded. |
 | `death` | `place`, `cause` and `killer` | The player dies. |
@@ -78,8 +78,8 @@ Every line has these fields, followed by the fields of its type:
 | `world` | `world_id`, `name`, `kind`, `game_version`, `seed` in single-player, and `device_id` | The world is opened and one of these differs from the last `world` line. |
 | `trail` | `place` | The player joins the world, is 8 blocks or more in a straight line from the last `trail` line's place, changes dimension, or is moved by the server, as in a teleport. |
 | `favorite_place` | `dimension`, `x`, `z`, `name`, `kind` | BlockGPT names a favorite place. `x` and `z` are the chunk the place had the most time in. |
-| `session_start` | | The mod opens the world memory: the player joins the world, or turns world memory on in it. |
-| `session_end` | `paused_seconds` | The mod closes the world memory: the player leaves the world, closes the game or turns world memory off. |
+| `session_start` | | The mod opens the world history: the player joins the world, or turns world history on in it. |
+| `session_end` | `paused_seconds` | The mod closes the world history: the player leaves the world, closes the game or turns world history off. |
 | `villager_trades` | `villager_id`, `profession`, `level`, `place`, `offers` | The player opens a villager's trade screen, every time. |
 | `villager_seen` | `villager_id`, `place` | A villager with recorded trades stops being loaded, or the player leaves, and it is 16 blocks or more from its last place. Also when one recorded as gone is seen again. |
 | `villager_gone` | `villager_id` | A villager with recorded trades dies while loaded, or is not there: for 5 seconds the player is within 16 blocks of its last place, the chunks around it are loaded and the villager is not. |
@@ -160,7 +160,7 @@ only in single-player.
 
 The client looks up the structures reaching each chunk the first time it loads in a session. An
 End City recorded without `has_ship` is recorded again, with it, by the next such lookup that finds
-it. World memory keeps the time the city was first seen.
+it. World history keeps the time the city was first seen.
 
 A `structure_located` line has one of two sources:
 
@@ -265,7 +265,7 @@ A placed container is the player's before they open it. When none of its places 
 `container_seen` record that counts as the player's, a reader counts it as a container of its
 `block`, with contents not known. The two halves of a double chest are one container.
 
-In the world memory of a server or Realm, a `container_seen` record with no sign at any of its places is from
+In the world history of a server or Realm, a `container_seen` record with no sign at any of its places is from
 before version 6 and is not the player's. A reader must treat it so. A `container_gone` line with two
 places ends the record of a double chest, and one with a single place also ends the signs there, and
 that place is no longer the `other_half` of a chest beside it. A `container_placed` line does the
@@ -340,8 +340,8 @@ that dimension. Once it has a name, the name shows from anywhere.
 
 ## Sync
 
-`sync.json` in a world memory folder holds how far the world is synced with mcbi.ai. It is not part of the
-world memory. The mod writes it only while "Back up your worlds to mcbi.ai" is on, or when the player
+`sync.json` in a world history folder holds how far the world is synced with mcbi.ai. It is not part of the
+world history. The mod writes it only while "Back up your worlds to mcbi.ai" is on, or when the player
 deletes the world from mcbi.ai.
 
 | Field | Type | Meaning |
@@ -414,17 +414,17 @@ when the picture was taken. A file that cannot be read, or has another size, cou
 
 `config/mcbi.json` in the game's config folder holds the mod's settings. The mod reads it when the
 game starts and when the settings screen opens. Done on that screen writes it and applies the
-settings. The structure stack's toggle key, "Turn on world memory", signing in and signing out also
+settings. The structure stack's toggle key, "Turn on world history", signing in and signing out also
 write it, replacing edits made by hand while the game runs.
 
 | Setting | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `journal_enabled` | boolean | `true` | Whether the mod keeps world memory. "Remember your worlds" on the settings screen. |
+| `journal_enabled` | boolean | `true` | Whether the mod adds to world history. "World history" on the settings screen, where `false` is "Paused". |
 | `structure_stack_corner` | string | `lower_left` | The screen corner the structure stack is drawn in: `lower_left`, `lower_right`, `upper_left` or `upper_right`. "Corner" on the settings screen. |
 | `structure_stack_shown` | boolean | `true` | Whether the structure stack is shown. "Show the stack" on the settings screen. The toggle key also changes it. |
 | `structure_stack_shown_on_servers` | boolean | `false` | Whether the structure stack also shows on servers, where its lines are estimates. "Show on servers" on the settings screen. A server can turn the stack off whatever this says. |
-| `world_history` | boolean | `false` | Whether the mod syncs world memory with mcbi.ai and asks it to name favorite places. "Back up your worlds to mcbi.ai" on the settings screen, shown only while signed in. Signing in sets it to what the player chose when approving the code. Signing out sets it to `false`, and so does starting the game signed out. |
-| `death_line_shown` | boolean | `true` | Whether a line in chat says where the player died after they respawn, and in single-player a timer counts down the time their items have left, while the mod keeps world memory. "Show where you died" on the settings screen. |
+| `world_history` | boolean | `false` | Whether the mod syncs world history with mcbi.ai and asks it to name favorite places. "Back up your worlds to mcbi.ai" on the settings screen, shown only while signed in. Signing in sets it to what the player chose when approving the code. Signing out sets it to `false`, and so does starting the game signed out. |
+| `death_line_shown` | boolean | `true` | Whether a line in chat says where the player died after they respawn, and in single-player a timer counts down the time their items have left, while the mod keeps world history. "Show where you died" on the settings screen. |
 
 The mod writes the file with the defaults when it is missing. A missing setting takes its default.
 When the file is not a JSON object, or a setting has the wrong type or an unknown value, every

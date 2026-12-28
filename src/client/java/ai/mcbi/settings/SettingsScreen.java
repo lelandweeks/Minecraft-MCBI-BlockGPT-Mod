@@ -384,16 +384,15 @@ public final class SettingsScreen extends Screen {
   }
 
   private void addMemoryOff(SettingsColumn column, TabState.MemoryOff off) {
-    final Component title = Component.translatable("mcbi.tab.memory_off.title");
-    final Component text = Component.translatable("mcbi.tab.memory_off");
+    final Component title = Component.translatable("mcbi.tab.paused.title");
+    final Component text = Component.translatable("mcbi.tab.paused");
     final Optional<Component> note =
         off.hasMemory()
             ? Optional.empty()
-            : Optional.of(Component.translatable("mcbi.tab.memory_off.note"));
+            : Optional.of(Component.translatable("mcbi.tab.paused.note"));
     column.setMessage(PageText.join(Stream.concat(Stream.of(title, text), note.stream()).toList()));
     final Button turnOn =
-        Button.builder(
-                Component.translatable("mcbi.tab.memory_off.turn_on"), button -> turnOnMemory())
+        Button.builder(Component.translatable("mcbi.tab.paused.turn_on"), button -> turnOnMemory())
             .width(MESSAGE_BUTTON_WIDTH)
             .build();
     addLine(

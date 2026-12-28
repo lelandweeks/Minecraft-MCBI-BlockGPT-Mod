@@ -10,10 +10,10 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.core.BlockPos;
 
-// Asks a question before and after looking into an ender chest, and with "Remember your worlds"
-// off.
+// Asks a question before and after looking into an ender chest, and with the world history
+// paused.
 public final class EnderChestGameTest implements FabricClientGameTest {
-  private static final String REMEMBER = "mcbi.settings.remember_your_worlds";
+  private static final String WORLD_HISTORY = "mcbi.settings.journal";
 
   // Chosen: one second for the server's changes to reach the client.
   private static final int SETTLE_TICKS = 20;
@@ -33,9 +33,9 @@ public final class EnderChestGameTest implements FabricClientGameTest {
               + "{\"id\":\"minecraft:potion\",\"count\":1,"
               + "\"potion\":\"minecraft:strong_healing\"}]");
 
-      SettingsPage.change(context, player, REMEMBER, "mcbi.settings.on");
+      SettingsPage.change(context, player, WORLD_HISTORY, "mcbi.settings.on");
       checkSent(ask(player, site), "null");
-      SettingsPage.change(context, player, REMEMBER, "mcbi.settings.off");
+      SettingsPage.change(context, player, WORLD_HISTORY, "mcbi.settings.paused");
     }
   }
 

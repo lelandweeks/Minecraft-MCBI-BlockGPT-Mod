@@ -94,8 +94,7 @@ public final class SampleWorldTabsGameTest implements FabricClientGameTest {
 
   private static void takeScreenshots(
       ClientGameTestContext context, TestPlayer player, String size) {
-    final Pattern about =
-        PlayerText.matching("mcbi.world.about.sessions", ".+", ".+", "\\d+", ".+", ".+");
+    final Pattern about = PlayerText.matching("mcbi.world.about", ".+", ".+");
     final SettingsPage page = SettingsPage.open(context, player);
     player.takeScreenshot("tab-settings-" + size);
     page.openTab(ScreenTab.WORLD);

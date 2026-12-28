@@ -70,8 +70,8 @@ The classes are in `ai.mcbi.sync`.
 
 | Class | Does |
 | --- | --- |
-| `WorldHistory` | The one check for whether world memory may be sent. |
-| `SyncClient` | Makes every request that carries world memory. None starts without the check, and losing it stops the one in flight. |
+| `WorldHistory` | The one check for whether world history may be sent. |
+| `SyncClient` | Makes every request that carries world history. None starts without the check, and losing it stops the one in flight. |
 | `WorldSync` | Downloads when a world opens, sends once a minute and when it closes, and deletes. |
 | `PendingLines`, `SyncProgress` | Find the lines mcbi.ai does not hold yet. |
 | `SyncFile` | Reads and writes `sync.json`. |

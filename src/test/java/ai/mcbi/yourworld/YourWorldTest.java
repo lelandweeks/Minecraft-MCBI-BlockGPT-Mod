@@ -143,22 +143,12 @@ class YourWorldTest {
   }
 
   @Test
-  void theFirstLineTellsTheSessions() {
+  void theFirstLineTellsWhenTheHistoryStarted() {
     final Journal journal = journal(WorldKind.SINGLE_PLAYER);
-    final ChatText since = new ChatText.Plain("22 Dec 2026");
 
     assertEquals(
         new ChatText.Translated(
-            "mcbi.world.about.one_session", new ChatText.Plain("New World"), since),
-        YourWorld.describe(journal, sessions(0), NAMES, GAME).about());
-    assertEquals(
-        new ChatText.Translated(
-            "mcbi.world.about.sessions",
-            new ChatText.Plain("New World"),
-            since,
-            new ChatText.Plain(3),
-            minutes(30),
-            minutes(16)),
+            "mcbi.world.about", new ChatText.Plain("New World"), new ChatText.Plain("22 Dec 2026")),
         YourWorld.describe(journal, sessions(2), NAMES, GAME).about());
   }
 

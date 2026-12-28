@@ -17,8 +17,7 @@ public final class AccountSettingsGameTest implements FabricClientGameTest {
         TestSingleplayerContext world = context.worldBuilder().create()) {
       final var player = new TestPlayer(context, world.getServer());
       SettingsPage.resizeWindow(context, WINDOW_WIDTH, WINDOW_HEIGHT);
-      final String remember =
-          SettingsPage.row("mcbi.settings.remember_your_worlds", "mcbi.settings.on");
+      final String remember = SettingsPage.row("mcbi.settings.journal", "mcbi.settings.on");
       final String deathLine = SettingsPage.row("mcbi.settings.death_line", "mcbi.settings.on");
       final String shown =
           SettingsPage.row("mcbi.settings.structure_stack_shown", "mcbi.settings.shown");

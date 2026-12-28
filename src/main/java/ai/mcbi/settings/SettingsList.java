@@ -6,11 +6,11 @@ import java.util.Optional;
 
 // Every setting the screen shows, in order.
 public final class SettingsList {
-  private static final SettingRow REMEMBER_YOUR_WORLDS =
+  private static final SettingRow WORLD_HISTORY =
       new SettingRow.Value(
-          "mcbi.settings.remember_your_worlds",
-          Optional.of("mcbi.settings.remember_your_worlds.description"),
-          config -> onOrOff(config.isJournalEnabled()),
+          "mcbi.settings.journal",
+          Optional.of("mcbi.settings.journal.description"),
+          config -> onOrPaused(config.isJournalEnabled()),
           config -> config.withJournalEnabled(!config.isJournalEnabled()));
 
   private static final SettingRow SHOW_WHERE_YOU_DIED =
@@ -77,7 +77,7 @@ public final class SettingsList {
       List.of(
           yourWorld(
               List.of(
-                  REMEMBER_YOUR_WORLDS,
+                  WORLD_HISTORY,
                   SHOW_WHERE_YOU_DIED,
                   BACK_UP_YOUR_WORLDS,
                   new SettingRow.StoredWorld("mcbi.settings.stored_world"))),
@@ -87,7 +87,7 @@ public final class SettingsList {
 
   public static final List<SettingSection> NOT_LINKED =
       List.of(
-          yourWorld(List.of(REMEMBER_YOUR_WORLDS, SHOW_WHERE_YOU_DIED)),
+          yourWorld(List.of(WORLD_HISTORY, SHOW_WHERE_YOU_DIED)),
           STRUCTURE_STACK,
           CONTROLS,
           ACCOUNT);
@@ -100,6 +100,10 @@ public final class SettingsList {
 
   private static String onOrOff(boolean isOn) {
     return isOn ? "mcbi.settings.on" : "mcbi.settings.off";
+  }
+
+  private static String onOrPaused(boolean isOn) {
+    return isOn ? "mcbi.settings.on" : "mcbi.settings.paused";
   }
 
   private static String shownOrHidden(boolean isShown) {

@@ -18,7 +18,6 @@ import ai.mcbi.journal.ChunkSeconds;
 import ai.mcbi.journal.Death;
 import ai.mcbi.journal.Journal;
 import ai.mcbi.journal.Place;
-import ai.mcbi.journal.PlayedSession;
 import ai.mcbi.journal.PlayedSessions;
 import ai.mcbi.journal.WorldInfo;
 import ai.mcbi.journal.WorldRecord;
@@ -28,7 +27,6 @@ import java.time.Duration;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -37,7 +35,6 @@ import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 // Works out what the Your world tab shows from world memory.
 public final class YourWorld {
@@ -74,21 +71,7 @@ public final class YourWorld {
         new ChatText.Plain(journal.world().map(WorldRecord::world).map(WorldInfo::name).orElse(""));
     final ChatText since =
         new ChatText.Plain(DAY.format(sessions.recordingSince().atZone(ZoneId.systemDefault())));
-    if (sessions.others().isEmpty()) {
-      return new ChatText.Translated("mcbi.world.about.one_session", world, since);
-    }
-    final List<Duration> played =
-        Stream.concat(sessions.others().stream(), Stream.of(sessions.current()))
-            .map(PlayedSession::played)
-            .toList();
-    final Duration all = played.stream().reduce(Duration.ZERO, Duration::plus);
-    return new ChatText.Translated(
-        "mcbi.world.about.sessions",
-        world,
-        since,
-        ChatText.grouped(played.size()),
-        ShortDuration.describe(played.stream().max(Comparator.naturalOrder()).orElseThrow()),
-        ShortDuration.describe(all.dividedBy(played.size())));
+    return new ChatText.Translated("mcbi.world.about", world, since);
   }
 
   private static StatGroup explored(Journal journal, Optional<Place> spawn) {

@@ -24,7 +24,7 @@ import net.minecraft.world.phys.Vec3;
 
 // Holds still in front of a nether portal for a picture, goes through and takes one of the portal
 // on the other side, then asks a question and turns the backup on. No picture is taken while the
-// player moves or with world memory off, and no request has one. A removed picture can be taken
+// player moves or with world history paused, and no request has one. A removed picture can be taken
 // again.
 public final class PortalPicturesGameTest implements FabricClientGameTest {
   // The size of the design's pictures.
@@ -34,7 +34,7 @@ public final class PortalPicturesGameTest implements FabricClientGameTest {
   private static final int VIEW_HEIGHT = 540;
 
   private static final Pattern ONE_LINK = Pattern.compile("1 link\\..*");
-  private static final String REMEMBER = "mcbi.settings.remember_your_worlds";
+  private static final String WORLD_HISTORY = "mcbi.settings.journal";
   private static final String QUESTION = "how do I find ancient debris";
 
   // In blocks. A picture is taken from 3 to 12 blocks away, and the player reaches 4.5 in survival.
@@ -238,18 +238,18 @@ public final class PortalPicturesGameTest implements FabricClientGameTest {
   private static void turnMemoryOffAndOn(
       ClientGameTestContext context, TestPlayer player, Path folder) {
     final BlockPos portal = player.position().north(VIEW_DISTANCE).above();
-    SettingsPage.change(context, player, REMEMBER, "mcbi.settings.on");
+    SettingsPage.change(context, player, WORLD_HISTORY, "mcbi.settings.on");
     pictures(folder).forEach(picture -> delete(picture.file()));
     lookAt(context, player.position().south());
-    SettingsPage.change(context, player, REMEMBER, "mcbi.settings.off");
+    SettingsPage.change(context, player, WORLD_HISTORY, "mcbi.settings.paused");
     context.waitTicks(READ_TICKS);
-    SettingsPage.change(context, player, REMEMBER, "mcbi.settings.on");
+    SettingsPage.change(context, player, WORLD_HISTORY, "mcbi.settings.on");
     lookAt(context, portal);
     context.waitTicks(PICTURE_TICKS);
     if (!pictures(folder).isEmpty()) {
-      throw new AssertionError("A picture was saved with world memory off");
+      throw new AssertionError("A picture was saved with world history paused");
     }
-    SettingsPage.change(context, player, REMEMBER, "mcbi.settings.off");
+    SettingsPage.change(context, player, WORLD_HISTORY, "mcbi.settings.paused");
     waitForPictures(context, folder, 1);
   }
 

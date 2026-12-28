@@ -68,7 +68,7 @@ public final class WorldActionsGameTest implements FabricClientGameTest {
       site.answerWith(StubAnswers.worldAction("open_screen", "{\"tab\":\"world\"}"));
       player.type("/mcbi show my stats");
       final SettingsPage stats = SettingsPage.waitForOpen(context);
-      stats.waitForText(PlayerText.matching("mcbi.world.about.one_session", ".+", ".+"));
+      stats.waitForText(PlayerText.matching("mcbi.world.about", ".+", ".+"));
       stats.done();
       openAfterScreen(context, site, player, player::openInventory);
       openAfterScreen(context, site, player, () -> player.startTyping("on my way"));
@@ -124,7 +124,7 @@ public final class WorldActionsGameTest implements FabricClientGameTest {
     final SettingsPage page = SettingsPage.open(context, player);
     page.press(CORNER, "mcbi.settings.corner.lower_left");
     site.sendHeldAnswer();
-    page.waitForText(PlayerText.matching("mcbi.world.about.one_session", ".+", ".+"));
+    page.waitForText(PlayerText.matching("mcbi.world.about", ".+", ".+"));
     page.openTab(ScreenTab.SETTINGS);
     page.waitForRow(CORNER, "mcbi.settings.corner.lower_right");
     page.escape();
