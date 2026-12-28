@@ -297,6 +297,11 @@ The mod sees both as the same world played on two computers and combines their h
 copy separate, open it on the same computer as the original first. To remove mixed history, use
 "Delete this world" on mcbi.ai.
 
+### I copied my Minecraft instance. Why am I signed out in the copy?
+
+Each instance has its own sign-in. [Sign in](#mcbi-account) once in the copy. The original stays signed
+in, and so does an instance you rename or move.
+
 ### Does it work on servers?
 
 Yes. The mod runs on your computer only, so it works in single-player and on any server, and the

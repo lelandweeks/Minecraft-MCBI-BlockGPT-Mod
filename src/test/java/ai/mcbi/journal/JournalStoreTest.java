@@ -22,9 +22,7 @@ class JournalStoreTest {
   void eventsThatFailedToSaveAreNotAddedToTheNextJournal(@TempDir Path folder) throws Exception {
     final Path first = folder.resolve("first");
     final Path second = folder.resolve("second");
-    final var store =
-        new JournalStore(
-            new CurrentItemVersions(), new WorldIds(folder.resolve(WorldIds.COMPUTER_FILE)));
+    final var store = new JournalStore(new CurrentItemVersions(), new WorldIds(folder));
     store.open(world(first));
     final var recorded = new CompletableFuture<JournalStatus>();
     store.status(recorded::complete);
@@ -48,9 +46,7 @@ class JournalStoreTest {
     final Place chest = new Place("minecraft:overworld", 1, 64, 2);
     final Place barrel = new Place("minecraft:overworld", 9, 64, 2);
     final Place hopper = new Place("minecraft:overworld", 20, 64, 2);
-    final var store =
-        new JournalStore(
-            new CurrentItemVersions(), new WorldIds(folder.resolve(WorldIds.COMPUTER_FILE)));
+    final var store = new JournalStore(new CurrentItemVersions(), new WorldIds(folder));
     store.open(world(folder.resolve("journal")));
 
     store.recordIfPlayers(contents(chest));
@@ -102,9 +98,7 @@ class JournalStoreTest {
   }
 
   private static JournalStore openStore(Path folder, Path journal) {
-    final var store =
-        new JournalStore(
-            new CurrentItemVersions(), new WorldIds(folder.resolve(WorldIds.COMPUTER_FILE)));
+    final var store = new JournalStore(new CurrentItemVersions(), new WorldIds(folder));
     store.open(world(journal));
     return store;
   }

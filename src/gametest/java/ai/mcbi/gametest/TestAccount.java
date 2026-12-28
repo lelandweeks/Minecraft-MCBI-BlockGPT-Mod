@@ -30,9 +30,8 @@ final class TestAccount {
 
   // Where the mod keeps this game's sign-in.
   static Path file() {
-    final Path computerFile =
-        FabricLoader.getInstance().getGameDir().resolve("mcbi").resolve(WorldIds.COMPUTER_FILE);
-    final String deviceId = new WorldIds(computerFile).deviceId().orElseThrow();
+    final String deviceId =
+        new WorldIds(FabricLoader.getInstance().getGameDir()).deviceId().orElseThrow();
     return AccountFile.path(Path.of(System.getProperty("user.home")), deviceId);
   }
 }

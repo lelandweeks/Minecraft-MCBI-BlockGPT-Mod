@@ -249,8 +249,16 @@ folder holds:
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `schema_version` | integer | `1`. |
-| `device_id` | string | This computer's random id, made once. |
+| `device_id` | string | This computer's random id. Each game folder has its own. |
+| `game_folder` | string | The game folder the file belongs to. Missing in a file from version 0.2.0 of the mod. |
 | `worlds` | list | One object per single-player world opened here: its `world_id` and the save `folder` it was last opened in. |
+
+The mod checks `game_folder` when it first reads the file, as the game starts. When it names another
+folder, and that folder's `mcbi/computer.json` still holds the same `device_id`, the game folder is a
+copy and gets a new `device_id`, so it is signed out. The `worlds` stay. When the named folder no
+longer holds it, the game folder was moved or renamed and keeps its `device_id`. A file without
+`game_folder` keeps its `device_id` too. In both cases the current folder is then stored. The lines
+already in a copied world history name the original's `device_id`, so the copy does not send them.
 
 When a save is opened whose `world_id` is listed with another folder, and that folder still holds the
 same `world_id`, the save is a copy and gets a new `world_id`. When the listed folder no longer holds

@@ -377,6 +377,18 @@ class WorldSyncTest {
   }
 
   @Test
+  void aCopiedGameFolderDoesNotSendTheLinesItInheritedAgain() throws Exception {
+    visit(LINKED, true, List.of(death()), UNKNOWN_WORLD, confirmed(1));
+    // As in a copied game folder, whose journals name the original's id.
+    Files.delete(folder.resolve(WorldIds.COMPUTER_FILE));
+
+    final List<String> requests =
+        visit(LINKED, true, List.of(new TrailPoint(TIME, HOME)), UNKNOWN_WORLD, confirmed(1));
+
+    assertEquals(List.of("trail"), types(body(requests.getLast())));
+  }
+
+  @Test
   void theEnderChestIsSentWithNothingButTheSentFieldsOfItsItems() throws Exception {
     final List<String> requests =
         visit(LINKED, true, List.of(LATEST_CHEST), UNKNOWN_WORLD, confirmed(1));
@@ -603,7 +615,7 @@ class WorldSyncTest {
   }
 
   private String thisDevice() {
-    return new WorldIds(folder.resolve(WorldIds.COMPUTER_FILE)).deviceId().orElseThrow();
+    return new WorldIds(folder).deviceId().orElseThrow();
   }
 
   private List<String> logLines() throws IOException {
@@ -661,7 +673,7 @@ class WorldSyncTest {
 
   // One run of the game, wired as McbiClient wires it.
   private final class Game {
-    private final WorldIds worldIds = new WorldIds(folder.resolve(WorldIds.COMPUTER_FILE));
+    private final WorldIds worldIds = new WorldIds(folder);
     private final JournalStore store = new JournalStore(new SameItemVersions(), worldIds);
     private final AccountState account;
     private final ConfigState config;
