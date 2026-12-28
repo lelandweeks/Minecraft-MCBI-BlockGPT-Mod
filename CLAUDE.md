@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 ## Repo overview
-MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai into the game. Mod id `mcbi`. MIT licensed, public source.
+MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai into the game. Mod id `mcbi`. All rights reserved, public source.
 
 - Minecraft 1.21.11 and 26.1 to 26.4, one jar per release line, Fabric Loader, Fabric API. Java 21 for 1.21.11, Java 25 for the 26.x lines. Each line's versions and its own classes are in `versions/<line>/`; see `docs/release-lines.md`.
 - Build with the Gradle wrapper only: `./gradlew build` builds every line, `-Pline=26.4` one. Never a system Gradle.

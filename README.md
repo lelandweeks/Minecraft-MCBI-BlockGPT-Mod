@@ -350,4 +350,4 @@ for having an AI review it.
 
 ## License
 
-MIT
+All rights reserved. You can play with the mod and read its code, but not reuse or republish the code. See [LICENSE](LICENSE).

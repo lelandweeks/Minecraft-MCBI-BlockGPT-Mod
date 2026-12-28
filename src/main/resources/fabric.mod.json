@@ -10,7 +10,7 @@
 		"sources": "https://github.com/lelandweeks/Minecraft-MCBI-BlockGPT-Mod",
 		"issues": "https://github.com/lelandweeks/Minecraft-MCBI-BlockGPT-Mod/issues"
 	},
-	"license": "MIT",
+	"license": "All-Rights-Reserved",
 	"icon": "assets/mcbi/icon.png",
 	"environment": "client",
 	"entrypoints": {
