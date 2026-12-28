@@ -247,6 +247,7 @@
   "mcbi.portals.none.title": "No portal links yet",
   "mcbi.portals.none": "Links are learned as you travel. Go through a Nether portal, and it shows here.",
   "mcbi.portals.remove_picture": "Remove picture",
+  "mcbi.new_portal": "The game made a new portal here.",
   "mcbi.portal_picture.look": "Look at the portal",
   "mcbi.portal_picture.step_back": "Step back from the portal",
   "mcbi.portal_picture.hold_still": "Hold still %s",

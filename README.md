@@ -143,6 +143,9 @@ counts that time down, even with the stack hidden. The compass points at your it
 while their chunk is not loaded, and it is still there when you open the world again. Turn both off
 with "Show where you died" in the settings.
 
+In single-player, when you go through a nether portal and the game has to make the portal you arrive
+at, a line in chat says so.
+
 ![After a respawn, the line in chat, and a compass with the time left in the lower left corner](docs/screenshots/items-timer.png)
 
 These short commands answer from the history of the world you are in, in chat. They know only the

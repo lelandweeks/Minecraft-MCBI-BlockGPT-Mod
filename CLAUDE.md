@@ -14,6 +14,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - World history follows each villager whose trades the player opened: where it was last seen, and whether it is gone.
 - The mod's screen has three tabs: Settings, Your world and Portals. The last two show what world history holds about the open world, worked out on the journal thread when the tab opens. A question can open a tab.
 - The mod takes a small picture of a nether portal that has none when the player looks at it from 3 to 12 blocks away and holds still for 3 seconds. A line in the structure stack's corner says how. The Portals tab shows the pictures, and a button there removes one. A mixin takes the picture before the game draws the hand and its interface.
+- In single-player, a line in chat says when the game made the nether portal the player arrives at. A mixin tells, and nothing is stored or sent.
 - A star on a row of the Portals tab keeps the row at the top. It is part of world history and the backup.
 - After a respawn, a line in chat says where the player died, and in single-player how long their items have left. There a line above the structure stack counts that time down for each of the last deaths, with a compass that points at the items, and shows with the stack hidden too. The time is kept with the world. One setting turns off both.
 - "Back up your worlds to mcbi.ai" syncs the journal's world history to mcbi.ai and back, for a player who is signed in. It is on once they sign in, unless they turn it off.

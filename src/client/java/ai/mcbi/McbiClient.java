@@ -25,6 +25,7 @@ import ai.mcbi.net.TokenHeaders;
 import ai.mcbi.net.UserAgent;
 import ai.mcbi.pictures.PortalPictures;
 import ai.mcbi.places.PlaceNaming;
+import ai.mcbi.portals.NewPortalLine;
 import ai.mcbi.settings.Settings;
 import ai.mcbi.structures.StructureNames;
 import ai.mcbi.structures.StructureStack;
@@ -79,6 +80,7 @@ public final class McbiClient implements ClientModInitializer {
     droppedItems.register();
     final var itemsTimers = new ItemsTimerLines(config, access, droppedItems);
     itemsTimers.register();
+    new NewPortalLine(access).register();
     recorder.onRespawn(new DeathLine(config, access, droppedItems)::show);
     final var sync = new WorldSync(journal, new SyncClient(site, headers, account::tokenRefused));
     sync.register();

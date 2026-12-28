@@ -15,11 +15,18 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 
 // Goes into a wide portal at one end, comes back, goes in at the other end, and finds one row on
-// the Portals tab. Then goes both ways in creative mode, where a portal acts at once.
+// the Portals tab. Then goes both ways in creative mode, where a portal acts at once. A line in
+// chat says when the game made a portal: for the first trip, and for one from a portal far away in
+// the Nether.
 public final class WidePortalGameTest implements FabricClientGameTest {
   private static final String OVERWORLD = "minecraft:overworld";
   private static final String NETHER = "minecraft:the_nether";
   private static final Pattern ONE_LINK = Pattern.compile("1 link\\..*");
+
+  private static final Pattern NEW_PORTAL = PlayerText.exactly("mcbi.new_portal");
+
+  // Chosen: 800 blocks in the Overworld, past the 128 in which the game looks for a portal.
+  private static final int FAR_IN_NETHER = 100;
 
   private static final int WIDTH = 10;
   // Chosen: half of the portal is in the next chunk, which can load after the player's.
@@ -45,8 +52,11 @@ public final class WidePortalGameTest implements FabricClientGameTest {
       buildPortal(player, west, east);
 
       travel(context, player, west, Level.NETHER);
+      player.waitForLineMatching(NEW_PORTAL);
+      player.clearChat();
       travel(context, player, player.position(), Level.OVERWORLD);
       travel(context, player, east, Level.NETHER);
+      player.expectNoLineMatching(NEW_PORTAL);
 
       final Place middle =
           new PortalBox(
@@ -72,6 +82,14 @@ public final class WidePortalGameTest implements FabricClientGameTest {
       final List<JsonObject> creative = waitForTrips(context, log, 5).subList(3, 5);
       checkTrip(creative.getFirst(), nether, middle);
       checkTrip(creative.getLast(), middle, nether);
+
+      player.expectNoLineMatching(NEW_PORTAL);
+      player.moveTo(player.position().getX() + FAR_IN_NETHER, player.position().getZ());
+      final BlockPos far = player.position().north(BLOCKS_IN_FRONT);
+      buildPortal(player, far, far.east());
+      travel(context, player, far, Level.OVERWORLD);
+      player.waitForLineMatching(NEW_PORTAL);
+      player.takeScreenshot("new-portal");
     }
   }
 
@@ -90,7 +108,7 @@ public final class WidePortalGameTest implements FabricClientGameTest {
 
   private static void fill(TestPlayer player, BlockPos from, BlockPos to, String block) {
     player.runAsServer(
-        "fill %d %d %d %d %d %d minecraft:%s"
+        "execute at @a run fill %d %d %d %d %d %d minecraft:%s"
             .formatted(
                 from.getX(), from.getY(), from.getZ(), to.getX(), to.getY(), to.getZ(), block));
   }
