@@ -16,14 +16,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(NetherPortalBlock.class)
 abstract class NetherPortalBlockMixin {
   // The method's first Optional.get takes a portal that was already there, its second a new one.
+  // Matched whole and not required, so an update that changes the method costs only the chat line.
   @Inject(
-      method = "getExitPortal",
+      method =
+          "getExitPortal(Lnet/minecraft/server/level/ServerLevel;"
+              + "Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/BlockPos;"
+              + "Lnet/minecraft/core/BlockPos;ZLnet/minecraft/world/level/border/WorldBorder;)"
+              + "Lnet/minecraft/world/level/portal/TeleportTransition;",
       at =
           @At(
               value = "INVOKE",
               target = "Ljava/util/Optional;get()Ljava/lang/Object;",
               ordinal = 1,
-              remap = false))
+              remap = false),
+      require = 0)
   private void mcbi$portalMade(
       ServerLevel level,
       Entity entity,
