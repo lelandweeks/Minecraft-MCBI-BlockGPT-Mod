@@ -3,7 +3,7 @@ package ai.mcbi.yourworld;
 import ai.mcbi.answers.ChatText;
 import java.util.List;
 
-// What the Your world tab shows.
+// What the World history tab shows.
 public record WorldPage(
     ChatText about,
     StatGroup explored,

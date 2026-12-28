@@ -9,6 +9,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.components.AbstractSelectionList;
@@ -28,7 +29,8 @@ import net.minecraft.network.chat.Component;
 // The settings screen, opened with /mcbi settings. A row is known by what the narrator reads for
 // its button: the row's name and the button's text.
 final class SettingsPage {
-  static final String GUESS_ON_SERVERS = "mcbi.settings.guess_on_servers";
+  static final String STRUCTURE_STACK_SHOWN_ON_SERVERS =
+      "mcbi.settings.structure_stack_shown_on_servers";
 
   private static final InputWithModifiers LEFT_CLICK = new MouseButtonInfo(0, 0);
 
@@ -106,6 +108,20 @@ final class SettingsPage {
             .findFirst()
             .orElseThrow(() -> new AssertionError("No button " + text))
             .onPress(LEFT_CLICK));
+  }
+
+  // What the narrator reads for each star of the Portals tab, from the top row to the last.
+  List<String> stars() {
+    return context.computeOnClient(
+        client -> starButtons().stream().map(NarratedTitle::of).toList());
+  }
+
+  void waitForFirstStar(String shown) {
+    context.waitFor(client -> starButtons().getFirst().getMessage().getString().equals(shown));
+  }
+
+  void pressLastStar() {
+    context.runOnClient(client -> starButtons().getLast().onPress(LEFT_CLICK));
   }
 
   void escape() {
@@ -203,6 +219,15 @@ final class SettingsPage {
   // Client thread only.
   private static List<String> shownRows() {
     return rowButtons().stream().map(NarratedTitle::of).toList();
+  }
+
+  // Client thread only.
+  private static List<Button> starButtons() {
+    final Set<String> stars =
+        Set.of(PlayerText.of("mcbi.portals.star.on"), PlayerText.of("mcbi.portals.star.off"));
+    return rowButtons().stream()
+        .filter(button -> stars.contains(button.getMessage().getString()))
+        .toList();
   }
 
   // Client thread only.

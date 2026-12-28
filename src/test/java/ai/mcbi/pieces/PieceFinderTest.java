@@ -7,10 +7,12 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class PieceFinderTest {
-  private static final PieceNeed NEED = new PieceNeed(0.8, 2);
+  private static final String OVERWORLD = "minecraft:overworld";
+  private static final PieceNeed NEED = new PieceNeed(Set.of(OVERWORLD), 0.8, 2);
 
   private final BlockKinds kinds = BlockKinds.load();
   private final PieceFinder finder = new PieceFinder(kinds, List.of(hut()), Map.of("hut", NEED));
@@ -39,7 +41,7 @@ class PieceFinderTest {
       world.put(x, 0, 0, "minecraft:diamond_block");
       world.put(x, 1, 0, "minecraft:diamond_block");
     }
-    assertTrue(finder.find(world).isEmpty());
+    assertTrue(finder.find(world, OVERWORLD).isEmpty());
   }
 
   @Test
@@ -65,13 +67,15 @@ class PieceFinderTest {
 
   @Test
   void aPieceNeedsItsKindsOfBlock() {
-    final var strict = new PieceFinder(kinds, List.of(hut()), Map.of("hut", new PieceNeed(0.8, 4)));
-    assertTrue(strict.find(built()).isEmpty());
+    final var strict =
+        new PieceFinder(
+            kinds, List.of(hut()), Map.of("hut", new PieceNeed(Set.of(OVERWORLD), 0.8, 4)));
+    assertTrue(strict.find(built(), OVERWORLD).isEmpty());
   }
 
   // The hut is close to its own mirror image, which is found as well.
   private PieceMatch best(PlacedBlocks world) {
-    return finder.find(world).stream()
+    return finder.find(world, OVERWORLD).stream()
         .max(Comparator.comparingInt(PieceMatch::right))
         .orElseThrow();
   }

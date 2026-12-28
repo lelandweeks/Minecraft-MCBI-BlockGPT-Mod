@@ -6,7 +6,9 @@ import java.util.Arrays;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
@@ -16,7 +18,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 
 // Finds the nether portals around a block. Client thread only.
-final class NearbyPortals {
+public final class NearbyPortals {
+  // The player touches a portal from the block beside it.
+  private static final int REACH = 1;
+
   private final Level level;
   private final BlockPos from;
   private final BlockPos to;
@@ -37,6 +42,33 @@ final class NearbyPortals {
       }
     }
     return nearby.portals;
+  }
+
+  // The portal a player at the block stands in, or beside when none is at the block itself. Empty
+  // also while a chunk the portal can reach into is not loaded.
+  public static Optional<PortalBox> touching(Level level, BlockPos player) {
+    if (!isLoadedAround(level, player, player)) {
+      return Optional.empty();
+    }
+    return Stream.of(0, REACH)
+        .flatMap(radius -> find(level, player, radius).stream())
+        .findFirst()
+        .filter(portal ->
+            isLoadedAround(
+                level,
+                new BlockPos(portal.minX(), portal.minY(), portal.minZ()),
+                new BlockPos(portal.maxX(), portal.maxY(), portal.maxZ())));
+  }
+
+  private static boolean isLoadedAround(Level level, BlockPos lowest, BlockPos highest) {
+    for (int x = section(lowest.getX() - REACH); x <= section(highest.getX() + REACH); x++) {
+      for (int z = section(lowest.getZ() - REACH); z <= section(highest.getZ() + REACH); z++) {
+        if (!level.getChunkSource().hasChunk(x, z)) {
+          return false;
+        }
+      }
+    }
+    return true;
   }
 
   // Most sections hold no portal block, which the game knows without reading each block.

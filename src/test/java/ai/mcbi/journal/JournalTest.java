@@ -147,6 +147,17 @@ class JournalTest {
     assertEquals(List.of(), journal.villagers());
   }
 
+  @Test
+  void theLatestStarLineOfAPlaceIsKeptAndOnATieTheLaterInTheLog() {
+    final var journal = new Journal();
+    final var takenAway = new PortalStar(LATER, LEFT_HALF, false);
+    assertTrue(journal.apply(new PortalStar(LATER, LEFT_HALF, true)));
+    assertTrue(journal.apply(takenAway));
+    assertTrue(journal.apply(new PortalStar(EARLIER, LEFT_HALF, true)));
+
+    assertEquals(List.of(takenAway), journal.portalStars());
+  }
+
   private static VillagerTrades trades(Instant time, int level) {
     return new VillagerTrades(time, "villager-1", "minecraft:cleric", level, LEFT_HALF, List.of());
   }

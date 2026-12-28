@@ -2,7 +2,7 @@ package ai.mcbi.settings;
 
 import ai.mcbi.port.Drawing;
 
-// The first line of the Your world and Portals tabs.
+// The first line of the World history and Portals tabs.
 final class AboutLine extends PageLine {
   // The spaces are the design's, without the list's own 4 units of top padding.
   private static final int SPACE_ABOVE = 3;

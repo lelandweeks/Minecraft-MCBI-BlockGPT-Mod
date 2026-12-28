@@ -2,7 +2,7 @@
   "rules": [
     {
       "key": "ancient-city",
-      "dimensions": ["minecraft:overworld"],
+      "dimensionTypes": ["minecraft:overworld"],
       "biomes": ["minecraft:deep_dark"],
       "anyOf": [
         [
@@ -16,7 +16,7 @@
     },
     {
       "key": "end-city",
-      "dimensions": ["minecraft:the_end"],
+      "dimensionTypes": ["minecraft:the_end"],
       "biomes": [],
       "anyOf": [
         [
@@ -31,7 +31,7 @@
     },
     {
       "key": "nether-fortress",
-      "dimensions": ["minecraft:the_nether"],
+      "dimensionTypes": ["minecraft:the_nether"],
       "biomes": [],
       "anyOf": [
         [
@@ -41,7 +41,7 @@
     },
     {
       "key": "ocean-ruins",
-      "dimensions": ["minecraft:overworld"],
+      "dimensionTypes": ["minecraft:overworld"],
       "biomes": ["minecraft:cold_ocean", "minecraft:deep_cold_ocean", "minecraft:deep_frozen_ocean", "minecraft:deep_lukewarm_ocean", "minecraft:deep_ocean", "minecraft:frozen_ocean", "minecraft:lukewarm_ocean", "minecraft:ocean", "minecraft:warm_ocean"],
       "anyOf": [
         [
@@ -51,7 +51,7 @@
     },
     {
       "key": "stronghold",
-      "dimensions": ["minecraft:overworld"],
+      "dimensionTypes": ["minecraft:overworld"],
       "biomes": [],
       "anyOf": [
         [
@@ -69,7 +69,7 @@
     },
     {
       "key": "witch-hut",
-      "dimensions": ["minecraft:overworld"],
+      "dimensionTypes": ["minecraft:overworld"],
       "biomes": ["minecraft:mangrove_swamp", "minecraft:swamp"],
       "anyOf": [
         [

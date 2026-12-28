@@ -6,20 +6,19 @@ import org.junit.jupiter.api.Test;
 
 class CommandInputTest {
   @Test
-  void journalAloneIsTheJournalCommand() {
-    assertEquals(new CommandInput.ShowJournal(), CommandInput.parse("journal"));
+  void historyAloneIsTheJournalCommand() {
+    assertEquals(new CommandInput.ShowJournal(), CommandInput.parse("history"));
   }
 
   @Test
-  void journalWithSurroundingSpacesIsTheJournalCommand() {
-    assertEquals(new CommandInput.ShowJournal(), CommandInput.parse(" journal "));
+  void historyWithSurroundingSpacesIsTheJournalCommand() {
+    assertEquals(new CommandInput.ShowJournal(), CommandInput.parse(" history "));
   }
 
   @Test
-  void journalFollowedByMoreWordsIsAQuestion() {
+  void historyFollowedByMoreWordsIsAQuestion() {
     assertEquals(
-        new CommandInput.Ask("journal entries in minecraft?"),
-        CommandInput.parse("journal entries in minecraft?"));
+        new CommandInput.Ask("history of minecraft?"), CommandInput.parse("history of minecraft?"));
   }
 
   @Test
@@ -51,6 +50,12 @@ class CommandInputTest {
   void aCommandWordInAnotherCaseIsAQuestion() {
     assertEquals(new CommandInput.Ask("Structures"), CommandInput.parse("Structures"));
     assertEquals(new CommandInput.Ask("DEATH"), CommandInput.parse("DEATH"));
-    assertEquals(new CommandInput.Ask("Journal"), CommandInput.parse("Journal"));
+    assertEquals(new CommandInput.Ask("History"), CommandInput.parse("History"));
+  }
+
+  @Test
+  void theCommandWordsOf020ForTheHistoryAreQuestions() {
+    assertEquals(new CommandInput.Ask("memory"), CommandInput.parse("memory"));
+    assertEquals(new CommandInput.Ask("journal"), CommandInput.parse("journal"));
   }
 }

@@ -3,6 +3,7 @@ package ai.mcbi.gametest;
 import ai.mcbi.net.Site;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.sun.net.httpserver.HttpExchange;
@@ -44,6 +45,9 @@ final class StubSite implements AutoCloseable {
   // HttpServer's own default backlog.
   private static final int DEFAULT_BACKLOG = 0;
   private static final int NO_BODY = -1;
+
+  static final String PLACE_NAMES_PATH = "/api/mod/places/names";
+  static final String PLACE_NAME = "Far island";
 
   private static final Pattern MEMORY_PATH = Pattern.compile("/api/mod/worlds/[^/]+/memory");
 
@@ -153,10 +157,8 @@ final class StubSite implements AutoCloseable {
       case "/api/mod/token" -> pollForToken();
       case "/api/mod/unlink" -> unlink(authorization);
       case "/api/mod/worlds/sync" -> takeLines(body);
-      default ->
-          MEMORY_PATH.matcher(path).matches()
-              ? StubReply.error(HTTP_NOT_FOUND, "unknown-world")
-              : StubReply.NOT_FOUND;
+      case PLACE_NAMES_PATH -> namePlaces(body);
+      default -> MEMORY_PATH.matcher(path).matches() ? sendMemory() : StubReply.NOT_FOUND;
     };
   }
 
@@ -216,6 +218,27 @@ final class StubSite implements AutoCloseable {
     final var counted = new JsonObject();
     counted.addProperty("confirmed_event", request.get("from_event").getAsInt() + events.size());
     return StubReply.ok(counted.toString());
+  }
+
+  // Knows a world once it has lines of it, and has none from another computer.
+  private StubReply sendMemory() {
+    return syncedLines.isEmpty()
+        ? StubReply.error(HTTP_NOT_FOUND, "unknown-world")
+        : StubReply.ok("{\"events\":[],\"cursor\":\"game-test-cursor\"}");
+  }
+
+  // Names the places in the End, and no other.
+  private static StubReply namePlaces(String body) {
+    final var names = new JsonArray();
+    for (JsonElement place : parse(body).getAsJsonArray("places")) {
+      names.add(
+          place.getAsJsonObject().get("dimension").getAsString().equals("minecraft:the_end")
+              ? parse("{\"name\":\"" + PLACE_NAME + "\",\"kind\":\"outpost\"}")
+              : JsonNull.INSTANCE);
+    }
+    final var answer = new JsonObject();
+    answer.add("names", names);
+    return StubReply.ok(answer.toString());
   }
 
   private static URI address() {

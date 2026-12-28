@@ -1,4 +1,4 @@
-package ai.mcbi.guesses;
+package ai.mcbi.estimates;
 
 import ai.mcbi.Mcbi;
 import ai.mcbi.config.ConfigState;
@@ -20,25 +20,25 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 
-// Guesses the structures in a chunk that a server sent, unless the server turned that off. Client
-// thread only, except for the guessing itself.
-public final class ServerGuesses {
-  // The whole message a server sends to turn guesses off. The README gives it to server owners.
+// Estimates the structures in a chunk that a server sent, unless the server turned that off. Client
+// thread only, except for the estimating itself.
+public final class ServerEstimates {
+  // The whole message a server sends to turn estimates off. The README gives it to server owners.
   public static final String OFF_MESSAGE = "mcbi:no-structure-guesses";
 
-  // Chosen: 5 s at 20 ticks a second, for the server's join messages to arrive before a guess.
+  // Chosen: 5 s at 20 ticks a second, for the server's join messages to arrive before an estimate.
   private static final int WAIT_TICKS = 5 * 20;
 
   private final ConfigState config;
   private final ExecutorService thread =
       Executors.newSingleThreadExecutor(
-          task -> Thread.ofPlatform().name("mcbi-guesses").daemon().unstarted(task));
-  // Empty until guesses are first needed.
-  private Optional<CompletableFuture<StructureGuesser>> guesser = Optional.empty();
+          task -> Thread.ofPlatform().name("mcbi-estimates").daemon().unstarted(task));
+  // Empty until estimates are first needed.
+  private Optional<CompletableFuture<StructureEstimator>> estimator = Optional.empty();
   private boolean isOffByServer;
   private int ticksSinceJoin;
 
-  public ServerGuesses(ConfigState config) {
+  public ServerEstimates(ConfigState config) {
     this.config = config;
   }
 
@@ -50,35 +50,35 @@ public final class ServerGuesses {
     ClientTickEvents.END_CLIENT_TICK.register(minecraft -> tick());
   }
 
-  // Whether the server the player is on turned guesses off.
+  // Whether the server the player is on turned estimates off.
   public boolean isOffByServer() {
     return isOffByServer;
   }
 
-  public boolean canGuess() {
-    return isWanted() && guesser.filter(ServerGuesses::isLoaded).isPresent();
+  public boolean canEstimate() {
+    return isWanted() && estimator.filter(ServerEstimates::isLoaded).isPresent();
   }
 
-  // Call only while canGuess. reply runs on the client thread with the structures' group keys.
-  public void guess(ClientLevel level, ChunkPos position, Consumer<Set<String>> reply) {
+  // Call only while canEstimate. reply runs on the client thread with the structures' group keys.
+  public void estimate(ClientLevel level, ChunkPos position, Consumer<Set<String>> reply) {
     final Optional<LevelChunk> chunk = loadedChunk(level, position, 0, 0);
     if (chunk.isEmpty()) {
       reply.accept(Set.of());
       return;
     }
-    final StructureGuesser loaded = guesser.orElseThrow().join();
+    final StructureEstimator loaded = estimator.orElseThrow().join();
     final ChunkCopy copy = loaded.copy(chunk.get(), (x, z) -> loadedChunk(level, position, x, z));
     thread.execute(() -> {
-      final Set<String> keys = guess(loaded, copy);
+      final Set<String> keys = estimate(loaded, copy);
       Minecraft.getInstance().execute(() -> reply.accept(keys));
     });
   }
 
-  private static Set<String> guess(StructureGuesser loaded, ChunkCopy copy) {
+  private static Set<String> estimate(StructureEstimator loaded, ChunkCopy copy) {
     try {
-      return loaded.guess(copy);
+      return loaded.estimate(copy);
     } catch (RuntimeException exception) {
-      Mcbi.LOGGER.warn("Could not guess the structures in a chunk", exception);
+      Mcbi.LOGGER.warn("Could not estimate the structures in a chunk", exception);
       return Set.of();
     }
   }
@@ -97,26 +97,26 @@ public final class ServerGuesses {
 
   private void tick() {
     ticksSinceJoin++;
-    if (isWanted() && guesser.isEmpty()) {
-      guesser = Optional.of(CompletableFuture.supplyAsync(ServerGuesses::load, thread));
+    if (isWanted() && estimator.isEmpty()) {
+      estimator = Optional.of(CompletableFuture.supplyAsync(ServerEstimates::load, thread));
     }
   }
 
-  private static StructureGuesser load() {
+  private static StructureEstimator load() {
     try {
-      return StructureGuesser.load();
+      return StructureEstimator.load();
     } catch (RuntimeException exception) {
-      Mcbi.LOGGER.warn("Could not read the structure pieces, so nothing is guessed", exception);
+      Mcbi.LOGGER.warn("Could not read the structure pieces, so nothing is estimated", exception);
       throw exception;
     }
   }
 
-  private static boolean isLoaded(CompletableFuture<StructureGuesser> loading) {
+  private static boolean isLoaded(CompletableFuture<StructureEstimator> loading) {
     return loading.isDone() && !loading.isCompletedExceptionally();
   }
 
   private boolean isWanted() {
-    return config.current().isGuessingOnServers()
+    return config.current().isStructureStackShownOnServers()
         && config.current().isStructureStackShown()
         && !isOffByServer
         && isOnServer()
@@ -135,9 +135,8 @@ public final class ServerGuesses {
     if (!isOnServer() || !message.getString().strip().equals(OFF_MESSAGE)) {
       return true;
     }
-    if (!isOffByServer && config.current().isGuessingOnServers()) {
-      ClientGameCalls.showOverlay(
-          Component.translatable("mcbi.structure_stack.guesses_off_by_server"));
+    if (!isOffByServer && config.current().isStructureStackShownOnServers()) {
+      ClientGameCalls.showOverlay(Component.translatable("mcbi.structure_stack.off_by_server"));
     }
     isOffByServer = true;
     return false;

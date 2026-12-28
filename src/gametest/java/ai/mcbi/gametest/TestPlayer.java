@@ -48,11 +48,15 @@ final class TestPlayer {
   // Opens chat, types the command with its slash and presses Enter. Chat holds only what comes
   // after it.
   void type(String command) {
-    context.runOnClient(client -> ClientGameCalls.chat().clearMessages(true));
+    clearChat();
     context.getInput().pressKey(options -> options.keyChat);
     context.waitForScreen(ChatScreen.class);
     context.getInput().typeChars(command);
     context.getInput().pressKey(InputConstants.KEY_RETURN);
+  }
+
+  void clearChat() {
+    context.runOnClient(client -> ClientGameCalls.chat().clearMessages(true));
   }
 
   // Opens chat and types without sending.
@@ -92,6 +96,15 @@ final class TestPlayer {
     } catch (AssertionError error) {
       final List<String> shown = context.computeOnClient(client -> chatText());
       throw new AssertionError("Chat shows " + shown + " and no " + expected, error);
+    }
+  }
+
+  // Chat holds no such line after a moment for one to come.
+  void expectNoLineMatching(Pattern unexpected) {
+    context.waitTicks(SETTLE_TICKS);
+    final List<String> shown = context.computeOnClient(client -> chatText());
+    if (shown.stream().anyMatch(line -> unexpected.matcher(line).matches())) {
+      throw new AssertionError("Chat shows " + shown + ", with " + unexpected);
     }
   }
 

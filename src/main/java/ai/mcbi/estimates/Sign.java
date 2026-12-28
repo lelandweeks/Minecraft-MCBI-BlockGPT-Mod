@@ -1,4 +1,4 @@
-package ai.mcbi.guesses;
+package ai.mcbi.estimates;
 
 import java.util.List;
 import java.util.Map;

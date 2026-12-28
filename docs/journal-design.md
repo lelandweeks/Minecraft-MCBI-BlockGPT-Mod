@@ -16,6 +16,7 @@ server sends to the client.
 | Located structures | The answer to the player's own `/locate structure`, and carried explorer maps, checked once a second. | The `/locate structure` answer only: a map's dimension is not sent to the client. |
 | Deaths | Place, damage type and killer, from the integrated server. | Place, sent with the respawn, and the damage type and killer of the last damage the server sent. |
 | Portal trips | The client's position before and after a dimension change made while standing in a nether portal. | The same. |
+| Portal stars | The star the player presses on the Portals tab. | The same. |
 | Containers | The block the open menu belongs to, from the integrated server. | The block clicked in the 2 seconds before, when the screen fits it. |
 | Villager trades | The offers the game sends to the trade screen, and the villager clicked before it opened. | The same. |
 | Where a villager is, and whether it is gone | Each villager with recorded trades that the client has loaded, checked once a second. It is gone when it dies, turns into a zombie villager, or stays missing for 5 seconds while the player is within 16 blocks of its last place. | The same. |
@@ -69,8 +70,8 @@ The classes are in `ai.mcbi.sync`.
 
 | Class | Does |
 | --- | --- |
-| `WorldHistory` | The one check for whether world memory may be sent. |
-| `SyncClient` | Makes every request that carries world memory. None starts without the check, and losing it stops the one in flight. |
+| `WorldHistory` | The one check for whether world history may be sent. |
+| `SyncClient` | Makes every request that carries world history. None starts without the check, and losing it stops the one in flight. |
 | `WorldSync` | Downloads when a world opens, sends once a minute and when it closes, and deletes. |
 | `PendingLines`, `SyncProgress` | Find the lines mcbi.ai does not hold yet. |
 | `SyncFile` | Reads and writes `sync.json`. |

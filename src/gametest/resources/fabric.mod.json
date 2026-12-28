@@ -23,10 +23,12 @@
 			"ai.mcbi.gametest.WorldTabsGameTest",
 			"ai.mcbi.gametest.SampleWorldTabsGameTest",
 			"ai.mcbi.gametest.PortalPicturesGameTest",
+			"ai.mcbi.gametest.WidePortalGameTest",
 			"ai.mcbi.gametest.SignInGameTest",
 			"ai.mcbi.gametest.WholeAnswerGameTest",
 			"ai.mcbi.gametest.AccountSettingsGameTest",
 			"ai.mcbi.gametest.BackupGameTest",
+			"ai.mcbi.gametest.PlaceNamesGameTest",
 			"ai.mcbi.gametest.SignOutGameTest",
 			"ai.mcbi.gametest.ServerGameTest"
 		]

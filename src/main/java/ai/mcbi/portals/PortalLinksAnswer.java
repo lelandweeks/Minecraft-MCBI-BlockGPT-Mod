@@ -3,7 +3,6 @@ package ai.mcbi.portals;
 import ai.mcbi.answers.ChatText;
 import ai.mcbi.answers.DimensionNames;
 import ai.mcbi.answers.GroundDistance;
-import ai.mcbi.answers.Position;
 import ai.mcbi.answers.ShortList;
 import ai.mcbi.journal.Place;
 import java.util.ArrayList;
@@ -14,7 +13,7 @@ public final class PortalLinksAnswer {
   private PortalLinksAnswer() {}
 
   // Nearest first. Each line starts from the side the player is on.
-  public static List<ChatText> describe(PortalLinks links, Place player) {
+  public static List<ChatText> describe(PortalLinks links, PortalNames names, Place player) {
     if (links.isEmpty()) {
       return List.of(new ChatText.Translated("mcbi.answers.portals.none"));
     }
@@ -29,7 +28,7 @@ public final class PortalLinksAnswer {
     }
     final List<ChatText> lines = new ArrayList<>();
     for (PortalLink link : ShortList.first(here)) {
-      lines.addAll(describe(link, player.dimension()));
+      lines.addAll(describe(link, names, player.dimension()));
     }
     ShortList.more(here)
         .ifPresent(more -> {
@@ -48,7 +47,7 @@ public final class PortalLinksAnswer {
     return link.from().dimension().equals(dimension) ? link.from() : link.to();
   }
 
-  private static List<ChatText> describe(PortalLink link, String dimension) {
+  private static List<ChatText> describe(PortalLink link, PortalNames names, String dimension) {
     if (!link.from().dimension().equals(dimension)) {
       return List.of(line("mcbi.answers.portals.only_arrived", link.to(), link.from()));
     }
@@ -57,8 +56,8 @@ public final class PortalLinksAnswer {
           List.of(
               new ChatText.Translated(
                   "mcbi.answers.portals.both_ways",
-                  position(link.from()),
-                  position(link.to()),
+                  PortalNames.position(link.from()),
+                  PortalNames.position(link.to()),
                   DimensionNames.name(link.to().dimension()),
                   timesUsed(link.timesUsed())));
       case PortalLink.Return.NotKnown notKnown ->
@@ -68,19 +67,14 @@ public final class PortalLinksAnswer {
         lines.add(
             new ChatText.Translated(
                 "mcbi.answers.portals.elsewhere",
-                position(link.from()),
-                position(link.to()),
+                PortalNames.position(link.from()),
+                PortalNames.position(link.to()),
                 DimensionNames.name(link.to().dimension()),
-                position(elsewhere.arrival())));
-        elsewhere.buildAt().map(PortalLinksAnswer::buildAdvice).ifPresent(lines::add);
+                PortalNames.position(elsewhere.arrival())));
+        elsewhere.advice().map(advice -> advice.describe(names)).ifPresent(lines::add);
         yield lines;
       }
     };
-  }
-
-  public static ChatText buildAdvice(Place buildAt) {
-    return new ChatText.Translated(
-        "mcbi.answers.portals.build", DimensionNames.name(buildAt.dimension()), position(buildAt));
   }
 
   public static ChatText timesUsed(int times) {
@@ -90,10 +84,9 @@ public final class PortalLinksAnswer {
 
   private static ChatText line(String key, Place from, Place to) {
     return new ChatText.Translated(
-        key, position(from), position(to), DimensionNames.name(to.dimension()));
-  }
-
-  private static ChatText position(Place place) {
-    return Position.describe(place.x(), place.y(), place.z());
+        key,
+        PortalNames.position(from),
+        PortalNames.position(to),
+        DimensionNames.name(to.dimension()));
   }
 }

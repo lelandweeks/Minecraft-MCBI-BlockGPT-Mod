@@ -1,6 +1,6 @@
 package ai.mcbi.measurement;
 
-import ai.mcbi.guesses.ChunkContents;
+import ai.mcbi.estimates.ChunkContents;
 import ai.mcbi.pieces.PieceMatch;
 import java.util.List;
 import java.util.Map;
@@ -36,7 +36,7 @@ record ChunkSample(
   String toLine() {
     return String.join(
         FIELD,
-        contents.dimension(),
+        contents.dimensionType(),
         Integer.toString(x),
         Integer.toString(z),
         joined(searched.stream().map(PlacedStructure::toText)),

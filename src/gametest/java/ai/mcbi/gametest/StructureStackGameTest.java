@@ -6,13 +6,13 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 
 // Stands in a village and checks that the structure stack draws its line and no other, and that
-// guessing on servers changes nothing in single-player.
+// estimating on servers changes nothing in single-player.
 public final class StructureStackGameTest implements FabricClientGameTest {
   private static final List<DrawnStack.Line> VILLAGE =
       List.of(new DrawnStack.Line("Village", "minecraft:bell"));
 
-  // Chosen: past the 5 s after which guesses show on a server.
-  private static final int GUESS_WAIT_TICKS = 7 * 20;
+  // Chosen: past the 5 s after which estimates show on a server.
+  private static final int ESTIMATE_WAIT_TICKS = 7 * 20;
 
   @Override
   public void runTest(ClientGameTestContext context) {
@@ -21,10 +21,12 @@ public final class StructureStackGameTest implements FabricClientGameTest {
       Village.find(world.getServer()).standIn(player);
       DrawnStack.waitFor(context, VILLAGE);
       player.takeScreenshot("structure-stack");
-      SettingsPage.change(context, player, SettingsPage.GUESS_ON_SERVERS, "mcbi.settings.off");
-      context.waitTicks(GUESS_WAIT_TICKS);
+      SettingsPage.change(
+          context, player, SettingsPage.STRUCTURE_STACK_SHOWN_ON_SERVERS, "mcbi.settings.off");
+      context.waitTicks(ESTIMATE_WAIT_TICKS);
       DrawnStack.waitFor(context, VILLAGE);
-      SettingsPage.change(context, player, SettingsPage.GUESS_ON_SERVERS, "mcbi.settings.on");
+      SettingsPage.change(
+          context, player, SettingsPage.STRUCTURE_STACK_SHOWN_ON_SERVERS, "mcbi.settings.on");
     }
   }
 }

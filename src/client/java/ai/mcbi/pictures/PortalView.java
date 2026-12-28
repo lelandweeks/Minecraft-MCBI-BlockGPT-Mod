@@ -7,7 +7,7 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-// Whether the player looks at a portal from close by.
+// How the player sees a portal close by.
 final class PortalView {
   // The requirement's, in blocks from the eyes to the portal's middle.
   static final int FARTHEST = 12;
@@ -22,15 +22,20 @@ final class PortalView {
 
   private PortalView() {}
 
-  // For the first-person camera only. Client thread only.
-  static boolean isSeen(Minecraft minecraft, LocalPlayer player, PortalBox portal) {
+  static double distance(LocalPlayer player, PortalBox portal) {
+    return player.getEyePosition().distanceTo(middle(portal));
+  }
+
+  // For a portal within FARTHEST and the first-person camera only. Client thread only.
+  static PortalSight sight(Minecraft minecraft, LocalPlayer player, PortalBox portal) {
+    if (distance(player, portal) < NEAREST) {
+      return PortalSight.TOO_CLOSE;
+    }
     final Vec3 eyes = player.getEyePosition();
     final Vec3 middle = middle(portal);
-    final double distance = eyes.distanceTo(middle);
-    return distance >= NEAREST
-        && distance <= FARTHEST
-        && isInMiddle(minecraft, player, middle.subtract(eyes))
-        && !isHidden(player, eyes, middle);
+    return isInMiddle(minecraft, player, middle.subtract(eyes)) && !isHidden(player, eyes, middle)
+        ? PortalSight.LOOKED_AT
+        : PortalSight.NOT_LOOKED_AT;
   }
 
   private static boolean isInMiddle(Minecraft minecraft, LocalPlayer player, Vec3 toPortal) {

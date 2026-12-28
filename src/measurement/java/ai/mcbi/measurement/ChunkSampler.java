@@ -1,10 +1,10 @@
 package ai.mcbi.measurement;
 
 import ai.mcbi.Mcbi;
-import ai.mcbi.guesses.ChunkContents;
-import ai.mcbi.guesses.ChunkCopy;
-import ai.mcbi.guesses.ChunkReader;
-import ai.mcbi.guesses.StructureGuesser;
+import ai.mcbi.estimates.ChunkContents;
+import ai.mcbi.estimates.ChunkCopy;
+import ai.mcbi.estimates.ChunkReader;
+import ai.mcbi.estimates.StructureEstimator;
 import ai.mcbi.pieces.PieceMatch;
 import ai.mcbi.port.GameCalls;
 import ai.mcbi.structures.ChunkStructures;
@@ -65,7 +65,7 @@ final class ChunkSampler {
           BuiltInRegistries.BLOCK.keySet().stream()
               .map(Object::toString)
               .collect(Collectors.toSet()));
-  private final StructureGuesser guesser;
+  private final StructureEstimator estimator;
   private final ExecutorService workers;
 
   ChunkSampler(
@@ -74,7 +74,7 @@ final class ChunkSampler {
     this.server = server;
     this.samples = samples;
     final long start = System.nanoTime();
-    this.guesser = StructureGuesser.load();
+    this.estimator = StructureEstimator.load();
     Mcbi.LOGGER.info(
         "Read the pieces in {} ms", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
     this.workers =
@@ -158,7 +158,7 @@ final class ChunkSampler {
         level.getChunkSource().getChunkNow(GameCalls.chunkX(position), GameCalls.chunkZ(position));
     final long start = System.nanoTime();
     final ChunkCopy copy =
-        guesser.copy(
+        estimator.copy(
             chunk,
             (x, z) ->
                 Optional.ofNullable(
@@ -181,7 +181,7 @@ final class ChunkSampler {
     return CompletableFuture.supplyAsync(
         () -> {
           final long findStart = System.nanoTime();
-          final Set<PieceMatch> matches = guesser.findPieces(copy);
+          final Set<PieceMatch> matches = estimator.findPieces(copy);
           final long findNanos = System.nanoTime() - findStart;
           return new ChunkSample(
               GameCalls.chunkX(position),

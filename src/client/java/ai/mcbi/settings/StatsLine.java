@@ -8,7 +8,7 @@ import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 
-// The groups of the Your world tab, in one column or in two side by side.
+// The groups of the World history tab, in one column or in two side by side.
 final class StatsLine extends PageLine {
   // The spaces are the design's.
   private static final int SPACE_BETWEEN_COLUMNS = 20;

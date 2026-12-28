@@ -14,9 +14,9 @@ import net.fabricmc.fabric.impl.client.gametest.context.TestDedicatedServerConte
 import net.fabricmc.fabric.impl.client.gametest.util.DedicatedServerImplUtil;
 import net.minecraft.client.gui.screens.TitleScreen;
 
-// Samples the chunks of new worlds, or of one saved world, and compares the guesses with the
-// structures the game placed. How to run it is in docs/structure-guesses.md.
-public final class StructureGuessMeasurement implements FabricClientGameTest {
+// Samples the chunks of new worlds, or of one saved world, and compares the estimates with the
+// structures the game placed. How to run it is in docs/structure-estimates.md.
+public final class StructureEstimateMeasurement implements FabricClientGameTest {
   // Chosen: a free port apart from those the game tests use.
   private static final String SERVER_PORT = "47713";
 
@@ -59,7 +59,7 @@ public final class StructureGuessMeasurement implements FabricClientGameTest {
     // Making a server leaves the world creation screen open, and a test must end on the title
     // screen.
     context.setScreen(TitleScreen::new);
-    new GuessReport(folder.resolve("report.md")).writeForNewWorlds(files);
+    new EstimateReport(folder.resolve("report.md")).writeForNewWorlds(files);
   }
 
   private static void sampleNewWorld(
@@ -82,7 +82,7 @@ public final class StructureGuessMeasurement implements FabricClientGameTest {
     if (!file.exists()) {
       file.write(samples -> sampleSavedWorld(context, world, samples));
     }
-    new GuessReport(folder.resolve("report-saved-world.md")).writeForSavedWorld(file);
+    new EstimateReport(folder.resolve("report-saved-world.md")).writeForSavedWorld(file);
   }
 
   private static void sampleSavedWorld(

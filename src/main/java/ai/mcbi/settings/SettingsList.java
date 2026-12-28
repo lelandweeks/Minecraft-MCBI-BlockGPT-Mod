@@ -6,11 +6,11 @@ import java.util.Optional;
 
 // Every setting the screen shows, in order.
 public final class SettingsList {
-  private static final SettingRow REMEMBER_YOUR_WORLDS =
+  private static final SettingRow WORLD_HISTORY =
       new SettingRow.Value(
-          "mcbi.settings.remember_your_worlds",
-          Optional.of("mcbi.settings.remember_your_worlds.description"),
-          config -> onOrOff(config.isJournalEnabled()),
+          "mcbi.settings.journal",
+          Optional.of("mcbi.settings.journal.description"),
+          config -> onOrPaused(config.isJournalEnabled()),
           config -> config.withJournalEnabled(!config.isJournalEnabled()));
 
   private static final SettingRow SHOW_WHERE_YOU_DIED =
@@ -20,7 +20,7 @@ public final class SettingsList {
           config -> onOrOff(config.isDeathLineShown()),
           config -> config.withDeathLineShown(!config.isDeathLineShown()));
 
-  private static final SettingRow BACK_UP_YOUR_WORLDS =
+  private static final SettingRow SYNC_HISTORY =
       new SettingRow.Value(
           "mcbi.settings.world_history",
           Optional.empty(),
@@ -38,12 +38,14 @@ public final class SettingsList {
                   config -> config.withStructureStackShown(!config.isStructureStackShown())),
               new SettingRow.ServerValue(
                   new SettingRow.Value(
-                      "mcbi.settings.guess_on_servers",
-                      Optional.of("mcbi.settings.guess_on_servers.description"),
-                      config -> onOrOff(config.isGuessingOnServers()),
-                      config -> config.withGuessingOnServers(!config.isGuessingOnServers())),
+                      "mcbi.settings.structure_stack_shown_on_servers",
+                      Optional.of("mcbi.settings.structure_stack_shown_on_servers.description"),
+                      config -> onOrOff(config.isStructureStackShownOnServers()),
+                      config ->
+                          config.withStructureStackShownOnServers(
+                              !config.isStructureStackShownOnServers())),
                   "mcbi.settings.off",
-                  "mcbi.settings.guess_on_servers.off_by_server"),
+                  "mcbi.structure_stack.off_by_server"),
               new SettingRow.Value(
                   "mcbi.settings.structure_stack_corner",
                   Optional.of("mcbi.settings.structure_stack_corner.description"),
@@ -73,11 +75,11 @@ public final class SettingsList {
 
   public static final List<SettingSection> LINKED =
       List.of(
-          yourWorld(
+          history(
               List.of(
-                  REMEMBER_YOUR_WORLDS,
+                  WORLD_HISTORY,
                   SHOW_WHERE_YOU_DIED,
-                  BACK_UP_YOUR_WORLDS,
+                  SYNC_HISTORY,
                   new SettingRow.StoredWorld("mcbi.settings.stored_world"))),
           STRUCTURE_STACK,
           CONTROLS,
@@ -85,19 +87,20 @@ public final class SettingsList {
 
   public static final List<SettingSection> NOT_LINKED =
       List.of(
-          yourWorld(List.of(REMEMBER_YOUR_WORLDS, SHOW_WHERE_YOU_DIED)),
-          STRUCTURE_STACK,
-          CONTROLS,
-          ACCOUNT);
+          history(List.of(WORLD_HISTORY, SHOW_WHERE_YOU_DIED)), STRUCTURE_STACK, CONTROLS, ACCOUNT);
 
   private SettingsList() {}
 
-  private static SettingSection yourWorld(List<SettingRow> rows) {
-    return new SettingSection("mcbi.settings.your_world", rows);
+  private static SettingSection history(List<SettingRow> rows) {
+    return new SettingSection("mcbi.settings.history", rows);
   }
 
   private static String onOrOff(boolean isOn) {
     return isOn ? "mcbi.settings.on" : "mcbi.settings.off";
+  }
+
+  private static String onOrPaused(boolean isOn) {
+    return isOn ? "mcbi.settings.on" : "mcbi.settings.paused";
   }
 
   private static String shownOrHidden(boolean isShown) {

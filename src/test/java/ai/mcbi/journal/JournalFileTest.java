@@ -106,6 +106,9 @@ class JournalFileTest {
             + ",\"villager_id\":\"5c1f8f0e-9a1c-4f55-8f0b-8f1f5a3f7c11\"}",
         line(new VillagerGone(TIME, "5c1f8f0e-9a1c-4f55-8f0b-8f1f5a3f7c11")));
     assertEquals(
+        start + "\"portal_star\"," + time + ",\"place\":" + place + ",\"starred\":true}",
+        line(new PortalStar(TIME, new Place(OVERWORLD, 1, 64, 2), true)));
+    assertEquals(
         start
             + "\"container_placed\","
             + time
@@ -291,6 +294,22 @@ class JournalFileTest {
         loaded(JournalFile.read(Optional.of(state.toString()), lines(events), ITEMS));
 
     assertSameJournal(applied(events), read);
+  }
+
+  @Test
+  void portalStarsAStateFrom020LeavesOutAreReadFromTheLogAgain() {
+    final var place = new Place(OVERWORLD, 104, 64, -212);
+    final List<JournalEvent> events =
+        List.of(new PortalStar(TIME, place, true), new PortalStar(LATER, place, false));
+    final JsonObject state =
+        JsonParser.parseString(JournalFile.state(applied(events), events.size(), DATA_VERSION))
+            .getAsJsonObject();
+    state.remove("portal_stars");
+
+    final Journal read =
+        loaded(JournalFile.read(Optional.of(state.toString()), lines(events), ITEMS));
+
+    assertEquals(List.of(new PortalStar(LATER, place, false)), read.portalStars());
   }
 
   @Test
@@ -588,6 +607,7 @@ class JournalFileTest {
         new ContainerFilled(TIME, doubleChest),
         new VillagerSeen(LATER, TRADES.villagerId(), new Place(OVERWORLD, 40, 64, 2)),
         new VillagerGone(LATER, "a0c4b1f2-3c55-4b39-9d53-6b1f8d1f2e44"),
+        new PortalStar(TIME, new Place(OVERWORLD, 104, 64, -212), true),
         new SessionEnd(LATER, 95),
         new ChunkTime(TIME, List.of(new ChunkSeconds(new ChunkPosition(OVERWORLD, -3, 7), 80))));
   }
@@ -613,7 +633,8 @@ class JournalFileTest {
         || event instanceof VillagerTrades
         || event instanceof VillagerSighting
         || event instanceof ContainerPlaced
-        || event instanceof ContainerFilled;
+        || event instanceof ContainerFilled
+        || event instanceof PortalStar;
   }
 
   // startChunk is both chunk coordinates of the city's start.
@@ -664,6 +685,7 @@ class JournalFileTest {
     assertEquals(expected.namedPlaces(), actual.namedPlaces());
     assertEquals(expected.villagerTrades(), actual.villagerTrades());
     assertEquals(expected.villagerSightings(), actual.villagerSightings());
+    assertEquals(expected.portalStars(), actual.portalStars());
     assertEquals(expected.placedContainers(), actual.placedContainers());
     assertEquals(expected.filledContainers(), actual.filledContainers());
   }

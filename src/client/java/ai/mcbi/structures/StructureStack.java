@@ -3,7 +3,8 @@ package ai.mcbi.structures;
 import ai.mcbi.Mcbi;
 import ai.mcbi.access.FeatureAccess;
 import ai.mcbi.config.ConfigState;
-import ai.mcbi.guesses.ServerGuesses;
+import ai.mcbi.config.Corner;
+import ai.mcbi.estimates.ServerEstimates;
 import ai.mcbi.port.ClientGameCalls;
 import ai.mcbi.port.Drawing;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.ChatFormatting;
@@ -21,11 +23,9 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.server.IntegratedServer;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 
 public final class StructureStack {
@@ -38,47 +38,33 @@ public final class StructureStack {
   // Chosen: two pixels from the edge, where the chat box sits.
   private static final int EDGE_MARGIN = 2;
 
-  // The game draws item icons 16 pixels square.
-  private static final int ICON_SIZE = 16;
-
-  // Chosen: two pixels between lines so icons never touch.
-  private static final int LINE_HEIGHT = ICON_SIZE + 2;
-
-  // Chosen: room between an icon and its name.
-  private static final int ICON_GAP = 4;
-
-  // Centers the font's 8-pixel letters on the 16-pixel icon.
-  private static final int TEXT_TOP = 4;
-
   // BOTTOM_MARGIN in the game's ChatComponent, which is private.
   private static final int CHAT_BOTTOM_MARGIN = 40;
-
-  private static final int WHITE = 0xFFFFFFFF;
 
   private final ConfigState config;
   private final StructureNames names;
   private final FeatureAccess access;
-  private final ServerGuesses guesses;
+  private final ServerEstimates estimates;
+  private final List<Supplier<List<CornerLine>>> linesAbove;
   private final KeyMapping toggleKey;
 
   // Everything below is read and written on the client thread only.
   private boolean isScanning;
   private Optional<ChunkPos> scannedChunk = Optional.empty();
   private int ticksSinceScan;
+  private List<CornerLine> structures = List.of();
+  private Layout layout = new Layout(List.of(), 0);
+  // Everything in the corner, top to bottom.
   private List<DrawnLine> lines = List.of();
   private int chatOffset;
   private boolean hasSaidLinkNeeded;
 
-  public StructureStack(
-      ConfigState config,
-      StructureNames names,
-      FeatureAccess access,
-      ServerGuesses guesses,
-      KeyMapping.Category keys) {
-    this.config = config;
-    this.names = names;
-    this.access = access;
-    this.guesses = guesses;
+  public StructureStack(Sources sources, KeyMapping.Category keys) {
+    this.config = sources.config();
+    this.names = sources.names();
+    this.access = sources.access();
+    this.estimates = sources.estimates();
+    this.linesAbove = sources.linesAbove();
     this.toggleKey =
         new KeyMapping("key.mcbi.toggle_structure_stack", InputConstants.UNKNOWN.getValue(), keys);
   }
@@ -90,22 +76,16 @@ public final class StructureStack {
   }
 
   private void draw(Drawing drawing) {
-    if (lines.isEmpty()) {
-      return;
-    }
-    final int stackHeight = lines.size() * LINE_HEIGHT;
-    final int top =
+    int top =
         config.current().structureStackCorner().isLower()
-            ? drawing.height() - EDGE_MARGIN - chatOffset - stackHeight
+            ? drawing.height() - EDGE_MARGIN - chatOffset - height(lines)
             : EDGE_MARGIN;
     final Font font = Minecraft.getInstance().font;
-    for (int i = 0; i < lines.size(); i++) {
-      draw(drawing, font, lines.get(i), top + i * LINE_HEIGHT);
+    for (DrawnLine line : lines) {
+      draw(drawing, font, line, top);
+      top += line.height();
     }
   }
-
-  // Icon and width resolved ahead of time, so a frame only draws.
-  private record DrawnLine(String name, Optional<ItemStack> icon, int width) {}
 
   private void draw(Drawing drawing, Font font, DrawnLine line, int top) {
     final int left =
@@ -113,15 +93,52 @@ public final class StructureStack {
             ? EDGE_MARGIN
             : drawing.width() - EDGE_MARGIN - line.width();
     line.icon().ifPresent(icon -> drawing.item(icon, left, top));
-    drawing.text(font, line.name(), left + ICON_SIZE + ICON_GAP, top + TEXT_TOP, WHITE, true);
+    for (int i = 0; i < line.rows().size(); i++) {
+      final int rowTop = top + DrawnLine.TEXT_TOP + i * DrawnLine.ROW_HEIGHT;
+      drawing.text(
+          font, line.rows().get(i), left + DrawnLine.TEXT_LEFT, rowTop, line.color(), true);
+    }
+  }
+
+  private static int height(List<DrawnLine> lines) {
+    return lines.stream().mapToInt(DrawnLine::height).sum();
   }
 
   private void tick(Minecraft minecraft) {
+    chatOffset = ClientGameCalls.chat().isChatFocused() ? chatHeight(minecraft) : 0;
+    updateStructures(minecraft);
+    layOut(minecraft);
+  }
+
+  // The lines above the structures show without them too.
+  private void layOut(Minecraft minecraft) {
+    final Stream<CornerLine> above = linesAbove.stream().flatMap(source -> source.get().stream());
+    final var wanted =
+        new Layout(Stream.concat(above, structures.stream()).toList(), maxWidth(minecraft));
+    if (!wanted.equals(layout)) {
+      layout = wanted;
+      lines =
+          wanted.lines().stream()
+              .map(line -> DrawnLine.of(minecraft.font, line, wanted.maxWidth()))
+              .toList();
+    }
+  }
+
+  // In a lower corner, a line ends before the hotbar.
+  private int maxWidth(Minecraft minecraft) {
+    final Corner corner = config.current().structureStackCorner();
+    if (minecraft.player == null || !corner.isLower()) {
+      return minecraft.getWindow().getGuiScaledWidth() - 2 * EDGE_MARGIN;
+    }
+    return HotbarSpace.width(minecraft, minecraft.player, corner.isLeft()) - 2 * EDGE_MARGIN;
+  }
+
+  private void updateStructures(Minecraft minecraft) {
     while (toggleKey.consumeClick()) {
       toggle(minecraft);
     }
     final IntegratedServer server = minecraft.getSingleplayerServer();
-    final boolean hasSource = server != null || guesses.canGuess();
+    final boolean hasSource = server != null || estimates.canEstimate();
     if (!config.current().isStructureStackShown() || !hasSource || minecraft.player == null) {
       clear();
       return;
@@ -131,7 +148,6 @@ public final class StructureStack {
       sayLinkNeededOnce(minecraft);
       return;
     }
-    chatOffset = ClientGameCalls.chat().isChatFocused() ? chatHeight(minecraft) : 0;
     ticksSinceScan++;
     final ChunkPos chunk = minecraft.player.chunkPosition();
     final boolean isDue =
@@ -141,7 +157,7 @@ public final class StructureStack {
       scannedChunk = Optional.of(chunk);
       ticksSinceScan = 0;
       if (server == null) {
-        guess(minecraft, chunk);
+        estimate(minecraft, chunk);
       } else {
         scan(minecraft, server);
       }
@@ -178,18 +194,18 @@ public final class StructureStack {
   }
 
   private void clear() {
-    lines = List.of();
+    structures = List.of();
     scannedChunk = Optional.empty();
     isScanning = false;
   }
 
-  private void guess(Minecraft minecraft, ChunkPos chunk) {
+  private void estimate(Minecraft minecraft, ChunkPos chunk) {
     final ClientLevel level = minecraft.level;
-    guesses.guess(
-        level, chunk, keys -> showGuesses(minecraft, new GuessedChunk(level, chunk), keys));
+    estimates.estimate(
+        level, chunk, keys -> showEstimates(minecraft, new EstimatedChunk(level, chunk), keys));
   }
 
-  private record GuessedChunk(ClientLevel level, ChunkPos position) {
+  private record EstimatedChunk(ClientLevel level, ChunkPos position) {
     boolean isAround(Minecraft minecraft) {
       return minecraft.level == level
           && minecraft.player != null
@@ -197,18 +213,13 @@ public final class StructureStack {
     }
   }
 
-  private void showGuesses(Minecraft minecraft, GuessedChunk chunk, Set<String> keys) {
+  private void showEstimates(Minecraft minecraft, EstimatedChunk chunk, Set<String> keys) {
     isScanning = false;
     if (config.current().isStructureStackShown()
-        && guesses.canGuess()
+        && estimates.canEstimate()
         && chunk.isAround(minecraft)) {
-      show(minecraft, keys.stream().map(names::lineOfGroup).map(StructureStack::guessed));
+      show(keys.stream().map(names::lineOfGroup));
     }
-  }
-
-  private static StructureLine guessed(StructureLine line) {
-    final Component name = Component.translatable("mcbi.structure_stack.guess", line.name());
-    return new StructureLine(name.getString(), line.itemId());
   }
 
   private void scan(Minecraft minecraft, IntegratedServer server) {
@@ -225,24 +236,21 @@ public final class StructureStack {
     if (!config.current().isStructureStackShown() || !minecraft.hasSingleplayerServer()) {
       return;
     }
-    show(minecraft, found.stream().map(names::lineFor));
+    show(found.stream().map(names::lineFor));
   }
 
-  private void show(Minecraft minecraft, Stream<StructureLine> found) {
-    lines =
+  private void show(Stream<StructureLine> found) {
+    structures =
         found
             .distinct()
             .sorted(Comparator.comparing(StructureLine::name))
-            .map(line -> drawn(minecraft.font, line))
+            .map(StructureStack::cornerLine)
             .toList();
   }
 
-  private static DrawnLine drawn(Font font, StructureLine line) {
-    final Optional<ItemStack> icon =
-        line.itemId()
-            .flatMap(id -> BuiltInRegistries.ITEM.getOptional(Identifier.parse(id)))
-            .map(ItemStack::new);
-    return new DrawnLine(line.name(), icon, ICON_SIZE + ICON_GAP + font.width(line.name()));
+  private static CornerLine cornerLine(StructureLine line) {
+    return new CornerLine(
+        List.of(line.name()), line.itemId().flatMap(CornerLine::icon), CornerLine.WHITE);
   }
 
   // Mirrors how ChatComponent sizes the open chat.
@@ -252,4 +260,15 @@ public final class StructureStack {
             * minecraft.options.chatScale().get();
     return CHAT_BOTTOM_MARGIN + (int) Math.ceil(height);
   }
+
+  // What the lines were last wrapped for.
+  private record Layout(List<CornerLine> lines, int maxWidth) {}
+
+  // linesAbove are read every tick, so each gives lines it has already worked out.
+  public record Sources(
+      ConfigState config,
+      StructureNames names,
+      FeatureAccess access,
+      ServerEstimates estimates,
+      List<Supplier<List<CornerLine>>> linesAbove) {}
 }

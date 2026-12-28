@@ -29,4 +29,4 @@ Each jar is in `versions/<version>/build/libs`.
 ## File formats
 
 [docs/journal-format.md](docs/journal-format.md) describes the files the mod writes: world
-memory, the settings and the ids.
+history, the settings and the ids.

@@ -6,11 +6,11 @@ import java.util.Optional;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 
-// The picture of a portal in its box on the Portals tab, or "No picture yet".
+// The picture of a portal in its box on the Portals tab, or how to take one.
 final class PortalPicture {
   // The sizes and colors are the design's, which has the picture half a unit higher.
-  static final int WIDTH = 72;
-  static final int HEIGHT = 40;
+  static final int WIDTH = 104;
+  static final int HEIGHT = 58;
   private static final int EMPTY_COLOR = 0xFF111111;
   private static final TextStyle EMPTY_TEXT = new TextStyle(0xFFA8A8A8, false);
 

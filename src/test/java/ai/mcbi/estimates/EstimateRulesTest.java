@@ -1,4 +1,4 @@
-package ai.mcbi.guesses;
+package ai.mcbi.estimates;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -13,8 +13,8 @@ import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
-class GuessRulesTest {
-  private static final GuessRules RULES = GuessRules.load();
+class EstimateRulesTest {
+  private static final EstimateRules RULES = EstimateRules.load();
   private static final StructureNames NAMES = StructureNames.load();
 
   // The hidden-blocks lists of Paper's anti-xray, its defaults and its recommended settings for
@@ -78,7 +78,7 @@ class GuessRulesTest {
 
   @Test
   void oneKindOfBlockIsEnoughOnlyWhenPlayersCannotPlaceIt() {
-    for (GuessRule rule : RULES.rules()) {
+    for (EstimateRule rule : RULES.rules()) {
       for (List<Sign> together : rule.anyOf()) {
         assertTrue(
             needsTwoKinds(together) || isUnplaceable(together) || isFortressFence(rule, together),
@@ -88,49 +88,49 @@ class GuessRulesTest {
   }
 
   @Test
-  void aStructureIsGuessedFromItsSigns() {
-    for (GuessRule rule : RULES.rules()) {
+  void aStructureIsEstimatedFromItsSigns() {
+    for (EstimateRule rule : RULES.rules()) {
       for (List<Sign> together : rule.anyOf()) {
-        assertEquals(Set.of(rule.key()), RULES.guess(chunkWith(rule, together)));
+        assertEquals(Set.of(rule.key()), RULES.estimate(chunkWith(rule, together)));
       }
     }
   }
 
   @Test
-  void aStructureIsNotGuessedWithOneSignMissing() {
-    for (GuessRule rule : RULES.rules()) {
+  void aStructureIsNotEstimatedWithOneSignMissing() {
+    for (EstimateRule rule : RULES.rules()) {
       for (List<Sign> together : rule.anyOf()) {
         for (Sign missing : together) {
           final List<Sign> rest = together.stream().filter(sign -> sign != missing).toList();
-          assertEquals(Set.of(), RULES.guess(chunkWith(rule, rest)), rule.key() + missing);
+          assertEquals(Set.of(), RULES.estimate(chunkWith(rule, rest)), rule.key() + missing);
         }
       }
     }
   }
 
   @Test
-  void aStructureIsNotGuessedInAnotherDimension() {
-    for (GuessRule rule : RULES.rules()) {
+  void aStructureIsNotEstimatedInAnotherTypeOfDimension() {
+    for (EstimateRule rule : RULES.rules()) {
       final ChunkContents chunk = chunkWith(rule, rule.anyOf().getFirst());
       assertEquals(
           Set.of(),
-          RULES.guess(new ChunkContents("minecraft:other", chunk.biomes(), chunk.blocks())));
+          RULES.estimate(new ChunkContents("server:own_type", chunk.biomes(), chunk.blocks())));
     }
   }
 
   @Test
   void aMonsterRoomPointsToNothing() {
-    for (String dimension : List.of("minecraft:overworld", "minecraft:the_nether")) {
+    for (String dimensionType : List.of("minecraft:overworld", "minecraft:the_nether")) {
       final var room =
           new ChunkContents(
-              dimension,
+              dimensionType,
               Set.of("minecraft:plains"),
               Map.of(
                   "minecraft:spawner", Map.of(16, 1),
                   "minecraft:cobblestone", Map.of(16, 80),
                   "minecraft:mossy_cobblestone", Map.of(16, 60),
                   "minecraft:chest", Map.of(16, 2)));
-      assertEquals(Set.of(), RULES.guess(room));
+      assertEquals(Set.of(), RULES.estimate(room));
     }
   }
 
@@ -153,19 +153,19 @@ class GuessRulesTest {
   }
 
   // Exactly as many of each sign's first block as it needs, in a section where it counts.
-  private static ChunkContents chunkWith(GuessRule rule, List<Sign> signs) {
+  private static ChunkContents chunkWith(EstimateRule rule, List<Sign> signs) {
     final Map<String, Map<Integer, Integer>> blocks = new HashMap<>();
     for (Sign sign : signs) {
       final int height = sign.maxY() == Integer.MAX_VALUE ? 0 : sign.maxY() - 16;
       blocks.put(sign.blocks().getFirst(), Map.of(height, sign.atLeast()));
     }
-    return new ChunkContents(rule.dimensions().iterator().next(), rule.biomes(), blocks);
+    return new ChunkContents(rule.dimensionTypes().iterator().next(), rule.biomes(), blocks);
   }
 
   // The one exception. Players can place these fences, but in the 95,096 chunks that players of a
   // long-played world spent time in, none stood outside a fortress, and counting them finds 88% of
   // the fortress chunks instead of 79%.
-  private static boolean isFortressFence(GuessRule rule, List<Sign> together) {
+  private static boolean isFortressFence(EstimateRule rule, List<Sign> together) {
     return rule.key().equals("nether-fortress")
         && together.stream()
             .allMatch(sign -> sign.blocks().equals(List.of("minecraft:nether_brick_fence")));

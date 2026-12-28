@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 ## Repo overview
-MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai into the game. Mod id `mcbi`. MIT licensed, public source.
+MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai into the game. Mod id `mcbi`. All rights reserved, public source.
 
 - Minecraft 1.21.11 and 26.1 to 26.4, one jar per release line, Fabric Loader, Fabric API. Java 21 for 1.21.11, Java 25 for the 26.x lines. Each line's versions and its own classes are in `versions/<line>/`; see `docs/release-lines.md`.
 - Build with the Gradle wrapper only: `./gradlew build` builds every line, `-Pline=26.4` one. Never a system Gradle.
@@ -10,13 +10,15 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 
 ## Features
 - `/mcbi <question>` sends the question to mcbi.ai's BlockGPT with what the player carries, where they are and what their ender chest held when they last opened it. A player who is not linked sees the first paragraph in chat and a link to the full answer on mcbi.ai. A linked player sees the whole answer, and the link only when mcbi.ai draws pictures or tables with it.
-- A question about the player's own world is answered on their computer from world memory: the least and most explored directions, the nearest recorded biome, villager trades, a recap of a session, and where portals lead. mcbi.ai answers the question with a world action, and the mod looks it up.
-- World memory follows each villager whose trades the player opened: where it was last seen, and whether it is gone.
-- The mod's screen has three tabs: Settings, Your world and Portals. The last two show what world memory holds about the open world, worked out on the journal thread when the tab opens. A question can open a tab.
-- The mod takes a small picture of each nether portal the player goes through and of the one they come out of, once a day at most, and shows them in the Portals tab. A mixin takes it before the game draws the hand and its interface.
-- After a respawn, a line in chat says where the player died, and in single-player how long their items have left. A setting turns it off.
-- "Back up your worlds to mcbi.ai" syncs the journal's world memory to mcbi.ai and back, for a player who is signed in. It is on once they sign in, unless they turn it off.
-- A stack in the lower-left corner of the screen lists every structure whose pieces touch the player's current chunk: one line per structure, the game's icon and the structure's name, no distances. In single-player it reads the structure data from the game running on the player's computer, never from the seed. On a server it shows guesses from the blocks in the chunk, each marked "(guess)", only while "Guess on servers" is on. That setting is off by default, and a server can turn guesses off. Guesses never go into world memory, an answer or a request. See `docs/structure-guesses.md`. It moves up or hides while chat is open. A key turns it on or off, and its corner can be changed in the config.
+- A question about the player's own world is answered on their computer from world history: the least and most explored directions, the nearest recorded biome, villager trades, a recap of a session, and where portals lead. mcbi.ai answers the question with a world action, and the mod looks it up.
+- World history follows each villager whose trades the player opened: where it was last seen, and whether it is gone.
+- The mod's screen has three tabs: Settings, World history and Portals. The last two show what world history holds about the open world, worked out on the journal thread when the tab opens. A question can open a tab.
+- The mod takes a small picture of a nether portal that has none when the player looks at it from 3 to 12 blocks away and holds still for 3 seconds. The structure stack's corner shows "Look at the portal", "Step back from the portal" or "Hold still 3". The Portals tab shows the pictures, and a button there removes one. A mixin takes the picture before the game draws the hand and its interface.
+- In single-player, chat shows "The game made a new portal here." when the game creates a portal for the player's trip. A mixin detects it, and nothing is stored or sent.
+- A star on a row of the Portals tab keeps the row at the top. It is part of world history and is synced.
+- After a respawn, chat shows where the player died, and in single-player how long until their items despawn. In single-player, a timer above the structure stack counts that down for each of the last deaths, with a compass that points at the items, and shows with the stack hidden too. The time is kept with the world. One setting turns off both.
+- "Sync history with mcbi.ai" sends the journal's world history to mcbi.ai and fetches it back, for a player who is signed in. It is on once they sign in, unless they turn it off.
+- A stack in the lower-left corner of the screen lists every structure whose pieces touch the player's current chunk: one line per structure, the game's icon and the structure's name, no distances. In single-player it reads the structure data from the game running on the player's computer, never from the seed. On a server it estimates them from the blocks in the chunk, only while "Show on servers" is on. That setting is off by default, and a server can turn the stack off. Estimates never go into world history, an answer or a request. See `docs/structure-estimates.md`. It moves up or hides while chat is open. A key turns it on or off, and its corner can be changed in the config.
 
 ## Branching
 - Never commit directly to `main` or `develop`. All changes reach them through pull requests.
@@ -57,13 +59,14 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - One question at a time per player. A second `/mcbi` while one is in flight says so in chat and sends nothing.
 - For a player who is not linked, close the connection once the first paragraph has arrived. For a linked player, read the stream to its end.
 - Requests identify the mod, its version and the Minecraft version in the `User-Agent`.
-- Every BlockGPT question carries what the player carries, their position, dimension, biome, game version and the journal's record of the ender chest, from every player, and the account token when the player is linked. Every request with the token also carries this computer's random id. Account requests send nothing more, except that linking sends the operating system and that id. No telemetry. Apart from the ender chest in a question, world memory and details of favorite places are sent only while the player is linked and has "Back up your worlds to mcbi.ai" on. Signing in turns it on, unless the player turns it off while approving the code, and signing out turns it off. Every request that carries world memory goes through `SyncClient`. The ender chest is synced, with only the item fields in `SentItem`. The journal's other containers, whose they are and their items are never synced. Portal pictures are never sent. Every detail that can be sent is listed in the README.
+- Every BlockGPT question carries what the player carries, their position, dimension, biome, game version and the journal's record of the ender chest, from every player, and the account token when the player is linked. Every request with the token also carries this computer's random id. Account requests send nothing more, except that linking sends the operating system and that id. No telemetry. Apart from the ender chest in a question, world history and details of favorite places are sent only while the player is linked and has "Sync history with mcbi.ai" on. Signing in turns it on, unless the player turns it off while approving the code, and signing out turns it off. Every request that carries world history goes through `SyncClient`. The ender chest is synced, with only the item fields in `SentItem`. The journal's other containers, whose they are and their items are never synced. Portal pictures are never sent. Every detail that can be sent is listed in the README.
 - The mod makes one request at startup to read whether the world features need a linked account, plus one to check the saved token when the player is signed in.
 - Never write question or answer text to the log.
 
 ## Player-visible text
 - Every message the player can see is a key in `assets/mcbi/lang/en_us.json`, never a string in code.
 - Sentence case. Plain words. No "please", no exclamation marks, no "successfully".
+- Say what the player gets or should do, in words players use: "You dropped your stuff. It despawns in 4 min 59 s." Do not explain how the mod works. The same goes for the README and pull request descriptions.
 - Every failure shows the player a short message that says what happened and what to do: rate limited, daily limit reached, busy, offline, timed out. Never a stack trace or a raw error string. Log the details at warn.
 - A failed startup request or sync with mcbi.ai is logged at warn and shows the player nothing.
 
@@ -75,7 +78,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 
 ## Testing
 - Unit tests are regression guards for critical logic, not a way to anchor behavior.
-- Write unit tests only for critical pure logic, to keep CI time down: the streamed-answer readers, the first-paragraph cut, response parsing and error mapping, the sync cursor, merging, world identity and trail sampling, sessions, villager trades and which containers are the player's, and that no world memory is sent without a link or with the switch off.
+- Write unit tests only for critical pure logic, to keep CI time down: the streamed-answer readers, the first-paragraph cut, response parsing and error mapping, the sync cursor, merging, world identity and trail sampling, sessions, villager trades and which containers are the player's, and that no world history is sent without a link or with the switch off.
 - JUnit. The build fails when a test fails.
 - Every feature a player can see gets a client game test in `src/gametest/`. A feature is not done until its test passes on every line.
 - Run the game tests on one line: `./gradlew :26.4:runClientGameTest`. CI runs them on every line.

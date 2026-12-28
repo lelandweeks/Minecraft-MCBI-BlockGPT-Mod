@@ -21,12 +21,14 @@ class PortalLinksTest {
   private static final Instant TIME = Instant.parse("2026-12-13T10:15:30Z");
   private static final Place OVERWORLD_PORTAL = new Place("minecraft:overworld", 104, 64, -212);
   private static final Place NETHER_PORTAL = new Place("minecraft:the_nether", 13, 70, -27);
+  private static final PortalNames NAMES =
+      portal -> portal.equals(OVERWORLD_PORTAL) ? Optional.of("Main base") : Optional.empty();
 
   // The links of the sample world hold the facts expected.json gives for them, nearest first.
   @Test
   void theLinksOfTheSampleWorld() {
     for (SampleWorld.Case sample : SampleWorld.cases("list_portals")) {
-      final PortalLinks links = PortalLinks.from(sample.journal().portalTrips());
+      final PortalLinks links = links(sample.journal().portalTrips());
       final JsonObject facts = sample.facts();
       if (facts.has("no_trips")) {
         assertTrue(links.isEmpty(), sample.name());
@@ -40,15 +42,14 @@ class PortalLinksTest {
       assertEquals(listed + facts.get("more").getAsInt(), here.size(), sample.name());
       for (int i = 0; i < listed; i++) {
         final JsonObject portal = facts.getAsJsonArray("portals").get(i).getAsJsonObject();
-        assertEquals(link(portal), here.get(i), sample.name());
+        assertEquals(link(portal), withoutMoved(here.get(i)), sample.name());
       }
     }
   }
 
   @Test
   void aLinkWithoutATripBackSaysSo() {
-    final PortalLinks links =
-        PortalLinks.from(List.of(new PortalTrip(TIME, OVERWORLD_PORTAL, NETHER_PORTAL)));
+    final PortalLinks links = links(List.of(new PortalTrip(TIME, OVERWORLD_PORTAL, NETHER_PORTAL)));
 
     assertEquals(
         List.of(
@@ -57,7 +58,7 @@ class PortalLinksTest {
                 position(OVERWORLD_PORTAL),
                 position(NETHER_PORTAL),
                 new ChatText.Translated("mcbi.dimension.the_nether"))),
-        PortalLinksAnswer.describe(links, OVERWORLD_PORTAL));
+        PortalLinksAnswer.describe(links, NAMES, OVERWORLD_PORTAL));
     assertEquals(
         List.of(
             text(
@@ -65,7 +66,7 @@ class PortalLinksTest {
                 position(NETHER_PORTAL),
                 position(OVERWORLD_PORTAL),
                 new ChatText.Translated("mcbi.dimension.overworld"))),
-        PortalLinksAnswer.describe(links, NETHER_PORTAL));
+        PortalLinksAnswer.describe(links, NAMES, NETHER_PORTAL));
   }
 
   @Test
@@ -77,8 +78,7 @@ class PortalLinksTest {
                     TIME, new Place("minecraft:overworld", 1000 * i, 64, 0), NETHER_PORTAL))
             .toList();
 
-    final List<ChatText> lines =
-        PortalLinksAnswer.describe(PortalLinks.from(trips), OVERWORLD_PORTAL);
+    final List<ChatText> lines = PortalLinksAnswer.describe(links(trips), NAMES, OVERWORLD_PORTAL);
 
     assertEquals(
         List.of(
@@ -91,7 +91,7 @@ class PortalLinksTest {
     final var older = new Place("minecraft:overworld", 100, 64, -230);
     final var newer = new Place("minecraft:overworld", 106, 70, -212);
     final PortalLinks links =
-        PortalLinks.from(
+        links(
             List.of(
                 new PortalTrip(TIME, NETHER_PORTAL, older),
                 new PortalTrip(TIME.plusSeconds(60), newer, NETHER_PORTAL)));
@@ -104,11 +104,49 @@ class PortalLinksTest {
             .toList());
   }
 
+  // Mine aims far below Main base, so a portal there changes only the link of Mine.
+  @Test
+  void aNewPortalThatMovesNoOtherLinkIsAdvised() {
+    final var mine = new Place("minecraft:overworld", 140, 12, -120);
+
+    assertEquals(
+        text(
+            "build",
+            new ChatText.Translated("mcbi.dimension.the_nether"),
+            position(new Place("minecraft:the_nether", 17, 12, -15))),
+        advice(mine));
+  }
+
+  // The two portals are 20 blocks apart and aim at spots 3 blocks apart, nearer than the portal
+  // they share.
+  @Test
+  void aNewPortalThatWouldMoveAnotherLinkSaysWhich() {
+    final var beside = new Place("minecraft:overworld", 120, 64, -200);
+
+    assertEquals(
+        text(
+            "also_moves",
+            position(new Place("minecraft:the_nether", 15, 64, -25)),
+            new ChatText.Plain("Main base")),
+        advice(beside));
+  }
+
+  // For a portal that shares the Nether portal of Main base, which comes back at Main base.
+  private static ChatText advice(Place portal) {
+    final PortalLinks links =
+        links(
+            List.of(
+                new PortalTrip(TIME, portal, NETHER_PORTAL),
+                new PortalTrip(TIME.plusSeconds(60), NETHER_PORTAL, OVERWORLD_PORTAL),
+                new PortalTrip(TIME.plusSeconds(120), OVERWORLD_PORTAL, NETHER_PORTAL)));
+    return PortalLinksAnswer.describe(links, NAMES, portal).get(1);
+  }
+
   @Test
   void aPortalThatWasOnlyArrivedAtGoesOnceItsSourceLeadsElsewhere() {
     final var rebuilt = new Place("minecraft:overworld", 120, 64, -212);
     final PortalLinks links =
-        PortalLinks.from(
+        links(
             List.of(
                 new PortalTrip(TIME, NETHER_PORTAL, OVERWORLD_PORTAL),
                 new PortalTrip(TIME.plusSeconds(60), rebuilt, NETHER_PORTAL),
@@ -123,13 +161,30 @@ class PortalLinksTest {
   void tripsOutsideTheOverworldAndTheNetherAreLeftOut() {
     final var mine = new Place("example:mining", 1, 64, 2);
 
-    assertTrue(PortalLinks.from(List.of(new PortalTrip(TIME, mine, NETHER_PORTAL))).isEmpty());
-    assertTrue(
-        PortalLinks.from(List.of(new PortalTrip(TIME, OVERWORLD_PORTAL, OVERWORLD_PORTAL)))
-            .isEmpty());
+    assertTrue(links(List.of(new PortalTrip(TIME, mine, NETHER_PORTAL))).isEmpty());
+    assertTrue(links(List.of(new PortalTrip(TIME, OVERWORLD_PORTAL, OVERWORLD_PORTAL))).isEmpty());
     assertEquals(
         List.of(text("none")),
-        PortalLinksAnswer.describe(PortalLinks.from(List.of()), OVERWORLD_PORTAL));
+        PortalLinksAnswer.describe(links(List.of()), NAMES, OVERWORLD_PORTAL));
+  }
+
+  // expected.json does not say which other link the new portal would move.
+  private static PortalLink withoutMoved(PortalLink link) {
+    if (!(link.back() instanceof PortalLink.Return.Elsewhere elsewhere)) {
+      return link;
+    }
+    return new PortalLink(
+        link.from(),
+        link.to(),
+        new PortalLink.Return.Elsewhere(
+            elsewhere.arrival(),
+            elsewhere.advice().map(advice -> new BuildAdvice(advice.buildAt(), Optional.empty()))),
+        link.timesUsed(),
+        link.lastUsed());
+  }
+
+  private static PortalLinks links(List<PortalTrip> trips) {
+    return PortalLinks.from(new PortalRecords(trips, List.of(), List.of()));
   }
 
   private static PortalLink link(JsonObject portal) {
@@ -146,7 +201,8 @@ class PortalLinksTest {
                   SampleWorld.place(portal.getAsJsonObject("comes_back_at")),
                   Optional.ofNullable(portal.get("build_at"))
                       .map(JsonElement::getAsJsonObject)
-                      .map(SampleWorld::place));
+                      .map(SampleWorld::place)
+                      .map(buildAt -> new BuildAdvice(buildAt, Optional.empty())));
           default -> new PortalLink.Return.NotKnown();
         },
         portal.get("times_used").getAsInt(),

@@ -26,6 +26,7 @@ import ai.mcbi.journal.JournalEvent;
 import ai.mcbi.journal.JournalFile;
 import ai.mcbi.journal.JournalStore;
 import ai.mcbi.journal.Place;
+import ai.mcbi.journal.PortalStar;
 import ai.mcbi.journal.SentItem;
 import ai.mcbi.journal.SessionEnd;
 import ai.mcbi.journal.SessionStart;
@@ -154,6 +155,7 @@ class WorldSyncTest {
                 List.of()),
             new VillagerSeen(TIME, "5c1f8f0e-9a1c-4f55-8f0b-8f1f5a3f7c11", HOME),
             new VillagerGone(TIME, "5c1f8f0e-9a1c-4f55-8f0b-8f1f5a3f7c11"),
+            new PortalStar(TIME, HOME, true),
             new SessionEnd(TIME, 5));
 
     final List<String> requests = visit(LINKED, true, events, UNKNOWN_WORLD, confirmed(7));
@@ -171,6 +173,7 @@ class WorldSyncTest {
             "villager_trades",
             "villager_seen",
             "villager_gone",
+            "portal_star",
             "session_end"),
         types(body));
     assertEquals("play.example.com:25566", body.get("world_key").getAsString());
@@ -268,6 +271,15 @@ class WorldSyncTest {
 
     assertEquals(1, visit(LINKED, true, List.of(death()), UNKNOWN_WORLD, confirmed(2)).size());
     assertEquals(List.of(), visit(LINKED, true, List.of(death()), UNKNOWN_WORLD, confirmed(2)));
+  }
+
+  @Test
+  void aWorldIsSyncedUntilItIsDeletedOnTheSite() throws Exception {
+    visit(LINKED, true, List.of(death()), UNKNOWN_WORLD, confirmed(1));
+
+    assertEquals(
+        Optional.of(folder.resolve("journal")), syncedWorld(page("c.1", "other-computer")));
+    assertEquals(Optional.empty(), syncedWorld(UNKNOWN_WORLD));
   }
 
   @Test
@@ -525,6 +537,17 @@ class WorldSyncTest {
     final Optional<EnderChestContents> enderChest = game.store.enderChest().get();
     game.quit();
     return enderChest;
+  }
+
+  private Optional<Path> syncedWorld(String... answers) throws Exception {
+    try (var server = new RecordingServer(answers)) {
+      final var game = new Game(server, LINKED, true);
+      game.store.open(world());
+      game.waitForSync();
+      final Optional<Path> synced = game.sync.syncedWorld();
+      game.quit();
+      return synced;
+    }
   }
 
   private static SyncScope scope(Game game) throws Exception {

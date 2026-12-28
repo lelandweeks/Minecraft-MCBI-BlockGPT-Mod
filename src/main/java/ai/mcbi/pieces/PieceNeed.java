@@ -9,11 +9,17 @@ import java.io.Reader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.Set;
 
-// What makes a match: the share of the compared blocks that are right, and how many kinds of block
-// are among them.
-public record PieceNeed(double share, int kinds) {
+// What makes a match: a type of dimension the game generates the structure in, the share of the
+// compared
+// blocks that are right, and how many kinds of block are among them.
+public record PieceNeed(Set<String> dimensionTypes, double share, int kinds) {
   private static final String RESOURCE = "/assets/mcbi/piece-needs.json";
+
+  public PieceNeed {
+    dimensionTypes = Set.copyOf(dimensionTypes);
+  }
 
   // By the structure's group key.
   public static Map<String, PieceNeed> load() {

@@ -33,8 +33,8 @@ final class PortalRules {
     return place.dimension().equals(NETHER);
   }
 
-  // Where the game looks for a portal when a player standing in the middle of the block goes
-  // through, as NetherPortalBlock.getPortalDestination works it out.
+  // Where the game looks for a portal when a player goes through at the middle of one, as
+  // NetherPortalBlock.getPortalDestination works it out.
   static Place otherSide(Place place) {
     final double scale = isNether(place) ? NETHER_SCALE : 1.0 / NETHER_SCALE;
     return new Place(

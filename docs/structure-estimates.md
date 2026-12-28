@@ -1,35 +1,36 @@
-# Structure guesses
+# Structure estimates
 
-A server does not tell the game which structures it has. With "Guess on servers" on, the structure
-stack shows guesses from the blocks the server sent. There are two ways to guess:
+A server does not tell the game which structures it has. With "Show on servers" on, the structure
+stack shows estimates from the blocks the server sent. There are two ways to estimate:
 
-- **Counting blocks.** `GuessRules` counts the blocks in the player's chunk and applies rules.
+- **Counting blocks.** `EstimateRules` counts the blocks in the player's chunk and applies rules.
 - **Whole pieces.** `ai.mcbi.pieces` looks for the fixed shapes structures are built from, in the
   chunk and the 8 around it.
 
-`StructureGuesser` guesses a structure when either way finds it. Ancient Cities, End Cities, Nether
+`StructureEstimator` estimates a structure when either way finds it. Ancient Cities, End Cities, Nether
 Fortresses and Strongholds have both. Ocean Ruins and Witch Huts have only a rule, since their
 pieces match what players build. Every other kind has only pieces. Nether Fossils and Buried
-Treasure are not guessed: they are made of blocks that servers fake or that prove nothing.
+Treasure are not estimated: they are made of blocks that servers fake or that prove nothing.
 
-`ServerGuesses` runs it: it copies the blocks on the client thread and compares them on a thread of
+`ServerEstimates` runs it: it copies the blocks on the client thread and compares them on a thread of
 its own. It reads the pieces the first time it needs them. It also reads the message a server sends
-to turn guesses off, `mcbi:no-structure-guesses`, which must be the whole message.
+to turn the stack off, `mcbi:no-structure-guesses`, which must be the whole message.
 
 ## The rules for counting blocks
 
-They are in `src/main/resources/assets/mcbi/structure-guesses.json`. Each entry is for one group in
+They are in `src/main/resources/assets/mcbi/structure-estimates.json`. Each entry is for one group in
 `structures.json`:
 
 - `key`: the group's key.
-- `dimensions`: the chunk must be in one of them.
+- `dimensionTypes`: the chunk's dimension must be of one of these types. Its own id is not compared,
+  since a server names its extra worlds as it likes.
 - `biomes`: the chunk must have at least one of them. An empty list is any biome.
 - `anyOf`: a list of rules, and one that holds is enough. A rule is a list of signs that must all be
   in the chunk. A sign is a list of blocks, counted together, and the number needed. With `minY` or
   `maxY` it counts only blocks from `minY` up to and not including `maxY`. Both are multiples of 16,
   since the game stores a chunk in layers of 16 blocks.
 
-Two limits, which `GuessRulesTest` checks:
+Two limits, which `EstimateRulesTest` checks:
 
 - A rule needs two different kinds of block, unless a survival player can neither get nor place the
   one it uses. Nether brick fences are the one exception, for Nether Fortresses.
@@ -52,7 +53,7 @@ The pieces come from two places:
   version has its own shapes. `template-pieces.json` says which folder belongs to which structure,
   and which hold no building: streets, animals and villagers.
 - `recorded-pieces.json` holds those the game builds in code, recorded from new worlds. This command
-  makes the file again, in `versions/26.4/build/structure-guesses/`:
+  makes the file again, in `versions/26.4/build/structure-estimates/`:
 
   ```sh
   ./gradlew -Pline=26.4 :26.4:runStructureMeasurement -Precord=101,102,103,104
@@ -63,7 +64,8 @@ The pieces come from two places:
 
 `piece-needs.json` says what makes a match, for each structure: `share`, how much of the compared
 blocks must be right, and `kinds`, how many different blocks must be among them. A structure without
-an entry has no pieces.
+an entry has no pieces. Its `dimensionTypes` are the types of dimension the game generates the
+structure in, and its pieces are not looked for in any other.
 
 `piece-blocks.json` sorts the blocks:
 
@@ -79,11 +81,11 @@ an entry has no pieces.
 On Minecraft 26.4, on 2026-12-24, in two kinds of world:
 
 - A copy of a world many players built in for a long time. The first columns count the 95,096
-  chunks where players spent at least 10 minutes. 10 of them show a wrong guess, which is 0.11 of
+  chunks where players spent at least 10 minutes. 10 of them show a wrong estimate, which is 0.11 of
   every 1,000.
-- New worlds from the seeds 1 to 8. 11 of 101,728 random chunks show a wrong guess, and 6 of the
+- New worlds from the seeds 1 to 8. 11 of 101,728 random chunks show a wrong estimate, and 6 of the
   13,275 chunks of structures that were searched for. The last two columns count both groups for
-  the wrong guesses and the second for the chunks found.
+  the wrong estimates and the second for the chunks found.
 
 | Structure | Found by | Wrong | Its chunks found | Structures found | Wrong, new worlds | Its chunks found, new worlds |
 |---|---|---|---|---|---|---|
@@ -108,27 +110,27 @@ On Minecraft 26.4, on 2026-12-24, in two kinds of world:
 | Witch Hut | blocks | 0 | 0% of 4 | 0% of 4 | 0 | 100% of 24 |
 | Woodland Mansion | pieces | 0 | 100% of 28 | 100% of 1 | 0 | 100% of 699 |
 
-"Found by" says whether a structure is guessed from counted blocks, whole pieces or both.
+"Found by" says whether a structure is estimated from counted blocks, whole pieces or both.
 
-9 of the 10 wrong guesses are a real structure beside the chunk or reaching into it: 8 a piece whose
+9 of the 10 wrong estimates are a real structure beside the chunk or reaching into it: 8 a piece whose
 recorded edge is just outside the chunk, and 1 the suspicious gravel of Trail Ruins that counted for
 Ocean Ruins. The last is a Trial Chamber hallway that matches block for block, where the world has
 no record of one.
 
 Only one such world was measured, and the shares in `piece-needs.json` were chosen after looking at
-it. Another world can have more wrong guesses.
+it. Another world can have more wrong estimates.
 
 A Shipwreck on a beach is often missed where 1.21.11 made it, since that version mixes the woods of
 one ship.
 
-## How long a guess takes
+## How long an estimate takes
 
 Timed in a game played at normal speed, on an Apple silicon Mac on 2026-12-24. The player went from
 structure to structure in a new world, and around a copy of the world many players built in.
-Copying runs on the client thread and comparing on the guesses' own. The 99th percentile is the
-time that 99 of every 100 guesses stay within.
+Copying runs on the client thread and comparing on the estimates' own. The 99th percentile is the
+time that 99 of every 100 estimates stay within.
 
-| Minecraft | World | Guesses | Copying, 99th percentile | Comparing, 99th percentile | Comparing, longest |
+| Minecraft | World | Estimates | Copying, 99th percentile | Comparing, 99th percentile | Comparing, longest |
 |---|---|---|---|---|---|
 | 1.21.11 | new | 899 | 0.21 ms | 50.28 ms | 79.3 ms |
 | 1.21.11 | played in | 1,167 | 0.16 ms | 23.49 ms | 44.8 ms |
@@ -148,12 +150,12 @@ a starting value, and comparing does not hold up the game.
 
 This opens the game, which looks frozen while it works. For each seed it starts a server with a new
 world and generates chunks: every chunk that at least three structures of each kind touch, and 44
-squares of 17 by 17 chunks at random places. It then compares the guesses with the structures whose
+squares of 17 by 17 chunks at random places. It then compares the estimates with the structures whose
 pieces touch each chunk.
 
-`versions/<line>/build/structure-guesses/` holds the results:
+`versions/<line>/build/structure-estimates/` holds the results:
 
-- `report.md`: the wrong guesses, what was found and how long a chunk takes.
+- `report.md`: the wrong estimates, what was found and how long a chunk takes.
 - `seed-<seed>.tsv.gz`: each chunk's structures, block counts and matched pieces. A seed with a file
   is not generated again, so after a change to the counting rules the same command takes under a
   minute. After a change to the pieces, delete the files first.
