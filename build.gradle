@@ -51,7 +51,7 @@ subprojects {
 		}
 	}
 
-	// The client game tests CI and the version check run. Their game folder is made fresh on every run.
+	// The client game tests CI runs. Their game folder is made fresh on every run.
 	fabricApi {
 		configureTests {
 			createSourceSet = true
@@ -149,7 +149,7 @@ subprojects {
 		def properties = [
 			"version": project.version,
 			"loader_version": project.loader_version,
-			// The version check overrides this to run a line's code on a version outside its range.
+			// -Pminecraft_dependency=* runs a line's code on a version outside its range.
 			"minecraft_dependency": project.findProperty('minecraft_dependency') ?: "~${line}",
 			"java_version": javaVersion
 		]

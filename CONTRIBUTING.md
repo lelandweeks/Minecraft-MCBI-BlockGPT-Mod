@@ -23,7 +23,8 @@ Each jar is in `versions/<version>/build/libs`.
    which versions uploaded.
 4. If the publish job fails, use "Re-run failed jobs" within 30 days. It publishes the same jars
    and skips what is already done. Do not re-run all jobs, which builds new jars.
-5. After it finishes, download one jar from Modrinth and run the command in
+5. Paste [docs/modrinth.md](docs/modrinth.md) into the description on Modrinth if it changed.
+6. Download one jar from Modrinth and run the command in
    [SECURITY.md](SECURITY.md#check-your-download).
 
 ## File formats

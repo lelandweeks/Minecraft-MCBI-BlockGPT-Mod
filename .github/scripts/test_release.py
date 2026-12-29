@@ -27,6 +27,29 @@ MODRINTH_GAME_VERSIONS = [
 ]
 
 
+class ReleaseLineTest(unittest.TestCase):
+    def test_real_ids_are_on_the_line_of_their_first_two_parts(self):
+        self.assertEqual("26.4", release.release_line("26.4.1"))
+        self.assertEqual("26.4", release.release_line("26.4.1-rc-2"))
+        self.assertEqual("27.1", release.release_line("27.1-pre-1"))
+        self.assertEqual("26.1", release.release_line("26.1-snapshot-1"))
+        self.assertEqual("26.4", release.release_line("26.4"))
+
+    def test_an_old_version_keeps_all_three_parts(self):
+        self.assertEqual("1.21.11", release.release_line("1.21.11"))
+
+    def test_anything_else_is_refused(self):
+        for version in ("25w14a", "26", "26.4.1-rc", "26.4; rm -rf /", ""):
+            with self.subTest(version=version):
+                with self.assertRaises(ValueError):
+                    release.release_line(version)
+
+    def test_only_a_version_without_a_suffix_is_a_full_release(self):
+        self.assertTrue(release.is_full_release("26.4.1"))
+        self.assertFalse(release.is_full_release("26.4.1-rc-2"))
+        self.assertFalse(release.is_full_release("26.1-snapshot-1"))
+
+
 class GameVersionsTest(unittest.TestCase):
     def test_a_line_lists_its_full_releases_oldest_first(self):
         self.assertEqual(

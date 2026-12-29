@@ -37,7 +37,7 @@ jobs:
           exit 1
       - name: build
         run: ./gradlew build
-      - name: test the version check script
+      - name: test the release script
         run: python3 -m unittest discover -s .github/scripts
 
   build-windows:

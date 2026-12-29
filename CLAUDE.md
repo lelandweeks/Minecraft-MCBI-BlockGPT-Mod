@@ -26,7 +26,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - Small features: branch off `develop`, pull request back into `develop`.
 - Large features: an epic branch off `develop` (`epic/<name>`). Its features branch off the epic and pull request back into it; the finished epic goes back into `develop` as one pull request.
 - Hotfixes: branch off `main`, pull request back into `main`, then merge `main` into `develop`.
-- Leland reviews and merges every pull request. Never merge, never push to `main`, never open a pull request against `main`.
+- Leland reviews and merges every pull request. Never merge and never push to `main`. The only pull requests into `main` are hotfixes and releases. A release is `develop` into `main`, titled `Release 0.3.0`, opened as a draft when Leland asks for it.
 - Never push a commit whose build or tests fail. Amend rather than adding fix commits before a push.
 - No trailers or attribution in commit messages or pull request descriptions: no `Co-Authored-By`, no `Claude-Session`, no "Generated with" line. Strip any that tooling adds by default.
 - No adjacent work. Name anything else worth doing in one line in the report; do not start it.
@@ -60,7 +60,7 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - One question at a time per player. A second `/mcbi` while one is in flight says so in chat and sends nothing.
 - For a player who is not linked, close the connection once the first paragraph has arrived. For a linked player, read the stream to its end.
 - Requests identify the mod, its version and the Minecraft version in the `User-Agent`.
-- Every BlockGPT question carries what the player carries, their position, dimension, biome, game version and the journal's record of the ender chest, from every player, and the account token when the player is linked. Every request with the token also carries this computer's random id. Account requests send nothing more, except that linking sends the operating system and that id. No telemetry. Apart from the ender chest in a question, world history and details of favorite places are sent only while the player is linked and has "Sync history with mcbi.ai" on. Signing in turns it on, unless the player turns it off while approving the code, and signing out turns it off. Every request that carries world history goes through `SyncClient`. The ender chest is synced, with only the item fields in `SentItem`. The journal's other containers, whose they are and their items are never synced. Portal pictures are never sent. Every detail that can be sent is listed in the README.
+- Every BlockGPT question carries what the player carries, their position, dimension, biome, game version and the journal's record of the ender chest, from every player, and the account token when the player is linked. Every request with the token also carries this computer's random id. Account requests send nothing more, except that linking sends the operating system and that id. No telemetry. Apart from the ender chest in a question, world history and details of favorite places are sent only while the player is linked and has "Sync history with mcbi.ai" on. Signing in turns it on, unless the player turns it off while approving the code, and signing out turns it off. Every request that carries world history goes through `SyncClient`. The ender chest is synced, with only the item fields in `SentItem`. The journal's other containers, whose they are and their items are never synced. Portal pictures are never sent. Every detail that can be sent is listed in `docs/what-is-sent.md`.
 - The mod makes one request at startup to read whether the world features need a linked account, plus one to check the saved token when the player is signed in.
 - Never write question or answer text to the log.
 
@@ -85,8 +85,9 @@ MCBI BlockGPT is a Fabric mod for Minecraft: Java Edition that brings mcbi.ai in
 - Run the game tests on one line: `./gradlew :26.4:runClientGameTest`. CI runs them on every line.
 
 ## Docs
-- The README is for players: what the mod does, how to install it, its commands, what it sends, its settings. Everything in it is something a player can see or do. It says "signed in", not "linked", and holds no endpoint addresses. A feature adds a row or a line, not a section.
+- The README is for players: what the mod does, how to install it, its commands, what it sends in short, its settings. Everything in it is something a player can see or do. It says "signed in", not "linked", and holds no endpoint addresses. A feature adds a row or a line, not a section.
 - `CONTRIBUTING.md` says how to build and release the mod. The README does not link to it.
+- `docs/modrinth.md` is the text of the Modrinth page. It and the README say the same, and change in the same pull request.
 - `SECURITY.md` lists what the mod sends and stores, with the file that shows each. A change to either updates it in the same pull request.
 - `docs/` holds what a contributor needs that the code does not show. It describes what is true now.
 - None of them holds history, decisions, research or plans.

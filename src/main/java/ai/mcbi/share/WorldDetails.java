@@ -9,8 +9,8 @@ import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 
-// The context every question carries. README.md lists every field; change both together. enderChest
-// is empty when the world has no record of it.
+// The context every question carries. docs/what-is-sent.md lists every field; change both together.
+// enderChest is empty when the world has no record of it.
 public record WorldDetails(
     String gameVersion,
     String dimension,
