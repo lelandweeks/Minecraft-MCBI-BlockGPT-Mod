@@ -10,7 +10,7 @@ import java.nio.file.Path;
 import java.util.function.Consumer;
 import java.util.function.ObjLongConsumer;
 
-// Reads a world's events.jsonl for the sync. A log can hold tens of megabytes, so its lines are
+// Reads a world's events.jsonl line by line. A log can hold tens of megabytes, so its lines are
 // handed out one at a time. Journal thread only.
 public final class EventLog {
   private static final byte LINE_BREAK = '\n';

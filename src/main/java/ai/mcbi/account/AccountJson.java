@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 
 // Reads the answers of mcbi.ai's /api/mod/ endpoints. Never logs a body, which can hold a secret.
 public final class AccountJson {
-  // Field names as mcbi.ai sends them; config/mcbi-account.json keeps the same names.
+  // Field names as mcbi.ai sends them; the account file keeps the same names.
   static final String LINK_REQUIRED = "mod_features_need_link";
   static final String TOKEN = "token";
   static final String HANDLE = "handle";

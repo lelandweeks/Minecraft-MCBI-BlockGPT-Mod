@@ -1,5 +1,6 @@
 package ai.mcbi.journal;
 
+import ai.mcbi.IdFormat;
 import ai.mcbi.Mcbi;
 import ai.mcbi.places.PlaceName;
 import ai.mcbi.structures.EndCityShips;
@@ -13,10 +14,12 @@ import com.google.gson.JsonPrimitive;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Function;
 
 // Lines of events.jsonl and the state.json file, described in docs/journal-format.md; change both
@@ -43,28 +46,43 @@ public final class JournalFile {
           "session_end",
           "villager_trades",
           "container_placed",
-          "container_filled");
+          "container_filled",
+          "villager_seen",
+          "villager_gone",
+          "portal_star");
 
-  private static final String CHUNK_LOADED = "chunk_loaded";
-  private static final String STRUCTURE_SEEN = "structure_seen";
-  private static final String STRUCTURE_LOCATED = "structure_located";
-  private static final String DEATH = "death";
-  private static final String PORTAL_TRIP = "portal_trip";
+  static final String CHUNK_LOADED = "chunk_loaded";
+  static final String STRUCTURE_SEEN = "structure_seen";
+  static final String STRUCTURE_LOCATED = "structure_located";
+  static final String DEATH = "death";
+  static final String PORTAL_TRIP = "portal_trip";
+  static final String PORTAL_STAR = "portal_star";
   private static final String CONTAINER_SEEN = "container_seen";
   private static final String CONTAINER_GONE = "container_gone";
-  private static final String ENDER_CHEST_SEEN = "ender_chest_seen";
+  static final String ENDER_CHEST_SEEN = "ender_chest_seen";
   private static final String CHUNK_TIME = "chunk_time";
-  private static final String WORLD = "world";
+  static final String WORLD = "world";
   private static final String TRAIL = "trail";
   private static final String FAVORITE_PLACE = "favorite_place";
-  private static final String SESSION_START = "session_start";
-  private static final String SESSION_END = "session_end";
+  static final String SESSION_START = "session_start";
+  static final String SESSION_END = "session_end";
   private static final String VILLAGER_TRADES = "villager_trades";
+  private static final String VILLAGER_SEEN = "villager_seen";
+  private static final String VILLAGER_GONE = "villager_gone";
   private static final String CONTAINER_PLACED = "container_placed";
   private static final String CONTAINER_FILLED = "container_filled";
 
-  // The lines that may leave this computer, once the player lets them. Never containers, whose
-  // they are, items or the ender chest.
+  // Not in a state version 0.2.0 writes.
+  private static final String VILLAGER_SIGHTINGS = "villager_sightings";
+  private static final String PORTAL_STARS = "portal_stars";
+
+  // The items of an ender chest line in the form mcbi.ai is sent.
+  private static final String SENT_ITEMS = "sent_items";
+  // False on an ender chest line from another computer, whose items are in that form themselves.
+  private static final String COMPLETE = "complete";
+
+  // The lines that may leave this computer, once the player lets them. Never a container, whose it
+  // is or its items.
   private static final Set<String> SYNCED_TYPES =
       Set.of(
           CHUNK_LOADED,
@@ -72,26 +90,51 @@ public final class JournalFile {
           STRUCTURE_LOCATED,
           DEATH,
           PORTAL_TRIP,
+          PORTAL_STAR,
           CHUNK_TIME,
           TRAIL,
           FAVORITE_PLACE,
           SESSION_START,
           SESSION_END,
-          VILLAGER_TRADES);
+          VILLAGER_TRADES,
+          VILLAGER_SEEN,
+          VILLAGER_GONE,
+          ENDER_CHEST_SEEN);
 
   private JournalFile() {}
 
-  public static boolean isSynced(JsonObject line) {
-    return SYNCED_TYPES.contains(string(line, "type"));
+  // A line of the log as mcbi.ai is sent it. Empty for a line that is never sent. The sync numbers
+  // the lines this returns, so it must never answer differently for a line already in a log.
+  public static Optional<JsonObject> syncedLine(JsonObject line) {
+    final String type = string(line, "type");
+    if (!SYNCED_TYPES.contains(type)) {
+      return Optional.empty();
+    }
+    return ENDER_CHEST_SEEN.equals(type) ? syncedEnderChest(line) : Optional.of(line);
   }
 
-  // Throws JsonParseException when the line is not of a synced type or not one this version reads.
+  // Version 0.2.0 wrote ender chest lines without sent_items and never sent them.
+  private static Optional<JsonObject> syncedEnderChest(JsonObject line) {
+    final JsonObject synced = line.deepCopy();
+    if (line.has(COMPLETE)) {
+      synced.remove(COMPLETE);
+      return Optional.of(synced);
+    }
+    if (!line.has(SENT_ITEMS)) {
+      return Optional.empty();
+    }
+    synced.add("items", synced.remove(SENT_ITEMS));
+    return Optional.of(synced);
+  }
+
+  // Reads a line as mcbi.ai sends it. Throws JsonParseException when the line is not of a synced
+  // type or not one this version reads.
   public static JournalEvent readSynced(JsonObject line) {
     final int version = integer(line, "schema_version");
     if (version < OLDEST_SCHEMA_VERSION || version > SCHEMA_VERSION) {
       throw new JsonParseException("unknown schema_version " + version);
     }
-    if (!isSynced(line)) {
+    if (!SYNCED_TYPES.contains(string(line, "type"))) {
       throw new JsonParseException("a line of a type that is not synced");
     }
     return syncedEvent(line, version);
@@ -131,11 +174,14 @@ public final class JournalFile {
     root.add("located_structures", arrayOf(journal.locatedStructures(), JournalFile::located));
     root.add("deaths", arrayOf(journal.deaths(), JournalFile::death));
     root.add("portal_trips", arrayOf(journal.portalTrips(), JournalFile::portalTrip));
+    root.add(PORTAL_STARS, arrayOf(journal.portalStars(), JournalFile::portalStar));
     root.add("containers", arrayOf(journal.containers(), JournalFile::container));
     journal.enderChest().ifPresent(contents -> root.add("ender_chest", enderChest(contents)));
     root.add("chunk_seconds", arrayOf(journal.chunkSeconds(), JournalFile::chunkSeconds));
     root.add("favorite_places", arrayOf(journal.namedPlaces(), JournalFile::namedPlace));
     root.add("villager_trades", arrayOf(journal.villagerTrades(), JournalFile::villagerTrades));
+    root.add(
+        VILLAGER_SIGHTINGS, arrayOf(journal.villagerSightings(), JournalFile::villagerSighting));
     root.add(
         "placed_containers", arrayOf(journal.placedContainers(), JournalFile::containerPlaced));
     root.add("filled_containers", arrayOf(journal.filledContainers(), JournalFile::place));
@@ -147,7 +193,7 @@ public final class JournalFile {
   // rebuilds the journal from every event when it cannot.
   public static JournalRead read(
       Optional<String> stateText, List<String> eventLines, ItemVersions items) {
-    var start = new JournalRead.Loaded(new Journal(), 0);
+    var start = new JournalRead.Loaded(new Journal(), 0, Set.of());
     if (stateText.isPresent()) {
       switch (readState(stateText.get(), items)) {
         case JournalRead.Loaded loaded -> start = loaded;
@@ -161,7 +207,14 @@ public final class JournalFile {
       }
     }
     final Journal journal = start.journal();
-    for (int i = Math.min(start.eventCount(), eventLines.size()); i < eventLines.size(); i++) {
+    final int reflected = Math.min(start.eventCount(), eventLines.size());
+    if (journal.enderChest().stream().anyMatch(contents -> contents.sentItems().isEmpty())) {
+      applyAgain(journal, eventLines.subList(0, reflected), Set.of(ENDER_CHEST_SEEN), items);
+    }
+    if (!start.leftOut().isEmpty()) {
+      applyAgain(journal, eventLines.subList(0, reflected), start.leftOut(), items);
+    }
+    for (int i = reflected; i < eventLines.size(); i++) {
       try {
         final JsonObject line = asObject(JsonParser.parseString(eventLines.get(i)), "the line");
         final int version = integer(line, "schema_version");
@@ -177,7 +230,26 @@ public final class JournalFile {
             "events.jsonl line " + (i + 1) + ": " + exception.getMessage());
       }
     }
-    return new JournalRead.Loaded(journal, start.eventCount());
+    return new JournalRead.Loaded(journal, start.eventCount(), Set.of());
+  }
+
+  // Version 0.2.0 leaves sent_items, complete, the villager sightings and the portal stars out of a
+  // state it writes,
+  // and the lines the state reflects still have them. The journal opens without a line that cannot
+  // be read here.
+  private static void applyAgain(
+      Journal journal, List<String> reflectedLines, Set<String> types, ItemVersions items) {
+    for (String text : reflectedLines) {
+      try {
+        final JsonObject line = asObject(JsonParser.parseString(text), "the line");
+        if (types.contains(string(line, "type"))) {
+          journal.apply(event(line, integer(line, "schema_version"), items));
+        }
+      } catch (JsonParseException exception) {
+        Mcbi.LOGGER.warn(
+            "Skipping a line of events.jsonl that cannot be read: {}", exception.getMessage());
+      }
+    }
   }
 
   private static String type(JournalEvent event) {
@@ -187,6 +259,7 @@ public final class JournalFile {
       case LocatedStructure located -> STRUCTURE_LOCATED;
       case Death death -> DEATH;
       case PortalTrip trip -> PORTAL_TRIP;
+      case PortalStar star -> PORTAL_STAR;
       case ContainerContents contents -> CONTAINER_SEEN;
       case ContainerGone gone -> CONTAINER_GONE;
       case EnderChestContents contents -> ENDER_CHEST_SEEN;
@@ -197,6 +270,8 @@ public final class JournalFile {
       case SessionStart start -> SESSION_START;
       case SessionEnd end -> SESSION_END;
       case VillagerTrades trades -> VILLAGER_TRADES;
+      case VillagerSeen seen -> VILLAGER_SEEN;
+      case VillagerGone gone -> VILLAGER_GONE;
       case ContainerPlaced placed -> CONTAINER_PLACED;
       case ContainerFilled filled -> CONTAINER_FILLED;
     };
@@ -209,6 +284,7 @@ public final class JournalFile {
       case LocatedStructure located -> located(located);
       case Death death -> death(death);
       case PortalTrip trip -> portalTrip(trip);
+      case PortalStar star -> portalStar(star);
       case ContainerContents contents -> container(contents);
       case ContainerGone gone -> containerGone(gone);
       case EnderChestContents contents -> enderChest(contents);
@@ -219,6 +295,7 @@ public final class JournalFile {
       case SessionStart start -> timed(start);
       case SessionEnd end -> sessionEnd(end);
       case VillagerTrades trades -> villagerTrades(trades);
+      case VillagerSighting sighting -> villagerSighting(sighting);
       case ContainerPlaced placed -> containerPlaced(placed);
       case ContainerFilled filled -> containerFilled(filled);
     };
@@ -255,12 +332,16 @@ public final class JournalFile {
       case STRUCTURE_LOCATED -> readLocated(line);
       case DEATH -> readDeath(line);
       case PORTAL_TRIP -> readPortalTrip(line);
+      case PORTAL_STAR -> readPortalStar(line);
       case CHUNK_TIME -> readChunkTime(line);
       case TRAIL -> new TrailPoint(instant(line, "time"), readPlace(object(line, "place")));
       case FAVORITE_PLACE -> readNamedPlace(line);
       case SESSION_START -> new SessionStart(instant(line, "time"));
       case SESSION_END -> new SessionEnd(instant(line, "time"), countField(line, "paused_seconds"));
       case VILLAGER_TRADES -> readVillagerTrades(line);
+      case VILLAGER_SEEN -> readVillagerSeen(line);
+      case VILLAGER_GONE -> readVillagerGone(line);
+      case ENDER_CHEST_SEEN -> readReceivedEnderChest(line);
       default -> throw new JsonParseException("unknown event type " + type);
     };
   }
@@ -301,16 +382,33 @@ public final class JournalFile {
       }
       if (version >= SESSION_SCHEMA_VERSION) {
         list(root, "villager_trades", JournalFile::readVillagerTrades).forEach(journal::apply);
+        if (root.has(VILLAGER_SIGHTINGS)) {
+          list(root, VILLAGER_SIGHTINGS, JournalFile::readVillagerSighting).forEach(journal::apply);
+        }
         list(root, "filled_containers", JournalFile::readPlace)
             .forEach(place -> journal.apply(new ContainerFilled(Instant.EPOCH, List.of(place))));
       }
       if (root.has("world")) {
         journal.apply(readWorld(object(root, "world")));
       }
-      return new JournalRead.Loaded(journal, integer(root, "event_count"));
+      if (root.has(PORTAL_STARS)) {
+        list(root, PORTAL_STARS, JournalFile::readPortalStar).forEach(journal::apply);
+      }
+      return new JournalRead.Loaded(journal, integer(root, "event_count"), leftOut(root));
     } catch (JsonParseException exception) {
       return new JournalRead.Unreadable(exception.getMessage());
     }
+  }
+
+  private static Set<String> leftOut(JsonObject state) {
+    final Set<String> types = new HashSet<>();
+    if (!state.has(VILLAGER_SIGHTINGS)) {
+      types.addAll(Set.of(VILLAGER_SEEN, VILLAGER_GONE));
+    }
+    if (!state.has(PORTAL_STARS)) {
+      types.add(PORTAL_STAR);
+    }
+    return types;
   }
 
   private static <T> JsonArray arrayOf(List<T> values, Function<T, JsonObject> writer) {
@@ -381,6 +479,13 @@ public final class JournalFile {
     return object;
   }
 
+  private static JsonObject portalStar(PortalStar star) {
+    final JsonObject object = timed(star);
+    object.add("place", place(star.place()));
+    object.addProperty("starred", star.isStarred());
+    return object;
+  }
+
   private static JsonObject container(ContainerContents contents) {
     final var object = timed(contents);
     object.add("places", arrayOf(contents.places(), JournalFile::place));
@@ -397,7 +502,15 @@ public final class JournalFile {
 
   private static JsonObject enderChest(EnderChestContents contents) {
     final var object = timed(contents);
-    object.add("items", items(contents.items()));
+    final Optional<JsonArray> sentItems =
+        contents.sentItems().map(items -> arrayOf(items, SentItem::toJson));
+    if (contents.gameItems().isEmpty()) {
+      object.add("items", sentItems.orElseThrow());
+      object.addProperty(COMPLETE, false);
+      return object;
+    }
+    object.add("items", items(contents.gameItems().get()));
+    sentItems.ifPresent(items -> object.add(SENT_ITEMS, items));
     return object;
   }
 
@@ -460,11 +573,21 @@ public final class JournalFile {
     return object;
   }
 
+  // In the state, a villager that is gone is the one without a place.
+  private static JsonObject villagerSighting(VillagerSighting sighting) {
+    final JsonObject object = timed(sighting);
+    object.addProperty("villager_id", sighting.villagerId());
+    if (sighting instanceof VillagerSeen seen) {
+      object.add("place", place(seen.place()));
+    }
+    return object;
+  }
+
   private static JsonObject tradeOffer(TradeOffer offer) {
     final JsonObject object = new JsonObject();
     object.add("costs", arrayOf(offer.costs(), JournalFile::tradeItem));
     object.add("gives", tradeItem(offer.gives()));
-    object.add("enchantments", arrayOf(offer.enchantments(), JournalFile::tradeEnchantment));
+    object.add("enchantments", arrayOf(offer.enchantments(), TradeEnchantment::toJson));
     object.addProperty("uses", offer.uses());
     object.addProperty("max_uses", offer.maxUses());
     object.addProperty("sold_out", offer.isSoldOut());
@@ -475,13 +598,6 @@ public final class JournalFile {
     final JsonObject object = new JsonObject();
     object.addProperty("id", item.id());
     object.addProperty("count", item.count());
-    return object;
-  }
-
-  private static JsonObject tradeEnchantment(TradeEnchantment enchantment) {
-    final JsonObject object = new JsonObject();
-    object.addProperty("id", enchantment.id());
-    object.addProperty("level", enchantment.level());
     return object;
   }
 
@@ -592,6 +708,14 @@ public final class JournalFile {
         readPlace(object(object, "to")));
   }
 
+  private static PortalStar readPortalStar(JsonObject object) {
+    return new PortalStar(
+        instant(object, "time"),
+        readPlace(object(object, "place")),
+        optionalBoolean(object, "starred")
+            .orElseThrow(() -> new JsonParseException("starred is missing")));
+  }
+
   private static ContainerContents readContainer(
       JsonObject object, int dataVersion, ItemVersions items) {
     return new ContainerContents(
@@ -607,7 +731,35 @@ public final class JournalFile {
 
   private static EnderChestContents readEnderChest(
       JsonObject object, int dataVersion, ItemVersions items) {
-    return new EnderChestContents(instant(object, "time"), readItems(object, dataVersion, items));
+    if (!optionalBoolean(object, COMPLETE).orElse(true)) {
+      return readReceivedEnderChest(object);
+    }
+    return new EnderChestContents(
+        instant(object, "time"),
+        Optional.of(readItems(object, dataVersion, items)),
+        object.has(SENT_ITEMS)
+            ? Optional.of(list(object, SENT_ITEMS, JournalFile::readSentItem))
+            : Optional.empty());
+  }
+
+  private static EnderChestContents readReceivedEnderChest(JsonObject object) {
+    return EnderChestContents.received(
+        instant(object, "time"), list(object, "items", JournalFile::readSentItem));
+  }
+
+  private static SentItem readSentItem(JsonObject object) {
+    return readHeldItem(object)
+        .withContents(optionalList(object, "contents", JournalFile::readHeldItem));
+  }
+
+  // An item in a shulker box or bundle, which has no contents.
+  private static SentItem readHeldItem(JsonObject object) {
+    return new SentItem(
+        string(object, "id"),
+        countField(object, "count"),
+        optionalList(object, "enchantments", JournalFile::readEnchantment),
+        optionalString(object, "potion"),
+        List.of());
   }
 
   private static ChunkTime readChunkTime(JsonObject object) {
@@ -668,22 +820,43 @@ public final class JournalFile {
   private static VillagerTrades readVillagerTrades(JsonObject object) {
     return new VillagerTrades(
         instant(object, "time"),
-        string(object, "villager_id"),
+        villagerId(object),
         string(object, "profession"),
         countField(object, "level"),
         readPlace(object(object, "place")),
         list(object, "offers", JournalFile::readTradeOffer));
   }
 
+  // For the state, where only the place tells the two apart.
+  private static VillagerSighting readVillagerSighting(JsonObject object) {
+    return object.has("place") ? readVillagerSeen(object) : readVillagerGone(object);
+  }
+
+  private static VillagerSeen readVillagerSeen(JsonObject object) {
+    return new VillagerSeen(
+        instant(object, "time"), villagerId(object), readPlace(object(object, "place")));
+  }
+
+  private static VillagerGone readVillagerGone(JsonObject object) {
+    return new VillagerGone(instant(object, "time"), villagerId(object));
+  }
+
+  // The game looks a villager up by its UUID.
+  private static String villagerId(JsonObject object) {
+    final String id = string(object, "villager_id");
+    try {
+      UUID.fromString(id);
+      return id;
+    } catch (IllegalArgumentException exception) {
+      throw new JsonParseException("villager_id is not a UUID", exception);
+    }
+  }
+
   private static TradeOffer readTradeOffer(JsonObject object) {
     return new TradeOffer(
         list(object, "costs", JournalFile::readTradeItem),
         readTradeItem(object(object, "gives")),
-        list(
-            object,
-            "enchantments",
-            enchantment ->
-                new TradeEnchantment(string(enchantment, "id"), countField(enchantment, "level"))),
+        list(object, "enchantments", JournalFile::readEnchantment),
         countField(object, "uses"),
         countField(object, "max_uses"),
         optionalBoolean(object, "sold_out")
@@ -691,7 +864,15 @@ public final class JournalFile {
   }
 
   private static TradeItem readTradeItem(JsonObject object) {
-    return new TradeItem(string(object, "id"), countField(object, "count"));
+    final String id = string(object, "id");
+    if (!IdFormat.isId(id)) {
+      throw new JsonParseException("a trade item's id is not in the game's form");
+    }
+    return new TradeItem(id, countField(object, "count"));
+  }
+
+  private static TradeEnchantment readEnchantment(JsonObject object) {
+    return new TradeEnchantment(string(object, "id"), countField(object, "level"));
   }
 
   private static int countField(JsonObject object, String name) {
@@ -740,6 +921,11 @@ public final class JournalFile {
     return values;
   }
 
+  private static <T> List<T> optionalList(
+      JsonObject object, String name, Function<JsonObject, T> reader) {
+    return object.has(name) ? list(object, name, reader) : List.of();
+  }
+
   private static JsonArray array(JsonObject object, String name) {
     final JsonElement value = object.get(name);
     if (value == null || !value.isJsonArray()) {
@@ -759,7 +945,7 @@ public final class JournalFile {
     return value.getAsJsonObject();
   }
 
-  private static String string(JsonObject object, String name) {
+  static String string(JsonObject object, String name) {
     return asString(object.get(name), name);
   }
 
@@ -800,7 +986,7 @@ public final class JournalFile {
     return (int) number;
   }
 
-  private static Instant instant(JsonObject object, String name) {
+  static Instant instant(JsonObject object, String name) {
     try {
       return Instant.parse(string(object, name));
     } catch (DateTimeParseException exception) {

@@ -35,7 +35,8 @@ class OracleClientTest {
           new BlockPos(120, 64, -30),
           Optional.of("minecraft:plains"),
           Optional.of("minecraft:iron_pickaxe"),
-          List.of(new ItemCount("minecraft:cobblestone", 128)));
+          List.of(new ItemCount("minecraft:cobblestone", 128)),
+          Optional.empty());
 
   private final List<String> refusedTokens = new ArrayList<>();
 
@@ -109,7 +110,7 @@ class OracleClientTest {
             + "\"game_version\":\"26.4\",\"dimension\":\"minecraft:overworld\","
             + "\"position\":{\"x\":120,\"y\":64,\"z\":-30},"
             + "\"biome\":\"minecraft:plains\",\"held_item\":\"minecraft:iron_pickaxe\","
-            + "\"inventory\":[{\"id\":\"minecraft:cobblestone\",\"count\":128}]}}";
+            + "\"inventory\":[{\"id\":\"minecraft:cobblestone\",\"count\":128}],\"ender_chest\":null}}";
     return "POST /api/oracle HTTP/1.1\r\n"
         + ("Content-Length: " + body.length() + "\r\n")
         + "Host: 127.0.0.1:PORT\r\n"

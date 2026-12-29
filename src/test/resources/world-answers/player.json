@@ -1,0 +1,10 @@
+{
+  "time": "2026-12-22T20:15:00Z",
+  "player": {
+    "dimension": "minecraft:overworld",
+    "x": 100,
+    "y": 64,
+    "z": -200
+  },
+  "paused_seconds": 300
+}

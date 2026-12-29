@@ -1,5 +1,6 @@
 package ai.mcbi.port;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import java.util.Optional;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -40,6 +41,21 @@ public final class ClientGameCalls {
   // An empty screen closes the one shown.
   public static void setScreen(Optional<Screen> screen) {
     Minecraft.getInstance().gui.setScreen(screen.orElse(null));
+  }
+
+  // With F1.
+  public static boolean isInterfaceHidden() {
+    return Minecraft.getInstance().gui.hud.isHidden();
+  }
+
+  // A loading screen over everything else.
+  public static boolean isOverlayShown() {
+    return Minecraft.getInstance().gui.overlay() != null;
+  }
+
+  // What the game draws the window into.
+  public static RenderTarget mainRenderTarget() {
+    return Minecraft.getInstance().gameRenderer.mainRenderTarget();
   }
 
   public static ToastManager toasts() {

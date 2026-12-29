@@ -21,13 +21,12 @@ public final class BackupGameTest implements FabricClientGameTest {
   // Every type of line docs/journal-format.md says is never sent. "world" goes as the request's own
   // fields.
   private static final Set<String> NEVER_SENT =
-      Set.of(
-          "container_seen",
-          "container_gone",
-          "ender_chest_seen",
-          "container_placed",
-          "container_filled",
-          "world");
+      Set.of("container_seen", "container_gone", "container_placed", "container_filled", "world");
+
+  private static final String ENDER_CHEST = "ender_chest_seen";
+  private static final String SENT_ENDER_CHEST =
+      "[{\"id\":\"minecraft:diamond_sword\",\"count\":1,"
+          + "\"enchantments\":[{\"id\":\"minecraft:sharpness\",\"level\":5}]}]";
 
   // Chosen: the sync starts at once when it is allowed, so 5 s would show one that should not run.
   private static final int NOTHING_SENT_TICKS = 5 * 20;
@@ -53,6 +52,7 @@ public final class BackupGameTest implements FabricClientGameTest {
       final var log = MemoryLog.in(world.getWorldSave().getSaveDirectory());
       useContainers(context, player);
       log.waitForTypes(context, NEVER_SENT);
+      log.waitForTypes(context, Set.of(ENDER_CHEST));
 
       TestAccount.signIn(player);
       context.waitTicks(NOTHING_SENT_TICKS);
@@ -66,16 +66,33 @@ public final class BackupGameTest implements FabricClientGameTest {
       final List<JsonObject> expected =
           log.lines().stream()
               .filter(line -> !NEVER_SENT.contains(MemoryLog.type(line)))
+              .map(BackupGameTest::asSent)
               .limit(sent.size())
               .toList();
       if (!sent.equals(expected)) {
         throw new AssertionError("The stub got " + sent + " and not " + expected);
+      }
+      final List<String> enderChests =
+          sent.stream()
+              .filter(line -> MemoryLog.type(line).equals(ENDER_CHEST))
+              .map(line -> line.get("items").toString())
+              .toList();
+      if (!enderChests.equals(List.of(SENT_ENDER_CHEST))) {
+        throw new AssertionError("The stub got the ender chests " + enderChests);
       }
       SettingsPage.open(context, player);
       player.takeScreenshot("backup");
       context.clickScreenButton("gui.cancel");
       TestAccount.signOut(player);
     }
+  }
+
+  // An ender chest line's items are sent in the form its sent_items have.
+  private static JsonObject asSent(JsonObject line) {
+    if (MemoryLog.type(line).equals(ENDER_CHEST)) {
+      line.add("items", line.remove("sent_items"));
+    }
+    return line;
   }
 
   // Places a chest and puts diamonds into it, looks into an ender chest and breaks the chest.
@@ -85,6 +102,9 @@ public final class BackupGameTest implements FabricClientGameTest {
     final BlockPos chest = feet.east(2);
     final BlockPos enderChest = feet.west(2);
     player.runAsServer("give @a minecraft:chest");
+    player.runAsServer(
+        "item replace entity @a enderchest.0 with minecraft:diamond_sword["
+            + "minecraft:custom_name=\"Steve Smith\",minecraft:enchantments={sharpness:5}]");
     player.runAsServer(
         "setblock %d %d %d minecraft:ender_chest"
             .formatted(enderChest.getX(), enderChest.getY(), enderChest.getZ()));

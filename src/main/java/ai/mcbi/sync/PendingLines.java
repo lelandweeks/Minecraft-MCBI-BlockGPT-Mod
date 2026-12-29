@@ -29,10 +29,9 @@ public record PendingLines(List<Long> ends, List<JsonObject> batch, long start, 
         start,
         origin,
         line -> {
-          if (line.deviceId().equals(origin.thisDevice())
-              && !line.isMerged()
-              && JournalFile.isSynced(line.json())) {
-            collected.add(line.json(), line.end(), maxBytes);
+          if (line.deviceId().equals(origin.thisDevice()) && !line.isMerged()) {
+            JournalFile.syncedLine(line.json())
+                .ifPresent(synced -> collected.add(synced, line.end(), maxBytes));
           }
           collected.end = line.end();
         });

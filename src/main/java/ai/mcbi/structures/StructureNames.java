@@ -24,14 +24,17 @@ public final class StructureNames {
   private final Map<FoundStructure, StructureLine> lines;
   private final Map<FoundStructure, StructureKind> kinds;
   private final Map<String, StructureKind> groupsByKey;
+  private final Map<String, StructureLine> linesByKey;
 
   private StructureNames(
       Map<FoundStructure, StructureLine> lines,
       Map<FoundStructure, StructureKind> kinds,
-      Map<String, StructureKind> groupsByKey) {
+      Map<String, StructureKind> groupsByKey,
+      Map<String, StructureLine> linesByKey) {
     this.lines = Map.copyOf(lines);
     this.kinds = Map.copyOf(kinds);
     this.groupsByKey = Map.copyOf(groupsByKey);
+    this.linesByKey = Map.copyOf(linesByKey);
   }
 
   public static StructureNames load() {
@@ -48,6 +51,11 @@ public final class StructureNames {
     return known != null
         ? known
         : new StructureLine(IdNames.toTitleWords(structure.id()), Optional.empty());
+  }
+
+  // key is one of a group in structures.json.
+  public StructureLine lineOfGroup(String key) {
+    return linesByKey.get(key);
   }
 
   public StructureKind kindOf(FoundStructure structure) {
@@ -104,16 +112,18 @@ public final class StructureNames {
     final Map<FoundStructure, StructureLine> lines = new HashMap<>();
     final Map<FoundStructure, StructureKind> kinds = new HashMap<>();
     final Map<String, StructureKind> groupsByKey = new HashMap<>();
+    final Map<String, StructureLine> linesByKey = new HashMap<>();
     for (Group group : mapping.groups()) {
       final var line = new StructureLine(group.name(), Optional.of(group.item()));
       final var kind = new StructureKind(group.key(), group.name());
       groupsByKey.put(group.key(), kind);
+      linesByKey.put(group.key(), line);
       for (String id : group.ids()) {
         final var structure = new FoundStructure(NAMESPACE + id, group.ship());
         lines.put(structure, line);
         kinds.put(structure, kind);
       }
     }
-    return new StructureNames(lines, kinds, groupsByKey);
+    return new StructureNames(lines, kinds, groupsByKey, linesByKey);
   }
 }

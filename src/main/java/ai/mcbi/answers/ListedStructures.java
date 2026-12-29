@@ -30,7 +30,7 @@ public final class ListedStructures {
     seen.forEach(structure -> listed.add(fromSeen(structure, names)));
     final Map<Position, ListedStructure> unseen = new LinkedHashMap<>();
     for (LocatedStructure structure : located) {
-      if (!isSeen(structure, seen)) {
+      if (seen.stream().noneMatch(structure::isSameAs)) {
         final ListedStructure found = fromLocated(structure, names);
         unseen.putIfAbsent(
             new Position(found.kind(), found.dimension(), found.x(), found.z()), found);
@@ -60,17 +60,6 @@ public final class ListedStructures {
         structure.z(),
         Optional.empty(),
         Optional.of(structure.source()));
-  }
-
-  private static boolean isSeen(LocatedStructure located, List<StructureSighting> seen) {
-    final int chunkX = Math.floorDiv(located.x(), CHUNK_SIZE);
-    final int chunkZ = Math.floorDiv(located.z(), CHUNK_SIZE);
-    return seen.stream()
-        .anyMatch(structure ->
-            structure.dimension().equals(located.dimension())
-                && structure.startChunkX() == chunkX
-                && structure.startChunkZ() == chunkZ
-                && StructureNames.canBe(located.id(), structure.id()));
   }
 
   private record Position(StructureKind kind, String dimension, int x, int z) {}

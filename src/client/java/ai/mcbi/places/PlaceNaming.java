@@ -18,16 +18,24 @@ import ai.mcbi.sync.SyncStatus;
 import ai.mcbi.sync.WorldHistory;
 import ai.mcbi.sync.WorldSync;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.level.Level;
 
-// Lists the favorite places with the names BlockGPT suggested, and asks mcbi.ai for missing ones.
+// Lists the favorite places with the names BlockGPT suggested, and asks mcbi.ai for missing ones,
+// also without the player asking for the list.
 public final class PlaceNaming {
+  // Chosen: places change slowly, and a look costs the journal thread little.
+  private static final Duration LOOK_INTERVAL = Duration.ofMinutes(10);
+
   private final JournalStore store;
   private final WorldHistory history;
   private final WorldSync sync;
@@ -35,6 +43,8 @@ public final class PlaceNaming {
   private final AccountLink account;
   private final StructureNames structureNames;
 
+  // Client thread only.
+  private Optional<Look> lastLook = Optional.empty();
   // Read and written on the journal thread only.
   private boolean hasSaidWhoNames;
 
@@ -47,6 +57,37 @@ public final class PlaceNaming {
     this.structureNames = services.structureNames();
   }
 
+  public void register() {
+    ClientPlayConnectionEvents.JOIN.register(
+        (connection, sender, minecraft) -> lastLook = Optional.empty());
+    ClientTickEvents.END_CLIENT_TICK.register(this::lookWhenDue);
+  }
+
+  // Only in a synced world, which already has the names other computers got.
+  private void lookWhenDue(Minecraft minecraft) {
+    final Optional<Path> world = sync.syncedWorld();
+    if (world.isEmpty()
+        || minecraft.level == null
+        || history.token().isEmpty()
+        || lastLook.filter(look -> look.isRecent(world.get())).isPresent()) {
+      return;
+    }
+    lastLook = Optional.of(new Look(world.get(), System.nanoTime()));
+    final DimensionTypes types = knownTypes(minecraft.level);
+    store.read(
+        open -> {
+          if (open.folder().equals(world.get())) {
+            prepareRequest(open, types);
+          }
+        },
+        closed -> {});
+  }
+
+  private static DimensionTypes knownTypes(Level level) {
+    return new DimensionTypes(
+        level.dimension().identifier().toString(), PlayerDetails.dimensionType(level));
+  }
+
   // Client thread only. The answer runs on the journal thread. With the world history off it
   // neither shows nor asks for names.
   public Function<OpenJournal, List<ChatText>> answer(Place player) {
@@ -55,9 +96,7 @@ public final class PlaceNaming {
       return open ->
           FavoritePlacesAnswer.describePlaces(favorites(open.journal()), Map.of(), player);
     }
-    final var types =
-        new DimensionTypes(
-            player.dimension(), PlayerDetails.dimensionType(Minecraft.getInstance().level));
+    final DimensionTypes types = knownTypes(Minecraft.getInstance().level);
     return open -> {
       // Runs after the list is on its way to chat.
       if (!isDeleted()) {
@@ -122,7 +161,7 @@ public final class PlaceNaming {
     Minecraft.getInstance().execute(() -> send(new Unnamed(open.folder(), places, details)));
   }
 
-  // Client thread. The world history may have been turned off since the list was asked for.
+  // Client thread. The world history may have been turned off since the request was prepared.
   private void send(Unnamed unnamed) {
     final Optional<String> token = history.token();
     if (token.isEmpty() || isDeleted()) {
@@ -158,7 +197,14 @@ public final class PlaceNaming {
     }
   }
 
-  // The places of one world as the journal held them when the player asked for the list.
+  // When the places of a world were last looked at for ones without a name.
+  private record Look(Path world, long atNanos) {
+    private boolean isRecent(Path openWorld) {
+      return world.equals(openWorld) && System.nanoTime() - atNanos < LOOK_INTERVAL.toNanos();
+    }
+  }
+
+  // The places of one world as the journal held them when the request was prepared.
   private record Unnamed(Path folder, List<FavoritePlace> places, List<PlaceDetails> details) {}
 
   public record Services(

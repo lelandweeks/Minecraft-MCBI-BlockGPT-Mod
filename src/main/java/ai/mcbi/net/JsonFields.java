@@ -1,5 +1,6 @@
 package ai.mcbi.net;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
@@ -30,6 +31,18 @@ public final class JsonFields {
     return primitive(object, name)
         .filter(JsonPrimitive::isBoolean)
         .map(JsonPrimitive::getAsBoolean);
+  }
+
+  public static Optional<JsonObject> objectField(JsonObject object, String name) {
+    return Optional.ofNullable(object.get(name))
+        .filter(JsonElement::isJsonObject)
+        .map(JsonElement::getAsJsonObject);
+  }
+
+  public static Optional<JsonArray> arrayField(JsonObject object, String name) {
+    return Optional.ofNullable(object.get(name))
+        .filter(JsonElement::isJsonArray)
+        .map(JsonElement::getAsJsonArray);
   }
 
   // Empty also when the number has a fraction or lies outside min to max.

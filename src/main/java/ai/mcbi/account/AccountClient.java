@@ -47,10 +47,6 @@ public final class AccountClient {
     this.api = new ModApi(site, headers);
   }
 
-  public boolean canSendSecrets() {
-    return api.canSendSecrets();
-  }
-
   // Empty when mcbi.ai cannot be reached or its answer cannot be read.
   public Optional<Boolean> fetchLinkRequired() {
     return switch (send(SETTINGS, api.request(SETTINGS).GET())) {
@@ -61,9 +57,6 @@ public final class AccountClient {
 
   // operatingSystem is the name mcbi.ai knows it by, and names the linked mod on the account page.
   public LinkAnswer startLink(Optional<String> operatingSystem) {
-    if (!api.canSendSecrets()) {
-      return new LinkAnswer.Failed(AccountFailure.UNEXPECTED);
-    }
     final var body = new JsonObject();
     operatingSystem.ifPresent(name -> body.addProperty("os", name));
     final LinkAnswer answer =
@@ -80,9 +73,6 @@ public final class AccountClient {
   }
 
   public TokenAnswer collectToken(String deviceCode) {
-    if (!api.canSendSecrets()) {
-      return new TokenAnswer.Failed(AccountFailure.UNEXPECTED);
-    }
     final var body = new JsonObject();
     body.addProperty("device_code", deviceCode);
     headers.deviceId().ifPresent(id -> body.addProperty("device_id", id));
@@ -94,9 +84,6 @@ public final class AccountClient {
   }
 
   public AccountCheck checkAccount(String token) {
-    if (!api.canSendSecrets()) {
-      return new AccountCheck.Unknown();
-    }
     return switch (send(ACCOUNT, api.requestWithToken(ACCOUNT, token).GET())) {
       case Reply.Answered answered -> AccountJson.parseAccount(answered.status(), answered.body());
       case Reply.Unanswered unanswered -> new AccountCheck.Unknown();
@@ -104,9 +91,6 @@ public final class AccountClient {
   }
 
   public UnlinkAnswer unlink(String token) {
-    if (!api.canSendSecrets()) {
-      return new UnlinkAnswer.Refused();
-    }
     final HttpRequest.Builder request =
         api.requestWithToken(UNLINK, token).POST(HttpRequest.BodyPublishers.noBody());
     return switch (send(UNLINK, request)) {
@@ -117,9 +101,6 @@ public final class AccountClient {
   }
 
   public PlaceNamesAnswer namePlaces(String token, List<PlaceDetails> places) {
-    if (!api.canSendSecrets()) {
-      return new PlaceNamesAnswer.Failed();
-    }
     final HttpRequest.Builder request =
         api.requestWithToken(PLACE_NAMES, token)
             .header("Content-Type", "application/json")

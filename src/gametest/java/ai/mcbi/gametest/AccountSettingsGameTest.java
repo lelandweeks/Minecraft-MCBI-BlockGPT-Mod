@@ -7,20 +7,22 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 
 // Opens the settings signed out and signed in.
 public final class AccountSettingsGameTest implements FabricClientGameTest {
-  // Fabric's own width and twice its height, so a screenshot shows every row without scrolling.
-  private static final int WINDOW_WIDTH = 854;
-  private static final int WINDOW_HEIGHT = 960;
+  // The width of the design's picture, and a height that shows every row without scrolling.
+  private static final int WINDOW_WIDTH = 960;
+  private static final int WINDOW_HEIGHT = 780;
 
   @Override
   public void runTest(ClientGameTestContext context) {
     try (StubSite site = StubSite.start();
         TestSingleplayerContext world = context.worldBuilder().create()) {
       final var player = new TestPlayer(context, world.getServer());
-      context.getInput().resizeWindow(WINDOW_WIDTH, WINDOW_HEIGHT);
-      final String remember =
-          SettingsPage.row("mcbi.settings.remember_your_worlds", "mcbi.settings.on");
+      SettingsPage.resizeWindow(context, WINDOW_WIDTH, WINDOW_HEIGHT);
+      final String remember = SettingsPage.row("mcbi.settings.journal", "mcbi.settings.on");
+      final String deathLine = SettingsPage.row("mcbi.settings.death_line", "mcbi.settings.on");
       final String shown =
           SettingsPage.row("mcbi.settings.structure_stack_shown", "mcbi.settings.shown");
+      final String estimate =
+          SettingsPage.row(SettingsPage.STRUCTURE_STACK_SHOWN_ON_SERVERS, "mcbi.settings.off");
       final String corner =
           SettingsPage.row(
               "mcbi.settings.structure_stack_corner", "mcbi.settings.corner.lower_left");
@@ -30,7 +32,9 @@ public final class AccountSettingsGameTest implements FabricClientGameTest {
       signedOut.waitForRows(
           List.of(
               remember,
+              deathLine,
               shown,
+              estimate,
               corner,
               keys,
               SettingsPage.row("mcbi.settings.mcbi_account", "mcbi.settings.mcbi_account.signin")));
@@ -42,9 +46,11 @@ public final class AccountSettingsGameTest implements FabricClientGameTest {
       signedIn.waitForRows(
           List.of(
               remember,
+              deathLine,
               SettingsPage.row("mcbi.settings.world_history", "mcbi.settings.off"),
               SettingsPage.row("mcbi.settings.stored_world", "mcbi.settings.stored_world.delete"),
               shown,
+              estimate,
               corner,
               keys,
               SettingsPage.row(

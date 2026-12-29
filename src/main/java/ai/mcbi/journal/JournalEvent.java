@@ -9,6 +9,7 @@ public sealed interface JournalEvent
         LocatedStructure,
         Death,
         PortalTrip,
+        PortalStar,
         ContainerContents,
         ContainerGone,
         EnderChestContents,
@@ -19,6 +20,7 @@ public sealed interface JournalEvent
         SessionStart,
         SessionEnd,
         VillagerTrades,
+        VillagerSighting,
         ContainerPlaced,
         ContainerFilled {
   Instant time();

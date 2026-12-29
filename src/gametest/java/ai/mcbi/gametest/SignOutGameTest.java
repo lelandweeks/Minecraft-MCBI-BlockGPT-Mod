@@ -7,7 +7,6 @@ import java.util.Optional;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.fabricmc.loader.api.FabricLoader;
 
 // Signs out and asks a question.
 public final class SignOutGameTest implements FabricClientGameTest {
@@ -26,7 +25,7 @@ public final class SignOutGameTest implements FabricClientGameTest {
               StubAnswers.THIRD_PARAGRAPH));
 
       TestAccount.signOut(player);
-      final Path file = FabricLoader.getInstance().getConfigDir().resolve(AccountFile.NAME);
+      final Path file = TestAccount.file();
       if (AccountFile.read(file).credentials().isPresent()) {
         throw new AssertionError(file + " still holds the token");
       }

@@ -12,10 +12,12 @@ and `settings.gradle` includes every folder there.
 - `src/`: the line's copy of the classes in `ai.mcbi.port`, which hold every call whose form
   differs between lines.
   - `GameCalls` (main): chunk positions, a world's seed, the game's data pack, structure starts.
-  - `ClientGameCalls` (client): chat, the overlay message, screens, toasts, key registration and the
-    HUD.
+  - `ClientGameCalls` (client): chat, the overlay message, screens, toasts, key registration, the HUD
+    and what the window is drawn into.
   - `GuiDrawing` and `ListEntry` (client): the line's graphics type behind the shared `Drawing`
     interface.
+  - `ScreenTexture` (client): an image the mod draws on its screen.
+  - `TabBar` and `TabPage` (client): the game's tab bar and one tab of it.
   - `NarratedTitle` and `ChatMessagesAccessor` (gametest, in `ai.mcbi.gametest`): how the game tests
     read a button and chat.
   - `TestRegistries` (test): the game's registries for unit tests.
@@ -45,6 +47,8 @@ this computer. One test starts a dedicated server, which accepts the Minecraft E
 
 The build workflow runs the game tests on every line for each pull request, and keeps the
 screenshots and logs with its run. Its `gametest-result` check passes only when every line passes.
+It also builds every line on Windows, with its unit tests, and runs the sign-in game test there on
+26.4.
 
 ## Adding a line
 

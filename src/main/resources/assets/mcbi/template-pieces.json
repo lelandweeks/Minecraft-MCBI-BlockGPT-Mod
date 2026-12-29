@@ -1,0 +1,25 @@
+{
+  "templates": {
+    "abandoned_camp": "abandoned-camp",
+    "ancient_city": "ancient-city",
+    "bastion": "bastion-remnant",
+    "end_city": "end-city",
+    "igloo": "igloo",
+    "pillager_outpost": "pillager-outpost",
+    "ruined_portal": "ruined-portal",
+    "shipwreck": "shipwreck",
+    "trail_ruins": "trail-ruins",
+    "trial_chambers": "trial-chamber",
+    "village": "village",
+    "woodland_mansion": "woodland-mansion"
+  },
+  "skipped": [
+    "animals",
+    "decays",
+    "iron_golem",
+    "roads",
+    "streets",
+    "terminators",
+    "villagers"
+  ]
+}

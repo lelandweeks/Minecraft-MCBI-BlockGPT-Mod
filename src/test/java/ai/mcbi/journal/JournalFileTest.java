@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import ai.mcbi.places.PlaceKind;
 import ai.mcbi.places.PlaceName;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -90,6 +91,25 @@ class JournalFileTest {
         line(TRADES));
     assertEquals(
         start
+            + "\"villager_seen\","
+            + time
+            + ",\"villager_id\":\"5c1f8f0e-9a1c-4f55-8f0b-8f1f5a3f7c11\",\"place\":"
+            + place
+            + "}",
+        line(
+            new VillagerSeen(
+                TIME, "5c1f8f0e-9a1c-4f55-8f0b-8f1f5a3f7c11", new Place(OVERWORLD, 1, 64, 2))));
+    assertEquals(
+        start
+            + "\"villager_gone\","
+            + time
+            + ",\"villager_id\":\"5c1f8f0e-9a1c-4f55-8f0b-8f1f5a3f7c11\"}",
+        line(new VillagerGone(TIME, "5c1f8f0e-9a1c-4f55-8f0b-8f1f5a3f7c11")));
+    assertEquals(
+        start + "\"portal_star\"," + time + ",\"place\":" + place + ",\"starred\":true}",
+        line(new PortalStar(TIME, new Place(OVERWORLD, 1, 64, 2), true)));
+    assertEquals(
+        start
             + "\"container_placed\","
             + time
             + ",\"place\":"
@@ -118,6 +138,7 @@ class JournalFileTest {
         JournalFile.state(applied(older), older.size(), DATA_VERSION)
             .replace("\"schema_version\": 6", "\"schema_version\": 5")
             .replace("\"villager_trades\"", "\"unused_1\"")
+            .replace("\"villager_sightings\"", "\"unused_4\"")
             .replace("\"placed_containers\"", "\"unused_2\"")
             .replace("\"filled_containers\"", "\"unused_3\"");
 
@@ -196,7 +217,7 @@ class JournalFileTest {
   @Test
   void itemsFromAnOlderGameAreUpgradedOnRead() {
     final var event =
-        new EnderChestContents(TIME, List.of(new StoredItem("{\"id\":\"minecraft:stone\"}")));
+        EnderChestContents.recorded(TIME, List.of(new StoredItem("{\"id\":\"minecraft:stone\"}")));
 
     final Journal read =
         loaded(
@@ -206,8 +227,103 @@ class JournalFileTest {
                 ITEMS));
 
     assertEquals(
-        List.of(new StoredItem("{\"id\":\"minecraft:stone\",\"upgraded_from\":100}")),
-        read.enderChest().orElseThrow().items());
+        Optional.of(List.of(new StoredItem("{\"id\":\"minecraft:stone\",\"upgraded_from\":100}"))),
+        read.enderChest().orElseThrow().gameItems());
+  }
+
+  @Test
+  void anEnderChestFromAnotherComputerIsNeverReadAsGameItems() {
+    final var sword =
+        new SentItem(
+            "minecraft:diamond_sword",
+            1,
+            List.of(new TradeEnchantment("minecraft:sharpness", 5)),
+            Optional.empty(),
+            List.of());
+    final var box =
+        new SentItem("minecraft:shulker_box", 1, List.of(), Optional.empty(), List.of(sword));
+    final var received = EnderChestContents.received(TIME, List.of(box));
+    final String line =
+        JournalFile.mergedLine(new DeviceEvent("computer-2", received), OLDER_DATA_VERSION);
+
+    final Journal fromLog = loaded(JournalFile.read(Optional.empty(), List.of(line), ITEMS));
+    final String state = JournalFile.state(fromLog, 1, OLDER_DATA_VERSION);
+    final Journal fromState = loaded(JournalFile.read(Optional.of(state), List.of(line), ITEMS));
+
+    assertTrue(line.contains("\"schema_version\":6"), line);
+    assertEquals(Optional.of(received), fromLog.enderChest());
+    assertEquals(Optional.of(received), fromState.enderChest());
+  }
+
+  // 0.2.0 leaves the fields it does not know out of the state, and the log keeps them. It never
+  // read the lines its state reflects again, so a broken one among them must not matter.
+  @Test
+  void anEnderChestInAStateFrom020IsReadFromTheLogAgain() {
+    final var potion =
+        new SentItem("minecraft:potion", 1, List.of(), Optional.of("minecraft:healing"), List.of());
+    final var received = EnderChestContents.received(LATER, List.of(potion));
+    final var recorded =
+        EnderChestContents.recorded(TIME, List.of(new StoredItem("{\"id\":\"minecraft:stone\"}")));
+    final List<String> lines =
+        List.of(
+            "",
+            JournalFile.eventLine(recorded, DATA_VERSION),
+            JournalFile.mergedLine(new DeviceEvent("computer-2", received), DATA_VERSION));
+    final JsonObject state =
+        JsonParser.parseString(
+                JournalFile.state(applied(List.of(received)), lines.size(), DATA_VERSION))
+            .getAsJsonObject();
+    state.getAsJsonObject("ender_chest").remove("complete");
+
+    final Journal read = loaded(JournalFile.read(Optional.of(state.toString()), lines, ITEMS));
+
+    assertEquals(Optional.of(received), read.enderChest());
+  }
+
+  @Test
+  void villagerLinesAStateFrom020LeavesOutAreReadFromTheLogAgain() {
+    final var seen = new VillagerSeen(TIME, TRADES.villagerId(), new Place(OVERWORLD, 40, 64, 2));
+    final var gone = new VillagerGone(LATER, TRADES.villagerId());
+    final List<JournalEvent> events = List.of(TRADES, seen, gone);
+    final JsonObject state =
+        JsonParser.parseString(JournalFile.state(applied(events), events.size(), DATA_VERSION))
+            .getAsJsonObject();
+    state.remove("villager_sightings");
+
+    final Journal read =
+        loaded(JournalFile.read(Optional.of(state.toString()), lines(events), ITEMS));
+
+    assertSameJournal(applied(events), read);
+  }
+
+  @Test
+  void portalStarsAStateFrom020LeavesOutAreReadFromTheLogAgain() {
+    final var place = new Place(OVERWORLD, 104, 64, -212);
+    final List<JournalEvent> events =
+        List.of(new PortalStar(TIME, place, true), new PortalStar(LATER, place, false));
+    final JsonObject state =
+        JsonParser.parseString(JournalFile.state(applied(events), events.size(), DATA_VERSION))
+            .getAsJsonObject();
+    state.remove("portal_stars");
+
+    final Journal read =
+        loaded(JournalFile.read(Optional.of(state.toString()), lines(events), ITEMS));
+
+    assertEquals(List.of(new PortalStar(LATER, place, false)), read.portalStars());
+  }
+
+  @Test
+  void aVillagerOrItemIdTheGameCannotReadIsRefused() {
+    for (String broken :
+        List.of(
+            line(TRADES).replace(TRADES.villagerId(), "villager-1"),
+            line(new VillagerGone(TIME, "villager-1")),
+            line(TRADES).replace("minecraft:book", "Book"))) {
+      assertInstanceOf(
+          JournalRead.Unreadable.class,
+          JournalFile.read(Optional.empty(), List.of(broken), ITEMS),
+          broken);
+    }
   }
 
   @Test
@@ -467,7 +583,7 @@ class JournalFileTest {
         new ContainerContents(
             TIME, List.of(new Place(NETHER, 5, 40, 5)), "minecraft:barrel", List.of(book)),
         new ContainerGone(TIME, List.of(new Place(NETHER, 5, 40, 5))),
-        new EnderChestContents(TIME, List.of(book)),
+        EnderChestContents.recorded(TIME, List.of(book)),
         new ChunkTime(
             TIME,
             List.of(
@@ -489,6 +605,9 @@ class JournalFileTest {
             Optional.of(new Place(OVERWORLD, 7, 64, 9)),
             "minecraft:chest"),
         new ContainerFilled(TIME, doubleChest),
+        new VillagerSeen(LATER, TRADES.villagerId(), new Place(OVERWORLD, 40, 64, 2)),
+        new VillagerGone(LATER, "a0c4b1f2-3c55-4b39-9d53-6b1f8d1f2e44"),
+        new PortalStar(TIME, new Place(OVERWORLD, 104, 64, -212), true),
         new SessionEnd(LATER, 95),
         new ChunkTime(TIME, List.of(new ChunkSeconds(new ChunkPosition(OVERWORLD, -3, 7), 80))));
   }
@@ -512,8 +631,10 @@ class JournalFileTest {
     return event instanceof SessionStart
         || event instanceof SessionEnd
         || event instanceof VillagerTrades
+        || event instanceof VillagerSighting
         || event instanceof ContainerPlaced
-        || event instanceof ContainerFilled;
+        || event instanceof ContainerFilled
+        || event instanceof PortalStar;
   }
 
   // startChunk is both chunk coordinates of the city's start.
@@ -563,6 +684,8 @@ class JournalFileTest {
     assertEquals(expected.world(), actual.world());
     assertEquals(expected.namedPlaces(), actual.namedPlaces());
     assertEquals(expected.villagerTrades(), actual.villagerTrades());
+    assertEquals(expected.villagerSightings(), actual.villagerSightings());
+    assertEquals(expected.portalStars(), actual.portalStars());
     assertEquals(expected.placedContainers(), actual.placedContainers());
     assertEquals(expected.filledContainers(), actual.filledContainers());
   }

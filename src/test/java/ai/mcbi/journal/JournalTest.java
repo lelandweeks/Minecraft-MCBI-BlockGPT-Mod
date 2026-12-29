@@ -119,6 +119,45 @@ class JournalTest {
     assertEquals(List.of(newer), journal.villagerTrades());
   }
 
+  @Test
+  void theNewestLineOfAVillagerSaysWhereItIs() {
+    final var seen = new VillagerSeen(EARLIER, "villager-1", RIGHT_HALF);
+    final var gone = new VillagerGone(EARLIER, "villager-1");
+
+    final var journal = new Journal();
+    journal.apply(trades(EARLIER, 1));
+    journal.apply(seen);
+    assertEquals(List.of(new KnownVillager(trades(EARLIER, 1), RIGHT_HALF)), journal.villagers());
+
+    journal.apply(gone);
+    assertEquals(List.of(), journal.villagers());
+
+    journal.apply(trades(LATER, 2));
+    assertEquals(List.of(new KnownVillager(trades(LATER, 2), LEFT_HALF)), journal.villagers());
+  }
+
+  @Test
+  void anOlderLineFromAnotherComputerDoesNotReplaceANewerOne() {
+    final var journal = new Journal();
+    journal.apply(trades(EARLIER, 1));
+    journal.apply(new VillagerGone(LATER, "villager-1"));
+
+    journal.apply(new VillagerSeen(EARLIER, "villager-1", RIGHT_HALF));
+
+    assertEquals(List.of(), journal.villagers());
+  }
+
+  @Test
+  void theLatestStarLineOfAPlaceIsKeptAndOnATieTheLaterInTheLog() {
+    final var journal = new Journal();
+    final var takenAway = new PortalStar(LATER, LEFT_HALF, false);
+    assertTrue(journal.apply(new PortalStar(LATER, LEFT_HALF, true)));
+    assertTrue(journal.apply(takenAway));
+    assertTrue(journal.apply(new PortalStar(EARLIER, LEFT_HALF, true)));
+
+    assertEquals(List.of(takenAway), journal.portalStars());
+  }
+
   private static VillagerTrades trades(Instant time, int level) {
     return new VillagerTrades(time, "villager-1", "minecraft:cleric", level, LEFT_HALF, List.of());
   }
@@ -229,12 +268,28 @@ class JournalTest {
   @Test
   void theEnderChestIsOneRecordAndNotCountedAsAContainer() {
     final var journal = new Journal();
-    journal.apply(new EnderChestContents(EARLIER, List.of(item("stone"))));
+    journal.apply(EnderChestContents.recorded(EARLIER, List.of(item("stone"))));
 
-    assertTrue(journal.apply(new EnderChestContents(LATER, List.of())));
+    assertTrue(journal.apply(EnderChestContents.recorded(LATER, List.of())));
 
-    assertEquals(Optional.of(new EnderChestContents(LATER, List.of())), journal.enderChest());
+    assertEquals(Optional.of(EnderChestContents.recorded(LATER, List.of())), journal.enderChest());
     assertEquals(0, journal.counts().containers());
+    // Naming favorite places reads these.
+    assertEquals(List.of(), journal.playersContainers());
+  }
+
+  @Test
+  void anUnchangedEnderChestIsRecordedAgainOnALaterDay() {
+    final Instant evening = Instant.parse("2026-12-13T23:59:00Z");
+    final Instant midnight = Instant.parse("2026-12-14T00:00:00Z");
+    final List<StoredItem> items = List.of(item("stone"));
+    final var journal = new Journal();
+    journal.apply(EnderChestContents.recorded(Instant.parse("2026-12-13T00:00:00Z"), items));
+
+    assertFalse(journal.apply(EnderChestContents.recorded(evening, items)));
+    assertTrue(journal.apply(EnderChestContents.recorded(midnight, items)));
+
+    assertEquals(Optional.of(EnderChestContents.recorded(midnight, items)), journal.enderChest());
   }
 
   private static ChunkLoaded chunk(Instant time) {

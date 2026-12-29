@@ -16,8 +16,10 @@ server sends to the client.
 | Located structures | The answer to the player's own `/locate structure`, and carried explorer maps, checked once a second. | The `/locate structure` answer only: a map's dimension is not sent to the client. |
 | Deaths | Place, damage type and killer, from the integrated server. | Place, sent with the respawn, and the damage type and killer of the last damage the server sent. |
 | Portal trips | The client's position before and after a dimension change made while standing in a nether portal. | The same. |
+| Portal stars | The star the player presses on the Portals tab. | The same. |
 | Containers | The block the open menu belongs to, from the integrated server. | The block clicked in the 2 seconds before, when the screen fits it. |
 | Villager trades | The offers the game sends to the trade screen, and the villager clicked before it opened. | The same. |
+| Where a villager is, and whether it is gone | Each villager with recorded trades that the client has loaded, checked once a second. It is gone when it dies, turns into a zombie villager, or stays missing for 5 seconds while the player is within 16 blocks of its last place. | The same. |
 | Whose a container is | The player's clicks with a container in hand, and items that move from them into the open screen. | The same. |
 | Paused time | Counted by the client every tick. | None. |
 | Time in each chunk | Counted by the client every tick, without paused time. | Counted by the client every tick. |
@@ -47,8 +49,11 @@ Favorite places are worked out from the time in each chunk when asked for, and a
 | `JournalFile` | Reads and writes the lines of `events.jsonl` and `state.json`. |
 | `WorldFinder` | Finds which world, server or Realm the player joined. |
 | `WorldKey` | Names the folder of a server or Realm. All worlds behind one server address share a journal. |
+| `HistoryNumber` | Tells the histories of one server or Realm apart, and which one is in use. |
 | `WorldIds` | Keeps this computer's id and the ids of single-player worlds. |
 | `VillagerScreens`, `TradeOffers` | Match a trade screen to its villager and read its offers. |
+| `VillagerFollower`, `MissingVillagers` | Follow the villagers with recorded trades and tell which are gone. |
+| `SessionReader` | Finds the sessions in the log, for a recap. |
 | `PlacedContainers`, `OpenContainer`, `PutDetector` | Tell which containers the player placed or put an item into. |
 | `PauseTimer` | Adds up the paused time of a session. |
 | `TrailSampler` | Picks the positions that make up the trail. |
@@ -66,8 +71,8 @@ The classes are in `ai.mcbi.sync`.
 
 | Class | Does |
 | --- | --- |
-| `WorldHistory` | The one check for whether world memory may be sent. |
-| `SyncClient` | Makes every request that carries world memory. None starts without the check, and losing it stops the one in flight. |
+| `WorldHistory` | The one check for whether world history may be sent. |
+| `SyncClient` | Makes every request that carries world history. None starts without the check, and losing it stops the one in flight. |
 | `WorldSync` | Downloads when a world opens, sends once a minute and when it closes, and deletes. |
 | `PendingLines`, `SyncProgress` | Find the lines mcbi.ai does not hold yet. |
 | `SyncFile` | Reads and writes `sync.json`. |

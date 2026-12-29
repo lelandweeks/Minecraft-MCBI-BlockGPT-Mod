@@ -3,6 +3,7 @@ package ai.mcbi.gametest;
 import ai.mcbi.net.Site;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.sun.net.httpserver.HttpExchange;
@@ -17,6 +18,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 // Stands in for mcbi.ai on this computer, at the address the run sets in mcbi.address. Answers the
@@ -34,20 +37,29 @@ final class StubSite implements AutoCloseable {
   // Chosen: enough to show that the mod keeps asking.
   private static final int PENDING_POLLS = 3;
 
+  // OracleClient's own first paragraph timeout.
+  private static final int LONGEST_HOLD_SECONDS = 30;
+
   private static final int HTTP_BAD_REQUEST = 400;
   private static final int HTTP_NOT_FOUND = 404;
   // HttpServer's own default backlog.
   private static final int DEFAULT_BACKLOG = 0;
   private static final int NO_BODY = -1;
 
+  static final String PLACE_NAMES_PATH = "/api/mod/places/names";
+  static final String PLACE_NAME = "Far island";
+
   private static final Pattern MEMORY_PATH = Pattern.compile("/api/mod/worlds/[^/]+/memory");
 
   private final HttpServer server;
+  private final List<String> requests = new CopyOnWriteArrayList<>();
   private final List<StubQuestion> questions = new CopyOnWriteArrayList<>();
+  private final List<JsonObject> questionContexts = new CopyOnWriteArrayList<>();
   private final List<JsonObject> syncedLines = new CopyOnWriteArrayList<>();
   private final List<String> unlinkedTokens = new CopyOnWriteArrayList<>();
   private volatile StubReply answer = StubAnswers.WITHOUT_PICTURES;
   private volatile int pollsLeft = PENDING_POLLS;
+  private volatile CountDownLatch answerGate = new CountDownLatch(0);
 
   private StubSite(HttpServer server) {
     this.server = server;
@@ -75,11 +87,30 @@ final class StubSite implements AutoCloseable {
     answer = reply;
   }
 
+  // The next questions get their answer only after sendHeldAnswer.
+  void holdAnswer() {
+    answerGate = new CountDownLatch(1);
+  }
+
+  void sendHeldAnswer() {
+    answerGate.countDown();
+  }
+
+  // The address and whole body of every request, oldest first.
+  List<String> requests() {
+    return List.copyOf(requests);
+  }
+
   List<StubQuestion> questions() {
     return List.copyOf(questions);
   }
 
-  // The world memory lines the mod has sent, oldest first.
+  // The details sent with each question, oldest first.
+  List<JsonObject> questionContexts() {
+    return List.copyOf(questionContexts);
+  }
+
+  // The world history lines the mod has sent, oldest first.
   List<JsonObject> syncedLines() {
     return List.copyOf(syncedLines);
   }
@@ -104,6 +135,7 @@ final class StubSite implements AutoCloseable {
   private void respond(HttpExchange exchange) throws IOException {
     final String body =
         new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+    requests.add(exchange.getRequestURI() + "\n" + body);
     final StubReply reply = reply(exchange, body);
     if (reply.retryAfterSeconds().isPresent()) {
       exchange.getResponseHeaders().set("Retry-After", reply.retryAfterSeconds().get().toString());
@@ -125,16 +157,27 @@ final class StubSite implements AutoCloseable {
       case "/api/mod/token" -> pollForToken();
       case "/api/mod/unlink" -> unlink(authorization);
       case "/api/mod/worlds/sync" -> takeLines(body);
-      default ->
-          MEMORY_PATH.matcher(path).matches()
-              ? StubReply.error(HTTP_NOT_FOUND, "unknown-world")
-              : StubReply.NOT_FOUND;
+      case PLACE_NAMES_PATH -> namePlaces(body);
+      default -> MEMORY_PATH.matcher(path).matches() ? sendMemory() : StubReply.NOT_FOUND;
     };
   }
 
   private StubReply answerQuestion(String body, Optional<String> authorization) {
-    questions.add(new StubQuestion(parse(body).get("question").getAsString(), authorization));
+    final JsonObject request = parse(body);
+    questions.add(new StubQuestion(request.get("question").getAsString(), authorization));
+    questionContexts.add(request.getAsJsonObject("context"));
+    waitWhileHeld();
     return answer;
+  }
+
+  private void waitWhileHeld() {
+    try {
+      if (!answerGate.await(LONGEST_HOLD_SECONDS, TimeUnit.SECONDS)) {
+        throw new IllegalStateException("The test never sent the held answer");
+      }
+    } catch (InterruptedException exception) {
+      throw new IllegalStateException("Stopped while an answer was held", exception);
+    }
   }
 
   private StubReply startLink() {
@@ -175,6 +218,27 @@ final class StubSite implements AutoCloseable {
     final var counted = new JsonObject();
     counted.addProperty("confirmed_event", request.get("from_event").getAsInt() + events.size());
     return StubReply.ok(counted.toString());
+  }
+
+  // Knows a world once it has lines of it, and has none from another computer.
+  private StubReply sendMemory() {
+    return syncedLines.isEmpty()
+        ? StubReply.error(HTTP_NOT_FOUND, "unknown-world")
+        : StubReply.ok("{\"events\":[],\"cursor\":\"game-test-cursor\"}");
+  }
+
+  // Names the places in the End, and no other.
+  private static StubReply namePlaces(String body) {
+    final var names = new JsonArray();
+    for (JsonElement place : parse(body).getAsJsonArray("places")) {
+      names.add(
+          place.getAsJsonObject().get("dimension").getAsString().equals("minecraft:the_end")
+              ? parse("{\"name\":\"" + PLACE_NAME + "\",\"kind\":\"outpost\"}")
+              : JsonNull.INSTANCE);
+    }
+    final var answer = new JsonObject();
+    answer.add("names", names);
+    return StubReply.ok(answer.toString());
   }
 
   private static URI address() {

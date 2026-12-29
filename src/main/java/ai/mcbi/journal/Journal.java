@@ -21,10 +21,12 @@ public final class Journal {
   private final Map<LocatedKey, LocatedStructure> locatedStructures = new LinkedHashMap<>();
   private final List<Death> deaths = new ArrayList<>();
   private final List<PortalTrip> portalTrips = new ArrayList<>();
+  private final Map<Place, PortalStar> portalStars = new LinkedHashMap<>();
   private final List<ContainerContents> containers = new ArrayList<>();
   private final Map<ChunkPosition, Integer> secondsByChunk = new LinkedHashMap<>();
   private final Map<ChunkPosition, NamedPlace> namedPlaces = new LinkedHashMap<>();
   private final Map<String, VillagerTrades> tradesByVillager = new LinkedHashMap<>();
+  private final Map<String, VillagerSighting> sightingByVillager = new LinkedHashMap<>();
   // Latest last.
   private final Map<Place, ContainerPlaced> placedContainers = new LinkedHashMap<>();
   // The blocks of containers the player put an item into.
@@ -46,6 +48,7 @@ public final class Journal {
               == null;
       case Death death -> deaths.add(death);
       case PortalTrip trip -> portalTrips.add(trip);
+      case PortalStar star -> putPortalStar(star);
       case ContainerContents contents -> putContainer(contents);
       case ContainerGone gone -> removeContainer(gone.places());
       case ContainerPlaced placed -> putPlacedContainer(placed);
@@ -53,18 +56,23 @@ public final class Journal {
       case EnderChestContents contents -> putEnderChest(contents);
       case ChunkTime time -> addSeconds(time.chunkSeconds());
       case WorldRecord changed -> putWorld(changed);
-      // Kept only in the log: no answer reads the trail or the sessions, and they grow for as long
-      // as the world is played.
+      // Kept only in the log, since they grow for as long as the world is played. SessionReader
+      // reads the sessions there, and no answer reads the trail.
       case TrailPoint point -> true;
       case SessionStart start -> true;
       case SessionEnd end -> true;
       case VillagerTrades trades -> putTrades(trades);
+      case VillagerSighting sighting -> putSighting(sighting);
       case NamedPlace place -> putNamedPlace(place);
     };
   }
 
   public List<ChunkLoaded> chunks() {
     return List.copyOf(chunks.values());
+  }
+
+  public boolean hasChunk(ChunkPosition position) {
+    return chunks.containsKey(position);
   }
 
   public List<StructureSighting> structures() {
@@ -81,6 +89,11 @@ public final class Journal {
 
   public List<PortalTrip> portalTrips() {
     return List.copyOf(portalTrips);
+  }
+
+  // The latest line of each place, also where the star was taken away. In the log's order.
+  public List<PortalStar> portalStars() {
+    return List.copyOf(portalStars.values());
   }
 
   public List<ContainerContents> containers() {
@@ -151,6 +164,30 @@ public final class Journal {
     return List.copyOf(tradesByVillager.values());
   }
 
+  // Each villager not known to be gone, where it was last seen.
+  public List<KnownVillager> villagers() {
+    final List<KnownVillager> villagers = new ArrayList<>();
+    lastPlaces()
+        .forEach((villagerId, last) -> {
+          if (!last.isGone()) {
+            villagers.add(new KnownVillager(tradesByVillager.get(villagerId), last.place()));
+          }
+        });
+    return villagers;
+  }
+
+  // By villager id, for every villager with recorded trades.
+  public Map<String, LastPlace> lastPlaces() {
+    final Map<String, LastPlace> places = new LinkedHashMap<>();
+    tradesByVillager.forEach((villagerId, trades) -> places.put(villagerId, lastPlace(trades)));
+    return places;
+  }
+
+  // The newest line for each villager, whether its trades are recorded or not.
+  public List<VillagerSighting> villagerSightings() {
+    return List.copyOf(sightingByVillager.values());
+  }
+
   public Optional<EnderChestContents> enderChest() {
     return enderChest;
   }
@@ -196,9 +233,7 @@ public final class Journal {
   // A structure keeps the time it was first seen. An End City recorded without ship information
   // takes it from the next sighting that has it.
   private boolean addStructure(StructureSighting sighting) {
-    final var key =
-        new StructureKey(
-            sighting.id(), sighting.dimension(), sighting.startChunkX(), sighting.startChunkZ());
+    final StructureKey key = StructureKey.of(sighting);
     final StructureSighting recorded = structures.get(key);
     if (recorded == null) {
       structures.put(key, sighting);
@@ -238,7 +273,7 @@ public final class Journal {
   }
 
   private boolean putEnderChest(EnderChestContents contents) {
-    if (enderChest.isPresent() && enderChest.get().items().equals(contents.items())) {
+    if (enderChest.isPresent() && !contents.replaces(enderChest.get())) {
       return false;
     }
     enderChest = Optional.of(contents);
@@ -284,6 +319,27 @@ public final class Journal {
     return true;
   }
 
+  // Always logged, as trades are. A line from another computer can be older than the one held.
+  private boolean putSighting(VillagerSighting sighting) {
+    final VillagerSighting recorded = sightingByVillager.get(sighting.villagerId());
+    if (recorded == null || !sighting.time().isBefore(recorded.time())) {
+      sightingByVillager.put(sighting.villagerId(), sighting);
+    }
+    return true;
+  }
+
+  // Trades opened after the newest sighting say where the villager is themselves.
+  private LastPlace lastPlace(VillagerTrades trades) {
+    final VillagerSighting sighting = sightingByVillager.get(trades.villagerId());
+    if (sighting == null || sighting.time().isBefore(trades.time())) {
+      return new LastPlace(trades.place(), false, trades.time());
+    }
+    return switch (sighting) {
+      case VillagerSeen seen -> new LastPlace(seen.place(), false, seen.time());
+      case VillagerGone gone -> new LastPlace(trades.place(), true, gone.time());
+    };
+  }
+
   private boolean putWorld(WorldRecord changed) {
     final boolean isSame =
         world.isPresent()
@@ -306,7 +362,16 @@ public final class Journal {
     return true;
   }
 
-  private record StructureKey(String id, String dimension, int startChunkX, int startChunkZ) {}
+  // A line from another computer can be older than the one held. Of two with the same time, the
+  // later one in the log counts, so the latest goes last.
+  private boolean putPortalStar(PortalStar star) {
+    final PortalStar recorded = portalStars.get(star.place());
+    if (recorded == null || !star.time().isBefore(recorded.time())) {
+      portalStars.remove(star.place());
+      portalStars.put(star.place(), star);
+    }
+    return true;
+  }
 
   private record LocatedKey(String id, String dimension, int x, int z) {}
 }

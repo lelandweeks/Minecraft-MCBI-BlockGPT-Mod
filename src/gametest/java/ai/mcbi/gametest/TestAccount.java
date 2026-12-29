@@ -1,6 +1,10 @@
 package ai.mcbi.gametest;
 
+import ai.mcbi.account.AccountFile;
+import ai.mcbi.journal.WorldIds;
+import java.nio.file.Path;
 import java.util.List;
+import net.fabricmc.loader.api.FabricLoader;
 
 // Signs the player in to the stub's account and out again, through the commands. A test that signs
 // in signs out before it ends, since the account outlasts the world.
@@ -22,5 +26,12 @@ final class TestAccount {
   static void signOut(TestPlayer player) {
     player.type("/mcbi signout");
     player.waitForChat(List.of(PlayerText.of("mcbi.account.signed_out")));
+  }
+
+  // Where the mod keeps this game's sign-in.
+  static Path file() {
+    final String deviceId =
+        new WorldIds(FabricLoader.getInstance().getGameDir()).deviceId().orElseThrow();
+    return AccountFile.path(Path.of(System.getProperty("user.home")), deviceId);
   }
 }

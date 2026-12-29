@@ -4,17 +4,22 @@ import ai.mcbi.gametest.mixin.ChatMessagesAccessor;
 import ai.mcbi.port.ClientGameCalls;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.net.URI;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
@@ -43,11 +48,22 @@ final class TestPlayer {
   // Opens chat, types the command with its slash and presses Enter. Chat holds only what comes
   // after it.
   void type(String command) {
-    context.runOnClient(client -> ClientGameCalls.chat().clearMessages(true));
+    clearChat();
     context.getInput().pressKey(options -> options.keyChat);
     context.waitForScreen(ChatScreen.class);
     context.getInput().typeChars(command);
     context.getInput().pressKey(InputConstants.KEY_RETURN);
+  }
+
+  void clearChat() {
+    context.runOnClient(client -> ClientGameCalls.chat().clearMessages(true));
+  }
+
+  // Opens chat and types without sending.
+  void startTyping(String text) {
+    context.getInput().pressKey(options -> options.keyChat);
+    context.waitForScreen(ChatScreen.class);
+    context.getInput().typeChars(text);
   }
 
   // Waits until chat holds exactly these lines, oldest first.
@@ -58,6 +74,50 @@ final class TestPlayer {
       final List<String> shown = context.computeOnClient(client -> chatText());
       throw new AssertionError("Chat shows " + shown + " and not " + expected, error);
     }
+  }
+
+  // Waits until chat holds exactly as many lines as there are patterns, each matching its own,
+  // oldest first.
+  void waitForChatMatching(List<Pattern> expected) {
+    try {
+      context.waitFor(client -> matches(chatText(), expected), CHAT_TIMEOUT_TICKS);
+    } catch (AssertionError error) {
+      final List<String> shown = context.computeOnClient(client -> chatText());
+      throw new AssertionError("Chat shows " + shown + " and not " + expected, error);
+    }
+  }
+
+  // Waits until a line in chat matches, whatever else is there.
+  void waitForLineMatching(Pattern expected) {
+    try {
+      context.waitFor(
+          client -> chatText().stream().anyMatch(line -> expected.matcher(line).matches()),
+          CHAT_TIMEOUT_TICKS);
+    } catch (AssertionError error) {
+      final List<String> shown = context.computeOnClient(client -> chatText());
+      throw new AssertionError("Chat shows " + shown + " and no " + expected, error);
+    }
+  }
+
+  // Chat holds no such line after a moment for one to come.
+  void expectNoLineMatching(Pattern unexpected) {
+    context.waitTicks(SETTLE_TICKS);
+    final List<String> shown = context.computeOnClient(client -> chatText());
+    if (shown.stream().anyMatch(line -> unexpected.matcher(line).matches())) {
+      throw new AssertionError("Chat shows " + shown + ", with " + unexpected);
+    }
+  }
+
+  private static boolean matches(List<String> lines, List<Pattern> expected) {
+    if (lines.size() != expected.size()) {
+      return false;
+    }
+    for (int i = 0; i < lines.size(); i++) {
+      if (!expected.get(i).matcher(lines.get(i)).matches()) {
+        return false;
+      }
+    }
+    return true;
   }
 
   // The address the chat line with this text opens when clicked.
@@ -121,9 +181,25 @@ final class TestPlayer {
                 running.createCommandSourceStack().withSuppressedOutput(), command));
   }
 
-  void takeScreenshot(String name) {
+  void openInventory() {
+    context.getInput().pressKey(options -> options.keyInventory);
+    context.waitForScreen(InventoryScreen.class);
+  }
+
+  // As when the player picks an item up in their open inventory.
+  void holdOnCursor(Item item) {
+    server.runOnServer(running ->
+        running
+            .getPlayerList()
+            .getPlayers()
+            .getFirst()
+            .containerMenu
+            .setCarried(new ItemStack(item)));
+  }
+
+  Path takeScreenshot(String name) {
     context.waitTicks(SETTLE_TICKS);
-    context.takeScreenshot(name);
+    return context.takeScreenshot(name);
   }
 
   // Client thread only.
