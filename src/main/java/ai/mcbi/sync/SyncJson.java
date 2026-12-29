@@ -65,7 +65,7 @@ public final class SyncJson {
     if (isCounted && confirmed.isPresent()) {
       return new SendAnswer.Counted(confirmed.get(), reply.status() == HTTP_OK);
     }
-    warn("take the world memory", reply);
+    warn("take the world history", reply);
     return switch (reply.status()) {
       case HTTP_TOO_LARGE -> new SendAnswer.TooLarge();
       case HTTP_TOO_MANY_REQUESTS -> new SendAnswer.RateLimited(reply.retryAfter());
@@ -80,7 +80,7 @@ public final class SyncJson {
       return new MemoryAnswer.UnknownWorld();
     }
     if (reply.status() != HTTP_OK) {
-      warn("send the world memory", reply);
+      warn("send the world history", reply);
       return reply.status() == HTTP_TOO_MANY_REQUESTS
           ? new MemoryAnswer.RateLimited(reply.retryAfter())
           : new MemoryAnswer.Failed();
@@ -90,7 +90,7 @@ public final class SyncJson {
             .filter(text -> CURSOR.matcher(text).matches());
     final Optional<List<DeviceEvent>> events = body.flatMap(SyncJson::events);
     if (cursor.isEmpty() || events.isEmpty()) {
-      Mcbi.LOGGER.warn("mcbi.ai sent world memory the mod could not read");
+      Mcbi.LOGGER.warn("mcbi.ai sent world history the mod could not read");
       return new MemoryAnswer.Failed();
     }
     return new MemoryAnswer.Page(events.get(), cursor.get());

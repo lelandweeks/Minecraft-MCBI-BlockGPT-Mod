@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 
-// The portal pictures of one world, in its world memory folder. A file is named by its portal's
+// The portal pictures of one world, in its world history folder. A file is named by its portal's
 // dimension and position, such as the_nether.13.70.-27.png, and was changed last when the picture
 // was taken.
 public final class PictureFolder {
@@ -29,8 +29,8 @@ public final class PictureFolder {
 
   private final Path folder;
 
-  public PictureFolder(Path worldMemoryFolder) {
-    this.folder = worldMemoryFolder.resolve(NAME);
+  public PictureFolder(Path worldHistoryFolder) {
+    this.folder = worldHistoryFolder.resolve(NAME);
   }
 
   public static boolean hasPortals(String dimension) {

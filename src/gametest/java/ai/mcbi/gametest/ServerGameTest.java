@@ -8,7 +8,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
 
-// On a dedicated server: estimates a village, keeps it out of world memory, finds it
+// On a dedicated server: estimates a village, keeps it out of world history, finds it
 // with /locate structure, and lets the server turn the stack off.
 public final class ServerGameTest implements FabricClientGameTest {
   // Chosen: added to the stub's port, which each line has its own of.

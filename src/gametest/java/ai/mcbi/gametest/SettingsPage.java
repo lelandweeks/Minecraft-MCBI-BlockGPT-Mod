@@ -144,7 +144,7 @@ final class SettingsPage {
         .getString();
   }
 
-  // Waits, since a row for the open world shows once its world memory has opened.
+  // Waits, since a row for the open world shows once its world history has opened.
   void waitForRows(List<String> expected) {
     try {
       context.waitFor(client -> shownRows().equals(expected));

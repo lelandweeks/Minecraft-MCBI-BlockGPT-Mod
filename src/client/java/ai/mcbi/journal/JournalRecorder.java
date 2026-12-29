@@ -127,13 +127,14 @@ public final class JournalRecorder {
         (minecraft, screen, width, height) -> screenOpened(minecraft, screen));
   }
 
-  // Called on the client thread after each respawn while world memory records. Set before the first
+  // Called on the client thread after each respawn while world history records. Set before the
+  // first
   // world opens.
   public void onRespawn(BiConsumer<Place, Place> listener) {
     respawnListener = listener;
   }
 
-  // Where world memory of the open world is kept, whether it is on or not. Client thread only.
+  // Where world history of the open world is kept, whether it is on or not. Client thread only.
   public Optional<Path> memoryFolder() {
     return worldFinder.find(Minecraft.getInstance()).map(WorldToOpen::journalFolder);
   }

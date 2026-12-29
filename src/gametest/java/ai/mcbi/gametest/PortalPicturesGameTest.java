@@ -234,7 +234,7 @@ public final class PortalPicturesGameTest implements FabricClientGameTest {
   }
 
   // Deletes the pictures and lets the mod read that none is left while the player looks away, so
-  // the portal in front of them has none when world memory is turned off again.
+  // the portal in front of them has none when world history is turned off again.
   private static void turnMemoryOffAndOn(
       ClientGameTestContext context, TestPlayer player, Path folder) {
     final BlockPos portal = player.position().north(VIEW_DISTANCE).above();

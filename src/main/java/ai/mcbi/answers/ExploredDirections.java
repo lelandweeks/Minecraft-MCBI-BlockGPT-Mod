@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 
-// How much of the land around the player world memory holds, in each direction.
+// How much of the land around the player world history holds, in each direction.
 public final class ExploredDirections {
   // Chosen: the four regions around the player, a few minutes' travel in each direction.
   private static final int RADIUS = 1024;

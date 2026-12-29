@@ -167,11 +167,11 @@ public final class WorldSync implements JournalListener {
     store.run(thread::shutdown);
     try {
       if (!thread.awaitTermination(SHUTDOWN_WAIT.toMillis(), TimeUnit.MILLISECONDS)) {
-        Mcbi.LOGGER.warn("The world memory was still being sent when the game closed");
+        Mcbi.LOGGER.warn("The world history was still being sent when the game closed");
       }
     } catch (InterruptedException exception) {
       Thread.currentThread().interrupt();
-      Mcbi.LOGGER.warn("Waiting for the world memory to be sent was interrupted");
+      Mcbi.LOGGER.warn("Waiting for the world history to be sent was interrupted");
     }
   }
 
@@ -409,7 +409,7 @@ public final class WorldSync implements JournalListener {
     try {
       task.run();
     } catch (RuntimeException exception) {
-      Mcbi.LOGGER.warn("Syncing the world memory failed: {}", exception.toString());
+      Mcbi.LOGGER.warn("Syncing the world history failed: {}", exception.toString());
     }
   }
 

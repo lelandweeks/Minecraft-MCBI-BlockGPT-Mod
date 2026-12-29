@@ -19,7 +19,7 @@ public final class SettingsDraft {
     current = row.press().apply(current);
   }
 
-  // World memory was turned on outside the draft, and saved.
+  // World history was turned on outside the draft, and saved.
   public void takeJournalEnabled() {
     current = current.withJournalEnabled(true);
   }
