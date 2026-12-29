@@ -6,7 +6,8 @@ import java.util.List;
 import java.util.Optional;
 
 // Everything mcbi.ai is sent about an item. contents is what a shulker box or bundle holds, and
-// those items have no contents of their own. README.md lists every field; change both together.
+// those items have no contents of their own. docs/what-is-sent.md lists every field; change
+// both together.
 public record SentItem(
     String id,
     int count,

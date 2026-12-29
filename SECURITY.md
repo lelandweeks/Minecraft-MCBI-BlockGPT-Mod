@@ -1,7 +1,7 @@
 # Security
 
 This page says what MCBI BlockGPT sends and stores, and names the code that shows it, so you can
-check it yourself. The [README](README.md#what-the-mod-sends) lists every detail the mod sends.
+check it yourself. [What the mod sends and saves](docs/what-is-sent.md) lists every detail.
 
 ## What the mod does
 
