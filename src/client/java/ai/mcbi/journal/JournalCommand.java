@@ -34,7 +34,7 @@ public final class JournalCommand {
     }
   }
 
-  // Why no world memory is open.
+  // Why no world history is open.
   public static Component describeClosed(JournalStatus status) {
     return switch (status) {
       case JournalStatus.Unreadable unreadable ->

@@ -110,7 +110,7 @@ final class StubSite implements AutoCloseable {
     return List.copyOf(questionContexts);
   }
 
-  // The world memory lines the mod has sent, oldest first.
+  // The world history lines the mod has sent, oldest first.
   List<JsonObject> syncedLines() {
     return List.copyOf(syncedLines);
   }

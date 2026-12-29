@@ -14,7 +14,7 @@ sealed interface TabState {
 
   record Message(Component text) implements TabState {}
 
-  // hasMemory is whether the open world has world memory from before it was turned off.
+  // hasMemory is whether the open world has world history from before it was turned off.
   record MemoryOff(boolean hasMemory) implements TabState {}
 
   record World(WorldPage page) implements TabState {}

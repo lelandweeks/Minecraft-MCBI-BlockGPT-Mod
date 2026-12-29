@@ -19,6 +19,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
@@ -88,6 +89,8 @@ public final class PortalPicturesGameTest implements FabricClientGameTest {
         TestSingleplayerContext world = context.worldBuilder().create()) {
       final var player = new TestPlayer(context, world.getServer());
       player.waitForChunks();
+      // A portal's sparks fly at random and could cross the grass that checkGrass reads.
+      context.runOnClient(client -> client.options.particles().set(ParticleStatus.MINIMAL));
       SettingsPage.resizeWindow(context, WINDOW_WIDTH, VIEW_HEIGHT);
       final Path folder = MemoryLog.in(world.getWorldSave().getSaveDirectory()).folder();
       travel(context, player, folder);
@@ -234,7 +237,7 @@ public final class PortalPicturesGameTest implements FabricClientGameTest {
   }
 
   // Deletes the pictures and lets the mod read that none is left while the player looks away, so
-  // the portal in front of them has none when world memory is turned off again.
+  // the portal in front of them has none when world history is turned off again.
   private static void turnMemoryOffAndOn(
       ClientGameTestContext context, TestPlayer player, Path folder) {
     final BlockPos portal = player.position().north(VIEW_DISTANCE).above();

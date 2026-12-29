@@ -63,7 +63,7 @@ public final class ItemsTimerLines {
     }
   }
 
-  // As the line in chat, which comes with world memory.
+  // As the line in chat, which comes with world history.
   private boolean isShown() {
     return config.current().isDeathLineShown()
         && config.current().isJournalEnabled()

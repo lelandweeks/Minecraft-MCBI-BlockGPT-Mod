@@ -53,7 +53,7 @@ record MemoryLog(Path folder) {
     try {
       return Files.exists(log) ? Files.readString(log) : "";
     } catch (IOException exception) {
-      throw new UncheckedIOException("Could not read the world memory", exception);
+      throw new UncheckedIOException("Could not read the world history", exception);
     }
   }
 
@@ -72,7 +72,7 @@ record MemoryLog(Path folder) {
                   .compareTo(Files.getLastModifiedTime(folder.resolve(JournalStore.EVENTS_FILE)))
               >= 0;
     } catch (IOException exception) {
-      throw new UncheckedIOException("Could not look at the world memory", exception);
+      throw new UncheckedIOException("Could not look at the world history", exception);
     }
   }
 
